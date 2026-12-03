@@ -66,8 +66,8 @@ export function ContextBar() {
   }, [agentId]);
 
   return (
-    <div className="w-full h-[32px] border-b border-border-primary bg-bg-tertiary/50 px-4 flex items-center gap-3 text-[10px]">
-      <div className="flex items-center gap-1.5 font-medium text-fg-tertiary min-w-0">
+    <div className="w-full h-8 min-h-8 border-b border-border-primary bg-bg-tertiary/50 px-2 sm:px-4 flex items-center gap-2 sm:gap-3 text-[10px] overflow-hidden">
+      <div className="flex items-center gap-1.5 font-medium text-fg-tertiary min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
         <span className="uppercase tracking-wider flex-shrink-0">المنطقة الحالية:</span>
         <span className="flex items-center gap-1 text-fg-secondary bg-bg-secondary px-2 py-0.5 rounded flex-shrink-0">
           {zoneInfo.icon} {zoneInfo.label}
@@ -76,7 +76,7 @@ export function ContextBar() {
         {agentId && agentInfo && (
           <>
             <span className="h-3 w-px bg-border-primary mx-1 flex-shrink-0" />
-            <span className="text-fg-secondary font-medium truncate flex-shrink-0">
+            <span className="text-fg-secondary font-medium truncate flex-shrink-0 max-w-[96px]">
               👤 {agentInfo.name}
             </span>
             <span className="flex items-center gap-1 text-fg-tertiary flex-shrink-0">
@@ -89,7 +89,7 @@ export function ContextBar() {
             </span>
             <span className="flex items-center gap-1 text-fg-tertiary flex-shrink-0">
               <span>🤖 موديل:</span>
-              <span className="text-fg-secondary">{agentInfo.modelId}</span>
+              <span className="text-fg-secondary truncate max-w-[100px]">{agentInfo.modelId}</span>
             </span>
           </>
         )}
