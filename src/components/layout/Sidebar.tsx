@@ -41,8 +41,11 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
   return (
     <aside
       dir="rtl"
-      className={`hidden sm:flex relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'}`}
+      className={`office-sidebar relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'}`}
       style={{
+        display: 'flex',
+        width: compact ? '64px' : '256px',
+        flexBasis: compact ? '64px' : '256px',
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
       }}
