@@ -182,7 +182,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : '#22c55e' }}
                     />
-                    <span className="font-medium truncate">{agent.name}</span>
+                    <Link href={`/agent/${agent.id}`} className="font-medium truncate hover:underline">{agent.name}</Link>
                   </div>
                   <div className="text-[10px] truncate" style={{ color: 'var(--fg-tertiary)' }}>
                     {agent.roleTitle} • {STATUS_LABELS[agent.status] ?? agent.status}
