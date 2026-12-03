@@ -324,7 +324,7 @@ export function UnifiedChat({
       <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
         {/* Sidebar - Conversations List */}
         {showSidebar && (
-          <div className="w-56 sm:w-60 lg:w-72 min-w-0 max-w-[38%] shrink-0 border-l border-border-primary bg-bg-primary/50 flex flex-col">
+          <div className="w-44 sm:w-56 lg:w-72 min-w-0 max-w-[38%] shrink-0 border-l border-border-primary bg-bg-primary/50 flex flex-col">
             {/* Search Bar */}
             <div className="p-2 border-b border-border-primary">
               <div className="relative">
@@ -617,7 +617,7 @@ export function UnifiedChat({
 
           {/* Input Area */}
           <div className="shrink-0 border-t-2 border-border-primary p-2 bg-bg-primary/50">
-            <div className="flex min-w-0 items-end gap-2">
+            <div className="flex w-full min-w-0 flex-col sm:flex-row items-stretch sm:items-end gap-2">
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -629,7 +629,7 @@ export function UnifiedChat({
                 }}
                 rows={2}
                 placeholder={activeDiscussionId === "team" ? "اكتب للفريق... (Enter للإرسال)" : `اكتب لـ ${agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "الموظف"}... (Enter للإرسال)`}
-                className="pixel-input min-h-[42px] min-w-0 w-full flex-1 resize-none !text-[10px] !leading-5"
+                className="pixel-input min-h-[44px] min-w-0 w-full flex-1 resize-y sm:resize-none !text-sm sm:!text-[10px] !leading-5"
                 dir="auto"
                 disabled={sending}
               />
@@ -639,7 +639,7 @@ export function UnifiedChat({
                 disabled={sending || !text.trim()}
                 variant="primary"
                 size="sm"
-                className="!px-3 shrink-0 min-w-[64px]"
+                className="!px-3 shrink-0 w-full sm:w-auto min-h-[42px] sm:min-w-[72px]"
               >
                 {sending ? "جاري..." : "إرسال"}
               </Button>
