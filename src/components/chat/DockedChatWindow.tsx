@@ -179,7 +179,7 @@ export function DockedChatWindow({
     return (
       <div
         onClick={handleClick}
-        className="w-72 bg-bg-secondary border border-border-primary rounded-t-xl shadow-xl backdrop-blur-md"
+        className="w-72 max-w-[calc(100vw-2rem)] bg-bg-secondary border border-border-primary rounded-t-xl shadow-xl backdrop-blur-md"
         style={{ zIndex }}
       >
         <div className="flex items-center gap-2 px-3 py-2 bg-bg-tertiary border-b border-border-primary rounded-t-xl cursor-pointer">
@@ -206,7 +206,7 @@ export function DockedChatWindow({
   return (
     <div
       onClick={handleClick}
-      className="w-80 max-h-[500px] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
+      className="w-80 max-w-[calc(100vw-2rem)] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
       style={{ zIndex }}
     >
       {/* Header */}
