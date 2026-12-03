@@ -36,7 +36,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           </div>
           <div className="flex-1 flex min-h-0 relative overflow-hidden">
             <Sidebar unreadChatCount={0} />
-            <main className="flex-1 min-w-0 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
+            <main className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
               {children}
             </main>
           </div>
