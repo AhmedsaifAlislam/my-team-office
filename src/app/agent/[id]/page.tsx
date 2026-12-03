@@ -75,6 +75,7 @@ function ActivityTimeline({ activities }: { activities: ActivityEvent[] }) {
       'task_started': '▶️',
       'task_completed': '✅',
       'message_sent': '💬',
+      'message_posted': '💬',
       'meeting_started': '🤝',
       'meeting_ended': '🤝',
       'break_started': '☕',
@@ -249,6 +250,12 @@ export default function AgentWorkspacePage() {
   };
 
   useEffect(() => {
+    const refreshRequested = () => { void loadAgentData(); };
+    window.addEventListener("agent-data-refresh", refreshRequested);
+    return () => window.removeEventListener("agent-data-refresh", refreshRequested);
+  }, [agentId]);
+
+  useEffect(() => {
     const refreshIfVisible = () => {
       if (document.visibilityState === 'visible') void refreshLiveData();
     };
@@ -260,18 +267,6 @@ export default function AgentWorkspacePage() {
     };
   }, [agentId]);
 
-  // Update ContextBar with agent stats
-  useEffect(() => {
-    if (agent) {
-      const energyEl = document.getElementById('context-energy');
-      const moraleEl = document.getElementById('context-morale');
-      const modelEl = document.getElementById('context-model');
-      
-      if (energyEl) energyEl.textContent = `${agent.energy}%`;
-      if (moraleEl) moraleEl.textContent = `${agent.morale}%`;
-      if (modelEl) modelEl.textContent = agent.modelId;
-    }
-  }, [agent]);
 
   const handleMoveZone = async (zone: string) => {
     if (!agent) return;
@@ -324,9 +319,9 @@ export default function AgentWorkspacePage() {
           <div className="flex-1" />
         </div>
         <div className="card animate-pulse-slow space-y-4 p-8 text-center">
-          <div className="h-20 w-20 mx-auto rounded-full bg-slate-800" />
-          <div className="h-6 w-48 mx-auto bg-slate-800 rounded" />
-          <div className="h-4 w-64 mx-auto bg-slate-800 rounded mt-2" />
+          <div className="h-20 w-20 mx-auto rounded-full bg-bg-tertiary" />
+          <div className="h-6 w-48 mx-auto bg-bg-tertiary rounded" />
+          <div className="h-4 w-64 mx-auto bg-bg-tertiary rounded mt-2" />
         </div>
       </div>
     );
@@ -479,9 +474,9 @@ export default function AgentWorkspacePage() {
 
             {/* الإحصائيات السريعة */}
             <Card variant="outlined" className="overflow-hidden">
-              <CardHeader className="bg-emerald-500/10 border-b border-emerald-500/20">
+              <CardHeader className="bg-status-success-bg border-b border-status-success-border">
                 <CardTitle className="text-base flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-emerald-500" />
+                  <span className="w-2 h-2 rounded-full bg-status-success-border" />
                   الحالة الحالية
                 </CardTitle>
               </CardHeader>
@@ -489,9 +484,9 @@ export default function AgentWorkspacePage() {
                 <div className="flex items-center justify-between py-2 border-b border-border-primary">
                   <span className="text-fg-secondary">الطاقة</span>
                   <div className="flex items-center gap-2">
-                    <div className="w-24 h-2 bg-ink-800 rounded-full overflow-hidden">
+                    <div className="w-24 h-2 bg-bg-tertiary rounded-full overflow-hidden">
                       <div 
-                        className="h-full bg-emerald-500 transition-all duration-300" 
+                        className="h-full bg-status-success-border transition-all duration-300" 
                         style={{ width: `${agent.energy}%` }}
                       />
                     </div>
@@ -501,9 +496,9 @@ export default function AgentWorkspacePage() {
                 <div className="flex items-center justify-between py-2 border-b border-border-primary">
                   <span className="text-fg-secondary">المعنويات</span>
                   <div className="flex items-center gap-2">
-                    <div className="w-24 h-2 bg-ink-800 rounded-full overflow-hidden">
+                    <div className="w-24 h-2 bg-bg-tertiary rounded-full overflow-hidden">
                       <div 
-                        className="h-full bg-amber-500 transition-all duration-300" 
+                        className="h-full bg-status-warning-border transition-all duration-300" 
                         style={{ width: `${agent.morale}%` }}
                       />
                     </div>
@@ -533,7 +528,7 @@ export default function AgentWorkspacePage() {
             <CardContent className="p-0">
               {activities.length === 0 ? (
                 <div className="p-8 text-center text-fg-tertiary">
-                  <svg className="w-12 h-12 mx-auto text-ink-600 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <svg className="w-12 h-12 mx-auto text-fg-muted mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2" />
                   </svg>
                   <p>لا توجد أحداث نشاط بعد</p>

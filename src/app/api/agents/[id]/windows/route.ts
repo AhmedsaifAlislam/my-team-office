@@ -1,0 +1,64 @@
+import { NextResponse } from 'next/server';
+import { asc, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { agents, agentWindowPreferences } from '@/db/schema';
+
+type WindowPreferenceInput = {
+  windowId: string;
+  visible: boolean;
+  order: number;
+  collapsed: boolean;
+};
+
+export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id: agentId } = await context.params;
+    const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
+    if (!agent) return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
+    const rows = await db.select().from(agentWindowPreferences)
+      .where(eq(agentWindowPreferences.agentId, agentId))
+      .orderBy(asc(agentWindowPreferences.sortOrder));
+    return NextResponse.json({ ok: true, preferences: rows.map((row) => ({
+      windowId: row.windowId, visible: row.visible, order: row.sortOrder, collapsed: row.collapsed,
+    })) });
+  } catch (error) {
+    console.error('GET agent windows failed:', error);
+    return NextResponse.json({ ok: false, error: 'تعذر تحميل إعدادات النوافذ' }, { status: 500 });
+  }
+}
+
+export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
+  try {
+    const { id: agentId } = await context.params;
+    const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
+    if (!agent) return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
+    const body = await req.json().catch(() => ({}));
+    if (!Array.isArray(body.preferences) || body.preferences.length > 40) {
+      return NextResponse.json({ ok: false, error: 'قائمة إعدادات النوافذ غير صالحة' }, { status: 400 });
+    }
+    const input = body.preferences as WindowPreferenceInput[];
+    const seen = new Set<string>();
+    for (const item of input) {
+      if (!item || typeof item.windowId !== 'string' || !/^[a-z0-9-]{1,80}$/i.test(item.windowId) ||
+          seen.has(item.windowId) || typeof item.visible !== 'boolean' ||
+          typeof item.collapsed !== 'boolean' || !Number.isInteger(item.order) || item.order < 0 || item.order > 100) {
+        return NextResponse.json({ ok: false, error: 'إحدى إعدادات النوافذ غير صالحة' }, { status: 400 });
+      }
+      seen.add(item.windowId);
+    }
+    const now = new Date().toISOString();
+    for (const item of input) {
+      await db.insert(agentWindowPreferences).values({
+        id: agentId + ':' + item.windowId, agentId, windowId: item.windowId,
+        visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now,
+      }).onConflictDoUpdate({
+        target: agentWindowPreferences.id,
+        set: { visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now },
+      });
+    }
+    return NextResponse.json({ ok: true, saved: input.length });
+  } catch (error) {
+    console.error('PUT agent windows failed:', error);
+    return NextResponse.json({ ok: false, error: 'تعذر حفظ إعدادات النوافذ' }, { status: 500 });
+  }
+}

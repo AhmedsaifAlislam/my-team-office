@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useChatDock } from "@/context/ChatDockContext";
 import { DockedChatWindow } from "./DockedChatWindow";
 import type { ChatAgent } from "./UnifiedChat";
@@ -9,8 +9,22 @@ interface ChatDockProps {
   agents: ChatAgent[];
 }
 
-export function ChatDock({ agents }: ChatDockProps) {
+export function ChatDock({ agents: initialAgents }: ChatDockProps) {
+  const [agents, setAgents] = useState<ChatAgent[]>(initialAgents);
   const { openWindows, closeChat, toggleMinimize, bringToFront, openChat } = useChatDock();
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/agents", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("team unavailable")))
+      .then((data) => {
+        if (active && Array.isArray(data.agents)) {
+          setAgents(data.agents.map((agent: ChatAgent) => ({ ...agent, role: agent.roleTitle ?? agent.role, title: agent.roleTitle ?? agent.title })));
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   // Listen for open-chat-dock events from Sidebar or other components
   useEffect(() => {

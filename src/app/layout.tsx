@@ -9,13 +9,14 @@ import { Sidebar } from "@/components/layout/Sidebar";
 import { ChatDockProvider } from "@/context/ChatDockContext";
 import { ChatDock } from "@/components/chat/ChatDock";
 import type { ChatAgent } from "@/components/chat/UnifiedChat";
+import { TEAM_MEMBERS } from "@/lib/team";
 
-const SIDEBAR_AGENTS: ChatAgent[] = [
-  { id: 'agent-nour', name: 'نور', color: '#8b5cf6', role: 'قائدة العمليات', roleCode: 'OPS_LEAD', title: 'قائدة العمليات', roleTitle: 'قائدة العمليات', status: 'working' },
-  { id: 'agent-khalifa', name: 'خليفة', color: '#06b6d4', role: 'مهندس الأنظمة', roleCode: 'ELARABY_SYS', title: 'مهندس الأنظمة', roleTitle: 'مهندس الأنظمة', status: 'working' },
-  { id: 'agent-zein', name: 'زين', color: '#f59e0b', role: 'كشافة الأفكار', roleCode: 'IDEA_SCOUT', title: 'كشافة الأفكار', roleTitle: 'كشافة الأفكار', status: 'chilling' },
-  { id: 'agent-momen', name: 'مؤمن', color: '#22c55e', role: 'مدقق التطبيقات', roleCode: 'APP_AUDITOR', title: 'مدقق التطبيقات', roleTitle: 'مدقق التطبيقات', status: 'idle' },
-];
+const SIDEBAR_AGENTS: ChatAgent[] = TEAM_MEMBERS.map((agent) => ({
+  ...agent,
+  role: agent.roleTitle,
+  title: agent.roleTitle,
+  roleTitle: agent.roleTitle,
+}));
 
 export const metadata: Metadata = {
   title: "MY TEAM — غرفة عمليات السلطان",
@@ -33,7 +34,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             <ContextBar />
             <NavBar />
           </div>
-          <div className="flex-1 flex min-h-0 relative pt-[120px] pb-[64px] min-h-[calc(100vh-184px)]">
+          <div className="flex-1 flex min-h-0 relative pb-[32px] min-h-[calc(100vh-144px)]">
             <Sidebar unreadChatCount={0} />
             <main className="flex-1 min-w-0 overflow-x-hidden">
               {children}

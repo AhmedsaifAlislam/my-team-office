@@ -1,33 +1,10 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Badge } from '@/components/ui/DesignSystem';
-
-interface SidebarAgent {
-  id: string;
-  name: string;
-  roleTitle: string;
-  status: string;
-  color: string;
-  isOnline: boolean;
-}
-
-const NAV_ITEMS = [
-  { label: 'خارطة المكتب', href: '/', icon: '🏠' },
-  { label: 'المحادثات', href: '/chat', icon: '💬' },
-  { label: 'غرفة الاجتماعات', href: '/boardroom', icon: '🤝' },
-  { label: 'الموظفون', href: '/agents', icon: '👥' },
-  { label: 'الأداء والتقارير', href: '/analytics', icon: '📊' },
-];
-
-const AGENTS: SidebarAgent[] = [
-  { id: 'agent-nour', name: 'نور', roleTitle: 'قائدة العمليات', status: 'working', color: '#8b5cf6', isOnline: true },
-  { id: 'agent-khalifa', name: 'خليفة', roleTitle: 'مهندس الأنظمة', status: 'working', color: '#06b6d4', isOnline: true },
-  { id: 'agent-zein', name: 'زين', roleTitle: 'كشافة الأفكار', status: 'chilling', color: '#f59e0b', isOnline: true },
-  { id: 'agent-momen', name: 'مؤمن', roleTitle: 'مدقق التطبيقات', status: 'idle', color: '#22c55e', isOnline: true },
-];
+import { TEAM_MEMBERS, type TeamMember } from '@/lib/team';
+import { APP_ROUTES } from '@/lib/navigation';
 
 const STATUS_LABELS: Record<string, string> = {
   working: 'يعمل',
@@ -38,6 +15,22 @@ const STATUS_LABELS: Record<string, string> = {
 };
 
 export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
+  const [team, setTeam] = useState<TeamMember[]>(TEAM_MEMBERS);
+  useEffect(() => {
+    let active = true;
+    fetch('/api/agents', { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error('team unavailable')))
+      .then((data) => {
+        if (active && Array.isArray(data.agents)) {
+          setTeam(data.agents.map((agent: TeamMember) => ({
+            id: agent.id, name: agent.name, roleTitle: agent.roleTitle,
+            roleCode: agent.roleCode, color: agent.color, status: agent.status,
+          })));
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
   const handleOpenChat = (agentId: string) => {
     window.dispatchEvent(new CustomEvent('open-chat-dock', { detail: { agentId } }));
   };
@@ -50,19 +43,19 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
       dir="rtl"
       className={`relative shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-16' : 'w-64'}`}
       style={{
-        backgroundColor: 'var(--bg-surface)',
-        borderColor: 'var(--border-subtle)',
+        backgroundColor: 'var(--bg-secondary)',
+        borderColor: 'var(--border-primary)',
       }}
     >
       {/* Sidebar Header */}
       <div
         className="flex items-center justify-between px-3 py-3 border-b"
-        style={{ borderColor: 'var(--border-subtle)' }}
+        style={{ borderColor: 'var(--border-primary)' }}
       >
         {!compact && (
           <div className="min-w-0">
             <div className="text-sm font-semibold truncate">MY TEAM</div>
-            <div className="text-[11px] truncate" style={{ color: 'var(--text-muted)' }}>
+            <div className="text-[11px] truncate" style={{ color: 'var(--fg-tertiary)' }}>
               مكتب الوكلاء الافتراضي
             </div>
           </div>
@@ -71,7 +64,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
           type="button"
           onClick={() => setCompact((prev) => !prev)}
           className="px-2 py-1 text-xs rounded-md border"
-          style={{ borderColor: 'var(--border-subtle)' }}
+          style={{ borderColor: 'var(--border-primary)' }}
           title={compact ? 'توسيع القائمة' : 'تصغير القائمة'}
         >
           {compact ? '→' : '←'}
@@ -80,17 +73,16 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
 
       {/* Main Navigation */}
       <nav className="p-2 space-y-1 flex-1 min-h-0 overflow-y-auto">
-        {NAV_ITEMS.map((item) => {
+        {APP_ROUTES.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
           return (
-            <button
+            <Link
               key={item.href}
-              type="button"
-              onClick={() => window.location.href = item.href}
+              href={item.href}
               className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors"
               style={{
-                backgroundColor: isActive ? 'var(--accent-soft)' : 'transparent',
-                color: isActive ? 'var(--accent-primary)' : 'var(--text-primary)',
+                backgroundColor: isActive ? 'var(--bg-accent)' : 'transparent',
+                color: isActive ? 'var(--brand-primary)' : 'var(--fg-primary)',
               }}
             >
               <span className="flex items-center gap-2 min-w-0">
@@ -101,23 +93,23 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                 <span
                   className="px-1.5 py-0.5 text-[10px] rounded-full"
                   style={{
-                    backgroundColor: 'var(--accent-primary)',
+                    backgroundColor: 'var(--brand-primary)',
                     color: '#ffffff',
                   }}
                 >
                   {unreadChatCount}
                 </span>
               )}
-            </button>
+            </Link>
           );
         })}
       </nav>
 
       {/* Agents Section */}
-      <div className="p-2 border-t flex-1 min-h-0 overflow-y-auto" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="p-2 border-t flex-1 min-h-0 overflow-y-auto" style={{ borderColor: 'var(--border-primary)' }}>
         <div className="flex items-center justify-between px-2 mb-1.5">
           {!compact && (
-            <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-[11px] font-medium" style={{ color: 'var(--fg-tertiary)' }}>
               الفريق
             </span>
           )}
@@ -125,30 +117,29 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
             type="button"
             onClick={() => setSwitcherOpen((prev) => !prev)}
             className="text-[11px] px-2 py-0.5 rounded border"
-            style={{ borderColor: 'var(--border-subtle)', color: 'var(--text-secondary)' }}
+            style={{ borderColor: 'var(--border-primary)', color: 'var(--fg-secondary)' }}
           >
             {switcherOpen ? 'إغلاق' : 'قائمة سريعة'}
           </button>
         </div>
 
         <div className="space-y-1">
-          {AGENTS.map((agent) => (
+          {team.map((agent) => (
             <div
               key={agent.id}
               className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs"
-              style={{ backgroundColor: 'var(--bg-surface-elevated)' }}
+              style={{ backgroundColor: 'var(--bg-tertiary)' }}
             >
-              <button
-                type="button"
-                onClick={() => window.location.href = `/agent/${agent.id}`}
+              <Link
+                href={`/agent/${agent.id}`}
                 className="flex items-center gap-2 min-w-0 flex-1 text-right"
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: agent.isOnline ? '#22c55e' : '#94a3b8' }}
+                  style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : '#22c55e' }}
                 />
                 {!compact && <span className="truncate font-medium">{agent.name}</span>}
-              </button>
+              </Link>
 
               {!compact && (
                 <button
@@ -156,8 +147,8 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                   onClick={() => handleOpenChat(agent.id)}
                   className="px-2 py-0.5 text-[11px] rounded border shrink-0"
                   style={{
-                    borderColor: 'var(--border-strong)',
-                    color: 'var(--text-secondary)',
+                    borderColor: 'var(--border-secondary)',
+                    color: 'var(--fg-secondary)',
                   }}
                 >
                   مراسلة
@@ -172,14 +163,14 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
           <div
             className="mt-2 p-2 rounded-xl border space-y-1.5 shadow-lg"
             style={{
-              backgroundColor: 'var(--bg-surface-elevated)',
-              borderColor: 'var(--border-strong)',
+              backgroundColor: 'var(--bg-tertiary)',
+              borderColor: 'var(--border-secondary)',
             }}
           >
-            <div className="text-[11px] font-semibold px-1" style={{ color: 'var(--text-secondary)' }}>
+            <div className="text-[11px] font-semibold px-1" style={{ color: 'var(--fg-secondary)' }}>
               تبديل سريع وفتح محادثة
             </div>
-            {AGENTS.map((agent) => (
+            {team.map((agent) => (
               <div
                 key={`pop-${agent.id}`}
                 className="flex items-center justify-between gap-2 p-1.5 rounded-lg text-xs"
@@ -189,11 +180,11 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                   <div className="flex items-center gap-1">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: agent.isOnline ? '#22c55e' : '#94a3b8' }}
+                      style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : '#22c55e' }}
                     />
                     <span className="font-medium truncate">{agent.name}</span>
                   </div>
-                  <div className="text-[10px] truncate" style={{ color: 'var(--text-muted)' }}>
+                  <div className="text-[10px] truncate" style={{ color: 'var(--fg-tertiary)' }}>
                     {agent.roleTitle} • {STATUS_LABELS[agent.status] ?? agent.status}
                   </div>
                 </div>
@@ -205,14 +196,13 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                   >
                     شات
                   </button>
-                  <button
-                    type="button"
-                    onClick={() => window.location.href = `/agent/${agent.id}`}
+                  <Link
+                    href={`/agent/${agent.id}`}
                     className="px-2 py-1 text-[10px] rounded border"
-                    style={{ borderColor: 'var(--border-subtle)' }}
+                    style={{ borderColor: 'var(--border-primary)' }}
                   >
                     ملف
-                  </button>
+                  </Link>
                 </div>
               </div>
             ))}

@@ -2,14 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { getRouteInfo } from '@/lib/navigation';
 
-const ZONE_LABELS: Record<string, { label: string; icon: string }> = {
-  '/': { label: 'خارطة المكتب', icon: '🏠' },
-  '/boardroom': { label: 'قاعة الاجتماعات', icon: '🤝' },
-  '/agents': { label: 'الموظفون', icon: '👥' },
-  '/analytics': { label: 'الأداء والتقارير', icon: '📊' },
-  '/agent': { label: 'مساحة العمل', icon: '💼' },
-};
 
 interface AgentContextInfo {
   name: string;
@@ -33,16 +27,7 @@ export function ContextBar() {
     return () => clearInterval(timer);
   }, []);
 
-  // Find matching zone
-  let currentZone = '/';
-  for (const [path, info] of Object.entries(ZONE_LABELS)) {
-    if (pathname === path || (path !== '/' && pathname.startsWith(path))) {
-      currentZone = path;
-      break;
-    }
-  }
-
-  const zoneInfo = ZONE_LABELS[currentZone] || { label: 'غير معروف', icon: '❓' };
+  const zoneInfo = getRouteInfo(pathname);
 
   // On an agent page (/agent/<agentId>), load that agent's live stats
   const agentId = pathname.match(/^\/agent\/([^/]+)/)?.[1] ?? null;

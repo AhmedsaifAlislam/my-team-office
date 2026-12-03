@@ -2,7 +2,6 @@ import { NextResponse } from 'next/server';
 import { eq, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, activityEvents } from '@/db/schema';
-import { agentActivitiesV2 } from '@/db/schema/activities';
 import {
   STAFF_AGENT_IDS,
   buildAgentContext,
@@ -27,7 +26,7 @@ export async function POST() {
 
     try {
       const lastRows = await db.all<{ last: string | null }>(
-        sql`SELECT MAX(created_at) AS last FROM agent_activities_v2 WHERE kind = 'autonomous_tick'`
+        sql`SELECT MAX(created_at) AS last FROM activity_events_v2 WHERE event_type = 'autonomous_tick'`
       );
       const lastAt = lastRows?.[0]?.last ? Date.parse(lastRows[0].last) : 0;
       if (lastAt && startedAt - lastAt < TICK_MIN_INTERVAL_MS) {
@@ -123,16 +122,6 @@ export async function POST() {
 
         const activityId = createActivityId();
         const summaryText = `${snap.summaryFact} — ${note}`;
-
-        await db.insert(agentActivitiesV2).values({
-          id: activityId,
-          agentId,
-          zone: snap.zone,
-          kind: 'autonomous_tick',
-          summary: summaryText,
-          riskLevel: snap.riskLevel,
-          createdAt: nowIso,
-        });
 
         await db.insert(activityEvents).values({
           id: `evt-tick-${Date.now()}-${agentId}`,

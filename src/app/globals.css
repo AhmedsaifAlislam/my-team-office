@@ -379,6 +379,45 @@
   --brand-secondary: var(--color-violet-600);
   --brand-tertiary: var(--color-violet-700);
 
+  /* Semantic status and agent-panel colors for light mode */
+  --status-success-bg: #ecfdf5;
+  --status-success-fg: #047857;
+  --status-success-border: #10b981;
+  --status-success-glow: none;
+  --status-warning-bg: #fffbeb;
+  --status-warning-fg: #b45309;
+  --status-warning-border: #f59e0b;
+  --status-warning-glow: none;
+  --status-error-bg: #fff1f2;
+  --status-error-fg: #be123c;
+  --status-error-border: #f43f5e;
+  --status-error-glow: none;
+  --status-info-bg: #ecfeff;
+  --status-info-fg: #0e7490;
+  --status-info-border: #06b6d4;
+  --status-info-glow: none;
+  --status-processing-bg: #f5f3ff;
+  --status-processing-fg: #6d28d9;
+  --status-processing-border: #8b5cf6;
+  --status-processing-glow: none;
+
+  --panel-khalifa-bg: #ecfeff;
+  --panel-khalifa-border: #a5f3fc;
+  --panel-khalifa-accent: #0e7490;
+  --panel-khalifa-glow: none;
+  --panel-nour-bg: #f5f3ff;
+  --panel-nour-border: #ddd6fe;
+  --panel-nour-accent: #6d28d9;
+  --panel-nour-glow: none;
+  --panel-office-bg: #ecfeff;
+  --panel-office-border: #a5f3fc;
+  --panel-office-accent: #0e7490;
+  --panel-office-glow: none;
+  --panel-inbox-bg: #f5f3ff;
+  --panel-inbox-border: #ddd6fe;
+  --panel-inbox-accent: #6d28d9;
+  --panel-inbox-glow: none;
+
   /* Legacy/Pixel Light Mode Overrides */
   --pixel-card-bg: var(--color-neutral-100);
   --pixel-card-border: var(--color-neutral-300);
