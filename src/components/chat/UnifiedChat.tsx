@@ -8,6 +8,7 @@ import { Led, Panel } from "@/components/ui/Pixel";
 import type { Message } from "@/lib/types";
 import { cleanMarkdownArtifacts } from "@/lib/chat/cleanMarkdown";
 import { formatEventDateTime } from "@/lib/utils";
+import { getCanonicalAgentId } from "@/lib/team";
 
 interface DiscussionMessage {
   id: string;
@@ -100,8 +101,11 @@ export function UnifiedChat({
   const [showSidebar, setShowSidebar] = useState(true);
 
   useEffect(() => {
-    const isMobile = window.matchMedia("(max-width: 767px)").matches;
-    setShowSidebar(!(hideSidebarOnMobile && isMobile));
+    const media = window.matchMedia("(max-width: 767px)");
+    const syncSidebar = () => setShowSidebar(!(hideSidebarOnMobile && media.matches));
+    syncSidebar();
+    media.addEventListener("change", syncSidebar);
+    return () => media.removeEventListener("change", syncSidebar);
   }, [initialAgentId, hideSidebarOnMobile]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -320,7 +324,7 @@ export function UnifiedChat({
       <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
         {/* Sidebar - Conversations List */}
         {showSidebar && (
-          <div className="w-72 min-w-72 max-w-[42%] shrink-0 border-l border-border-primary bg-bg-primary/50 flex flex-col">
+          <div className="w-56 sm:w-60 lg:w-72 min-w-0 max-w-[38%] shrink-0 border-l border-border-primary bg-bg-primary/50 flex flex-col">
             {/* Search Bar */}
             <div className="p-2 border-b border-border-primary">
               <div className="relative">
@@ -384,7 +388,7 @@ export function UnifiedChat({
                     </button>
                     <div className="flex-1 min-w-0 text-right">
                       <div className="flex items-center justify-between gap-1">
-                        <Link href={`/agent/${agent.id}`} onClick={(event) => event.stopPropagation()} className="font-bold text-[10px] truncate hover:underline" style={{ color: agent.color }}>
+                        <Link href={`/agent/${getCanonicalAgentId(agent)}`} onClick={(event) => event.stopPropagation()} className="font-bold text-[10px] truncate hover:underline" style={{ color: agent.color }}>
                           {agent.name}
                         </Link>
                         {lastTime && (
@@ -613,7 +617,7 @@ export function UnifiedChat({
 
           {/* Input Area */}
           <div className="shrink-0 border-t-2 border-border-primary p-2 bg-bg-primary/50">
-            <div className="flex gap-1.5">
+            <div className="flex min-w-0 items-end gap-2">
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -625,7 +629,7 @@ export function UnifiedChat({
                 }}
                 rows={2}
                 placeholder={activeDiscussionId === "team" ? "اكتب للفريق... (Enter للإرسال)" : `اكتب لـ ${agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "الموظف"}... (Enter للإرسال)`}
-                className="pixel-input min-h-[42px] flex-1 resize-none !text-[10px] !leading-5"
+                className="pixel-input min-h-[42px] min-w-0 w-full flex-1 resize-none !text-[10px] !leading-5"
                 dir="auto"
                 disabled={sending}
               />
@@ -635,7 +639,7 @@ export function UnifiedChat({
                 disabled={sending || !text.trim()}
                 variant="primary"
                 size="sm"
-                className="!px-3"
+                className="!px-3 shrink-0 min-w-[64px]"
               >
                 {sending ? "جاري..." : "إرسال"}
               </Button>
