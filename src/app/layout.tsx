@@ -26,17 +26,17 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body className="bg-bg-primary text-fg-primary min-h-screen flex flex-col overflow-x-hidden">
+      <body className="bg-bg-primary text-fg-primary h-dvh min-h-0 flex flex-col overflow-hidden">
         <AutonomousHeartbeat />
         <ChatDockProvider>
-          <div className="sticky top-0 z-40 w-full">
+          <div className="sticky top-0 z-40 w-full shrink-0">
             <TopBar />
             <ContextBar />
             <NavBar />
           </div>
-          <div className="flex-1 flex min-h-0 relative pb-[32px] min-h-[calc(100vh-144px)]">
+          <div className="flex-1 flex min-h-0 relative overflow-hidden">
             <Sidebar unreadChatCount={0} />
-            <main className="flex-1 min-w-0 overflow-x-hidden">
+            <main className="flex-1 min-w-0 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain">
               {children}
             </main>
           </div>
