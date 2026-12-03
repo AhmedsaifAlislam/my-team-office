@@ -1,0 +1,6 @@
+{
+  "_تعليمات": "أضف هذا المفتاح كـ top-level key داخل manifest.json الخاص بـ ElArabyDev. لو موجود بالفعل externally_connectable، أضف الـ ID داخل ids بدون حذف الموجود.",
+  "externally_connectable": {
+    "ids": ["jdpinnemnegniohkbkgplcnedhaiiklf"]
+  }
+}

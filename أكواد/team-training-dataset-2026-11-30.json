@@ -1,0 +1,1015 @@
+{
+  "version": 1,
+  "exportedAt": "2026-11-30T13:13:39.264Z",
+  "count": 56,
+  "dataset": [
+    {
+      "reportId": "rep_CAS2026112854668291_22L1600009464TC12D_8ea01fd3",
+      "orderId": "CAS2026112854668291",
+      "serialNumber": "22L1600009464TC12D",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLN12LDS",
+      "productionDate": "2022-11-16",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_8c196cad96a19dab.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_8c196cad96a19dab.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_8c196cad96a19dab.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:35.315Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854680373_25M1100160WANHW2VK_d28d1ca7",
+      "orderId": "CAS2026112854680373",
+      "serialNumber": "25M1100160WANHW2VK",
+      "brand": "شارب",
+      "productType": "غسالة ملابس",
+      "model": "ES-TN09GDSP / ES-TN09GSLP",
+      "productionDate": "2025-12-11",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4c342c1a365c1f72.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4c342c1a365c1f72.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_4c342c1a365c1f72.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:35.184Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854676540_24B2500000976S809S_158b9dc3",
+      "orderId": "CAS2026112854676540",
+      "serialNumber": "24B2500000976S809S",
+      "brand": "Tornado",
+      "productType": "Water Heater",
+      "model": "EWH-S80S",
+      "productionDate": "2024-02-25",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_274c573d578813dd.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_274c573d578813dd.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_274c573d578813dd.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:35.154Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854676180_19D24_04S789YF49A_b7662d82",
+      "orderId": "CAS2026112854676180",
+      "serialNumber": "19D24#04S789YF49A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EFV45-S",
+      "productionDate": "2019-04-24",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_02448a4b9353bf4f.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_02448a4b9353bf4f.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_02448a4b9353bf4f.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.986Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854667748_22G0300045048M720_68d65d92",
+      "orderId": "CAS2026112854667748",
+      "serialNumber": "22G0300045048M720",
+      "brand": "توشيبا",
+      "productType": "غسالة نصف أوتوماتيك",
+      "model": "VH-720",
+      "productionDate": "2022-07-03",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_09a6f8ee069ab612.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_09a6f8ee069ab612.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_09a6f8ee069ab612.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.831Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854669084_22F090001421HE40MW_3c6afb4c",
+      "orderId": "CAS2026112854669084",
+      "serialNumber": "22F090001421HE40MW",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "TEEE-40MW",
+      "productionDate": "2022-06-09",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4e87cec12980ce60.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4e87cec12980ce60.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_4e87cec12980ce60.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.704Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854670960_19G24_04S207AC48A_0170e05c",
+      "orderId": "CAS2026112854670960",
+      "serialNumber": "19G24#04S207AC48A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EF37-J-S",
+      "productionDate": "2019-07-24",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7d736b5640c7071f.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7d736b5640c7071f.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7d736b5640c7071f.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.581Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754662141_19D0300036679F08P_24094c9a",
+      "orderId": "CAS2026112754662141",
+      "serialNumber": "19D0300036679F08P",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-8460SP",
+      "productionDate": "2019-04-03",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ff613eec315300c7.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ff613eec315300c7.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_ff613eec315300c7.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.449Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854667640_23H010002548HS45DW_2c5a10d0",
+      "orderId": "CAS2026112854667640",
+      "serialNumber": "23H010002548HS45DW",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EWH-S45CSE-F",
+      "productionDate": "2023-08-01",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_5b6c252eaf4f8822.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_5b6c252eaf4f8822.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_5b6c252eaf4f8822.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.296Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854676540_24B2500000976SB09S_a21b7a55",
+      "orderId": "CAS2026112854676540",
+      "serialNumber": "24B2500000976SB09S",
+      "brand": "شارب",
+      "productType": "غسالة تحميل علوي",
+      "model": "ES-TN09GSLP",
+      "productionDate": "2024-02-25",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_274c573d578813dd.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_274c573d578813dd.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_274c573d578813dd.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.151Z"
+    },
+    {
+      "reportId": "rep_CAS2026112954681097_23J120003893HS55MS_11eab055",
+      "orderId": "CAS2026112954681097",
+      "serialNumber": "23J120003893HS55MS",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EHA-55TSM-S",
+      "productionDate": "2023-09-12",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_851091d0de1bd2a4.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_851091d0de1bd2a4.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_851091d0de1bd2a4.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:34.000Z"
+    },
+    {
+      "reportId": "rep_23L1900002610SB09D_23L1900002610SB09D_e23b3c45",
+      "orderId": null,
+      "serialNumber": "23L1900002610SB09D",
+      "brand": "شارب",
+      "productType": "غسالة تحميل علوي",
+      "model": "ES-TN09GDSP",
+      "productionDate": "2023-11-19",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_1ca127505f2d642d.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_1ca127505f2d642d.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_1ca127505f2d642d.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:33.787Z"
+    },
+    {
+      "reportId": "rep_CAS2026110854375906_18L0800072867M1210S_0279d49a",
+      "orderId": "CAS2026110854375906",
+      "serialNumber": "18L0800072867M1210S",
+      "brand": "توشيبا",
+      "productType": "غسالة نصف أوتوماتيك",
+      "model": "VH-1210S",
+      "productionDate": "2018-11-08",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_5faff798e293e2e1.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_5faff798e293e2e1.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_5faff798e293e2e1.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.567Z"
+    },
+    {
+      "reportId": "rep_CAS2026111654494638_18E24_020377AN3_C_a7181579",
+      "orderId": "CAS2026111654494638",
+      "serialNumber": "18E24#020377AN3 C",
+      "brand": "شارب",
+      "productType": "ثلاجة",
+      "model": "SJ-48C(CH)",
+      "productionDate": "2018-05-24",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_776a51b1b6fb5f02.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_776a51b1b6fb5f02.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_776a51b1b6fb5f02.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.566Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754518742_18C28_04S504YF49A_1c8fc8de",
+      "orderId": "CAS2026111754518742",
+      "serialNumber": "18C28#04S504YF49A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EFV45-S",
+      "productionDate": "2018-03-28",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b50eb741cd3ee790.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b50eb741cd3ee790.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_b50eb741cd3ee790.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.565Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754518001_15E12_040081PD48A_92dcd1c5",
+      "orderId": "CAS2026111754518001",
+      "serialNumber": "15E12#040081PD48A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EF40P-J-S",
+      "productionDate": "2015-05-12",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a0fde0bdde3f6321.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a0fde0bdde3f6321.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_a0fde0bdde3f6321.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.564Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754519690_21C1400004847T10SN_ee7d70a1",
+      "orderId": "CAS2026111754519690",
+      "serialNumber": "21C1400004847T10SN",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLN10LSL",
+      "productionDate": "2021-03-14",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_6259126bd64f8e7c.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_6259126bd64f8e7c.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_6259126bd64f8e7c.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.563Z"
+    },
+    {
+      "reportId": "rep_CAS2026111654495057_25J15_08S085VC08A_65d4c188",
+      "orderId": "CAS2026111654495057",
+      "serialNumber": "25J15#08S085VC08A",
+      "brand": "تورنادو",
+      "productType": "ثلاجة",
+      "model": "RF-40FTV-SL",
+      "productionDate": "2025-09-15",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_69d175dea6023a5f.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_69d175dea6023a5f.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_69d175dea6023a5f.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.562Z"
+    },
+    {
+      "reportId": "rep_CAS2026111854528085_18C04_010874AN2_C_9011a169",
+      "orderId": "CAS2026111854528085",
+      "serialNumber": "18C04#010874AN2 C",
+      "brand": "شارب",
+      "productType": "ثلاجة",
+      "model": "SJ-48C(SL)",
+      "productionDate": "2018-03-04",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_577785412cdeb108.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_577785412cdeb108.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_577785412cdeb108.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.561Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754509311_21C3100000314DG15S_98d7724a",
+      "orderId": "CAS2026111754509311",
+      "serialNumber": "21C3100000314DG15S",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-DG1500SUP(SK)",
+      "productionDate": "2021-03-31",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7fbb30e1ab729739.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7fbb30e1ab729739.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7fbb30e1ab729739.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.560Z"
+    },
+    {
+      "reportId": "rep_CAS2026111854527760_16A18_030595AN1_C_f8f12b68",
+      "orderId": "CAS2026111854527760",
+      "serialNumber": "16A18#030595AN1 C",
+      "brand": "شارب",
+      "productType": "ثلاجة",
+      "model": "SJ-48C(W)",
+      "productionDate": "2016-01-18",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7e4a95a257d134a4.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7e4a95a257d134a4.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7e4a95a257d134a4.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.559Z"
+    },
+    {
+      "reportId": "rep_CAS2026111654503407_20M2306001762F13P_597733e7",
+      "orderId": "CAS2026111654503407",
+      "serialNumber": "20M2306001762F13P",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-DC1300SUP",
+      "productionDate": "2020-12-23",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4205a0328f6b2b67.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_4205a0328f6b2b67.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_4205a0328f6b2b67.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.558Z"
+    },
+    {
+      "reportId": "rep_CAS2026102854214535_22J1200014905TC15RC_5ebf377e",
+      "orderId": "CAS2026102854214535",
+      "serialNumber": "22J1200014905TC15RC",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLD15RSC",
+      "productionDate": "2022-09-12",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_8b6a1b041392b156.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_8b6a1b041392b156.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_8b6a1b041392b156.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.557Z"
+    },
+    {
+      "reportId": "rep_CAS2026111854521685_21G100010401M10WN_455b077b",
+      "orderId": "CAS2026111854521685",
+      "serialNumber": "21G100010401M10WN",
+      "brand": "تورنادو",
+      "productType": "سخان غاز",
+      "model": "GH-MP10N-A",
+      "productionDate": "2021-07-10",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a95e8a8ab7ee46a1.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a95e8a8ab7ee46a1.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_a95e8a8ab7ee46a1.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.556Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954546422_25L2700004WTD0C39T_0190941e",
+      "orderId": "CAS2026111954546422",
+      "serialNumber": "25L2700004WTD0C39T",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLD17RSS",
+      "productionDate": "2025-11-27",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a746beadb031e13a.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_a746beadb031e13a.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_a746beadb031e13a.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.555Z"
+    },
+    {
+      "reportId": "rep_CAS2026112054558001_26G2900414AHX2BMUY_c4af91e9",
+      "orderId": "CAS2026112054558001",
+      "serialNumber": "26G2900414AHX2BMUY",
+      "brand": "شارب",
+      "productType": "تكييف انفرتر",
+      "model": "AH-XP12BME",
+      "productionDate": "2026-07-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b7df005593e52f65.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b7df005593e52f65.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_b7df005593e52f65.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.554Z"
+    },
+    {
+      "reportId": "rep_CAS2026112054558001_fb5e6ff9",
+      "orderId": "CAS2026112054558001",
+      "serialNumber": "غير محدد",
+      "brand": "غير معروف",
+      "productType": "منتج",
+      "model": "غير معروف",
+      "productionDate": "2026-07-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_d3a4b1611c326d15.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_d3a4b1611c326d15.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_d3a4b1611c326d15.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.553Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954545528_20J0300025999T07W_1b33c585",
+      "orderId": "CAS2026111954545528",
+      "serialNumber": "20J0300025999T07W",
+      "brand": "تورنادو",
+      "productType": "غسالة نصف أوتوماتيك",
+      "model": "TWH-Z07DNE-W",
+      "productionDate": "2020-09-03",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_178af426eea4010e.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_178af426eea4010e.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_178af426eea4010e.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.552Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754519224_22M190012963HS35MS_cf24f9af",
+      "orderId": "CAS2026111754519224",
+      "serialNumber": "22M190012963HS35MS",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EHA-35TSM-S",
+      "productionDate": "2022-12-19",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_67f3c8d3e714f2cb.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_67f3c8d3e714f2cb.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_67f3c8d3e714f2cb.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.551Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954537840_22F15_000032PD56A_5eacb1e8",
+      "orderId": "CAS2026111954537840",
+      "serialNumber": "22F15#000032PD56A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EF40P-T-SL",
+      "productionDate": "2022-06-15",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7361c2bdf1276333.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7361c2bdf1276333.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7361c2bdf1276333.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.550Z"
+    },
+    {
+      "reportId": "rep_CAS2026111754506978_17C27_010291AN2_C_b16b87ba",
+      "orderId": "CAS2026111754506978",
+      "serialNumber": "17C27#010291AN2 C",
+      "brand": "شارب",
+      "productType": "ثلاجة",
+      "model": "SJ-48C(SL)",
+      "productionDate": "2017-03-27",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_723b85d68b01d9c4.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_723b85d68b01d9c4.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_723b85d68b01d9c4.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.549Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954541885_4f816d03",
+      "orderId": "CAS2026111954541885",
+      "serialNumber": "غير محدد",
+      "brand": "غير معروف",
+      "productType": "منتج",
+      "model": "غير معروف",
+      "productionDate": null,
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_946131909c4d9396.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_946131909c4d9396.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_946131909c4d9396.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.548Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954537899_22E0900023515F51D_ff6c120c",
+      "orderId": "CAS2026111954537899",
+      "serialNumber": "22E0900023515F51D",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1150SUP(DS)",
+      "productionDate": "2022-05-09",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e55cad9c8c9bb90b.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e55cad9c8c9bb90b.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_e55cad9c8c9bb90b.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.547Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954537978_22D2100020097F51D_a8e0cc71",
+      "orderId": "CAS2026111954537978",
+      "serialNumber": "22D2100020097F51D",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1150SUP(DS)",
+      "productionDate": "2022-04-21",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ef624e78bb96e453.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ef624e78bb96e453.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_ef624e78bb96e453.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.546Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954550906_25G283A100775611039C10GRB1X4AWW_32dfc227",
+      "orderId": "CAS2026111954550906",
+      "serialNumber": "25G283A100775611039C10GRB1X4AWW",
+      "brand": "لا جيرمانيا",
+      "productType": "بوتاجاز",
+      "model": "6N80GRB1X4AWW",
+      "productionDate": "2025-07-28",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_f00112b890d7061e.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_f00112b890d7061e.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_f00112b890d7061e.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.545Z"
+    },
+    {
+      "reportId": "rep_CAS2026111554480439_25K0600008480WTSP12K_c99b98b1",
+      "orderId": "CAS2026111554480439",
+      "serialNumber": "25K0600008480WTSP12K",
+      "brand": "تورنادو",
+      "productType": "غسالة نصف أوتوماتيك",
+      "model": "TMH-HS12CP(WK)",
+      "productionDate": "2025-10-06",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_fef2ccab50ee1221.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_fef2ccab50ee1221.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_fef2ccab50ee1221.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.544Z"
+    },
+    {
+      "reportId": "rep_CAS2026110954384507_18J011002217D45FN_61e87ff7",
+      "orderId": "CAS2026110954384507",
+      "serialNumber": "18J011002217D45FN",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EHA-45TSD-F",
+      "productionDate": "2018-09-01",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_71000404065b6e33.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_71000404065b6e33.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_71000404065b6e33.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.543Z"
+    },
+    {
+      "reportId": "rep_22D2100020097F51D_22D2100020097F51D_4b3c08ff",
+      "orderId": null,
+      "serialNumber": "22D2100020097F51D",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1150SUP(DS)",
+      "productionDate": "2022-04-21",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ef624e78bb96e453.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ef624e78bb96e453.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_ef624e78bb96e453.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.542Z"
+    },
+    {
+      "reportId": "rep_22H1700014184TC15RD_22H1700014184TC15RD_d6ed21b7",
+      "orderId": null,
+      "serialNumber": "22H1700014184TC15RD",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLD15RDS",
+      "productionDate": "2022-08-17",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_946131909c4d9396.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_946131909c4d9396.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_946131909c4d9396.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.541Z"
+    },
+    {
+      "reportId": "rep_26G2900026AUX2BMUZ_26G2900026AUX2BMUZ_31e2c545",
+      "orderId": null,
+      "serialNumber": "26G2900026AUX2BMUZ",
+      "brand": "شارب",
+      "productType": "تكييف انفرتر",
+      "model": "AU-X12BE",
+      "productionDate": "2026-07-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_d3a4b1611c326d15.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_d3a4b1611c326d15.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_d3a4b1611c326d15.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.540Z"
+    },
+    {
+      "reportId": "rep_CAS2026111954538469_22H21_000706YF59A_ceb4bd0f",
+      "orderId": "CAS2026111954538469",
+      "serialNumber": "22H21#000706YF59A",
+      "brand": "توشيبا",
+      "productType": "ثلاجة",
+      "model": "GR-EFV45-SL",
+      "productionDate": "2022-08-21",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_28a3f2ee2574f8ae.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_28a3f2ee2574f8ae.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_28a3f2ee2574f8ae.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.539Z"
+    },
+    {
+      "reportId": "rep_CAS2026111854523953_02779124006304330043TWVFN812BKOA_4f63b066",
+      "orderId": "CAS2026111854523953",
+      "serialNumber": "02779124006304330043TWVFN812BKOA",
+      "brand": "TORNADO",
+      "productType": "غسالة ملابس",
+      "model": "TWV-FN812BKOA",
+      "productionDate": "2024-02-14",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e3793519b4284096.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e3793519b4284096.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_e3793519b4284096.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.538Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754655816_24M290007864HS45DW_da67a805",
+      "orderId": "CAS2026112754655816",
+      "serialNumber": "24M290007864HS45DW",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EWH-S45CSE-F",
+      "productionDate": "2024-12-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ab79173333d27c58.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ab79173333d27c58.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_ab79173333d27c58.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.537Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754657756_22G2400002926SC011S_bac2d1fb",
+      "orderId": "CAS2026112754657756",
+      "serialNumber": "22G2400002926SC011S",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EWH-S35CSE-S",
+      "productionDate": "2022-07-24",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7d4e2535abda9491.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7d4e2535abda9491.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7d4e2535abda9491.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.536Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754656750_23C1300001337TB10S_5b5cdd2d",
+      "orderId": "CAS2026112754656750",
+      "serialNumber": "23C1300001337TB10S",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLN10LSL",
+      "productionDate": "2023-03-13",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e552a0fc9c74d271.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_e552a0fc9c74d271.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_e552a0fc9c74d271.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.535Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754661603_17H290002180Y2UHA_331eebcd",
+      "orderId": "CAS2026112754661603",
+      "serialNumber": "17H290002180Y2UHA",
+      "brand": "شارب",
+      "productType": "تكييف",
+      "model": "AY-AP12UHEA",
+      "productionDate": "2017-08-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_dc1b4672297fe91b.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_dc1b4672297fe91b.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_dc1b4672297fe91b.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.534Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754661603_17L040021773E2UHA_2d665e57",
+      "orderId": "CAS2026112754661603",
+      "serialNumber": "17L040021773E2UHA",
+      "brand": "شارب",
+      "productType": "تكييف",
+      "model": "AE-A12UHEA",
+      "productionDate": "2017-11-04",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_9fa5be6ffc4a8f69.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_9fa5be6ffc4a8f69.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_9fa5be6ffc4a8f69.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.533Z"
+    },
+    {
+      "reportId": "rep_CAS2026112454624876_3101927723436058HW414AMBCBEGY_00d4a49b",
+      "orderId": "CAS2026112454624876",
+      "serialNumber": "3101927723436058HW414AMBCBEGY",
+      "brand": "هوفر",
+      "productType": "غسالة فول أوتوماتيك",
+      "model": "HW414AMBCB-EGY",
+      "productionDate": "2023-43",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_76f2dd15bdbd2041.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_76f2dd15bdbd2041.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_76f2dd15bdbd2041.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.532Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854664396_04815381005485120089TDVFN158CBK_adc9c84d",
+      "orderId": "CAS2026112854664396",
+      "serialNumber": "04815381005485120089TDVFN158CBK",
+      "brand": "تورنادو",
+      "productType": "غسالة أطباق",
+      "model": "TDV-FN158COX",
+      "productionDate": "2022-03-09",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_6f41d7a5e7860e32.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_6f41d7a5e7860e32.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_6f41d7a5e7860e32.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.531Z"
+    },
+    {
+      "reportId": "rep_CAS2026112654650692_24K0300006764TB12D_98c808a5",
+      "orderId": "CAS2026112654650692",
+      "serialNumber": "24K0300006764TB12D",
+      "brand": "تورنادو",
+      "productType": "غسالة تحميل علوي",
+      "model": "TWT-TLN12LDS",
+      "productionDate": "2024-10-03",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b41a605172e230b7.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_b41a605172e230b7.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_b41a605172e230b7.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.530Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854663259_24A290000848HS35DW_e1ecf60e",
+      "orderId": "CAS2026112854663259",
+      "serialNumber": "24A290000848HS35DW",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EWH-S35CSE-F",
+      "productionDate": "2024-01-29",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_80c7fdb0cc121117.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_80c7fdb0cc121117.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_80c7fdb0cc121117.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.529Z"
+    },
+    {
+      "reportId": "rep_CAS2026112754661901_22H3000027593F50S_ed8a4352",
+      "orderId": "CAS2026112754661901",
+      "serialNumber": "22H3000027593F50S",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1050SUP(SS)",
+      "productionDate": "2022-08-30",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_388bc8c937fb8884.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_388bc8c937fb8884.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_388bc8c937fb8884.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.528Z"
+    },
+    {
+      "reportId": "rep_20A2800001939F50SN_20A2800001939F50SN_cc563fd9",
+      "orderId": null,
+      "serialNumber": "20A2800001939F50SN",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1050SUP(SS)",
+      "productionDate": "2020-01-28",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_1d157e0ce49b5e53.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_1d157e0ce49b5e53.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_1d157e0ce49b5e53.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.527Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854677331_20B17_010433TC2_C_549e11f4",
+      "orderId": "CAS2026112854677331",
+      "serialNumber": "20B17#010433TC2 C",
+      "brand": "تورنادو",
+      "productType": "ثلاجة",
+      "model": "RF-58T-SL",
+      "productionDate": "2020-02-17",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7b8f309f7e4efd9e.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7b8f309f7e4efd9e.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7b8f309f7e4efd9e.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.526Z"
+    },
+    {
+      "reportId": "rep_CAS2026112454625547_20D230004828S55SN_e66c91a7",
+      "orderId": "CAS2026112454625547",
+      "serialNumber": "20D230004828S55SN",
+      "brand": "تورنادو",
+      "productType": "سخان مياه كهربائي",
+      "model": "EWH-S55CSE-S",
+      "productionDate": "2020-04-23",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ad66b9653a340eba.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_ad66b9653a340eba.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_ad66b9653a340eba.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.525Z"
+    },
+    {
+      "reportId": "rep_CAS2026112854678545_22B2000008346F51D_4c479599",
+      "orderId": "CAS2026112854678545",
+      "serialNumber": "22B2000008346F51D",
+      "brand": "توشيبا",
+      "productType": "غسالة تحميل علوي",
+      "model": "AEW-E1150SUP(DS)",
+      "productionDate": "2022-02-20",
+      "primaryImageUrl": "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7376b5b4d30c0fb0.jpg",
+      "absoluteImageUrls": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/api/archive/images/img_7376b5b4d30c0fb0.jpg"
+      ],
+      "relativeImageUrls": [
+        "/api/archive/images/img_7376b5b4d30c0fb0.jpg"
+      ],
+      "ownerName": "Saif Sultan",
+      "updatedAt": "2026-11-30T13:12:32.524Z"
+    }
+  ]
+}

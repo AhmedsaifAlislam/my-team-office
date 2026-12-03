@@ -1,0 +1,40 @@
+{
+  "manifest_version": 3,
+  "name": "MY TEAM — جسر المكتب",
+  "version": "0.1.0",
+  "description": "وسيط بين مكتب MY TEAM وMessenger وتطبيق الصيانة وإضافة العربي ديف. لا يحقن ERP بنفسه.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEA0fnV53DkckBnBt37DZ9/jo42TqeR/P9dnaE0X8F/v2ELRatJDpFijTiHSLIZn+eb9uReR3YuIvdrQ8QVPxkT2Z/qJotD0N2hOHP5SKfI16TP3GjxkS63JLZqWHWXnOO9glhY/vSU/OjRkR46fAdBTouBt7Uh5xvYpZ6LvsolpyLU4kr+Gu2n0BYkWTLjQA9Y2dCTaDvpWLZ7MhPW7pwjxRaXzgJ6plTUY1kU+M3KtgdFUnNLu3Jy2PZ2oA8lPqnIprgOW8aAZvxEL5M1GK7aNrlPg52uvSmcj5UDaaBFLWrMgCRpPFHYDh4CAveVfna7LZ0PpGzBHfOF+2gt/PM06wIDAQAB",
+  "permissions": ["storage", "alarms"],
+  "host_permissions": [
+    "http://localhost:3000/*",
+    "https://*.messenger.com/*",
+    "https://*.facebook.com/*",
+    "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/*",
+    "https://ai.studio/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://*.messenger.com/*", "https://*.facebook.com/*"],
+      "js": ["content/messenger.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": [
+        "https://ais-dev-mzbf7e5b2he2srmacrw3oo-4854267627.europe-west2.run.app/*",
+        "https://ai.studio/*"
+      ],
+      "js": ["content/maintenance.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "externally_connectable": {
+    "matches": ["http://localhost:3000/*"],
+    "ids": ["jdpinnemnegniohkbkgplcnedhaiiklf"]
+  },
+  "action": {
+    "default_title": "MY TEAM — جسر المكتب"
+  }
+}

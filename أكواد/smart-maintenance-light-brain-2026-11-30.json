@@ -1,0 +1,2503 @@
+{
+  "version": 2,
+  "exportedAt": "2026-11-30T08:38:20.407Z",
+  "customProducts": [
+    {
+      "brand": "العربي",
+      "productType": "ثلاجة",
+      "model": "RSFATLGR",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "RSFATLGRDATE: 2020-04-02 (20=سنة 2020، D=أبريل (شهر 4)، 02=يوم 2). اللون LGR يرمز لـ LIGHT GREY (رمادي فاتح). الكود في نهاية السيريال يحدد موديل الجهاز من إنتاج مصانع العربي للثلاجات.",
+        "RSFATLGRDATE: 2020-04-02 (20=سنة 2020، D=أبريل (شهر 4)، 02=يوم 2). اللون LGR يرم"
+      ],
+      "notes": "تمت إضافته تلقائياً وتعلّمه من مسح ملصق البيانات",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "توشيبا",
+      "productType": "غسالة ملابس",
+      "model": "AEW-9760ST",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "F9T"
+      ],
+      "notes": "غسالة توشيبا فوق أوتوماتيك - كود الموديل F9T",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "ثلاجة",
+      "model": "GR-AG720U-E",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [],
+      "notes": "الرقم المستخرج هو رقم باركود بطاقة كفاءة الطاقة (EOS) وليس الرقم التسلسلي للمصنع الخاص بالجهاز.",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "Toshiba",
+      "productType": "غسالة ملابس",
+      "model": "AEW-9770U",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AEW-9770U"
+      ],
+      "notes": "الصورة تعرض لوحة التحكم وموديل الغسالة AEW-9770U بدون ظهور ملصق الرقم التسلسلي (السيريال غالباً متواجد على الملصق الخلفي أو الجانبي للجهاز).",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "شارب",
+      "productType": "غسالة ملابس",
+      "model": "ES-TN09GDSP / ES-TN09GSLP",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "ES-TN09G",
+        "NHW2VK"
+      ],
+      "notes": "تم التعلم تلقائياً من سجل Dexie المحفوظ",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "تورنادو (Tornado)",
+      "productType": "ديب فريزر / ثلاجة",
+      "model": "Tornado Deep Freezer",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "02S056DB02A"
+      ],
+      "notes": "تم استخراج تاريخ الإنتاج 29 مايو 2024 من كود البداية (24E29). كود الموديل/المخزون الداخلي هو 02S056DB02A.",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "Sharp",
+      "productType": "Air Conditioner",
+      "model": "AH-A18UHE",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AN4"
+      ],
+      "notes": "Inferred model based on serial format 18A14 (YY M DD)",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "Refrigerator",
+      "model": "23 GT/SN483ECHN",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "SN483ECHN"
+      ],
+      "notes": "Extracted model from label based on standard TORNADO nomenclature.",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "Built-in Hob",
+      "model": "GHW-60CCU-G",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "GHW-60CCU-G"
+      ],
+      "notes": "Serial number is printed as 22010122, suggesting a 2022-01 production date.",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "شفاط بلت إن",
+      "model": "F-60PN",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "F60PN"
+      ],
+      "notes": "الرقم التسلسلي مستخرج من ملصق الشفاط البلت إن.",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "Washing Machine",
+      "model": "AW-8570SB",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AW-8570SB",
+        "AW8570SB"
+      ],
+      "notes": "تم التعلم تلقائياً من سجل Dexie المحفوظ",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "ثلاجات",
+      "model": "GR-WG69UDZ-E(GG)",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "GR-WG69UDZ-E(GG)"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "PI905GAFS-2",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "PI905GAFS-2",
+        "M520X1"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "GHV-M90CSU-S",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "GHV-M90CSU-S"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "ثلاجات",
+      "model": "RF-560BVT-SL",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "RF-560BVT-SL"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "ثلاجات",
+      "model": "GR-E51E",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "GR-E51E"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "LA Germania",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "RIS95C81AXR",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "RIS95C81AXR"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "Hisense",
+      "productType": "تكييف",
+      "model": "HI-E18INVHP",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "HI-E18INVHP",
+        "EXH8KG",
+        "YXH8KG"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "HOOVER",
+      "productType": "غساله",
+      "model": "H3WS17TMF3B-ELA",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "H3WS17TMF3B-ELA",
+        "H7IB"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "LA Germania",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "RIS95C81AXV",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "RIS95C81AXV"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "LA Germania",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "6C40GRB1X4AWW",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "6C40GRB1X4AWW"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "غساله",
+      "model": "AW-9770UBPE",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AW-9770UBPE"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "ثلاجات",
+      "model": "SJ-SC75V-SL",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "SJ-SC75V-SL",
+        "A158FSVV"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "ثلاجات",
+      "model": "RF-275VT-SL",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "RF-275VT-SL"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "مبرد هواء",
+      "model": "TE-60AC",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "TE-60AC"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "غساله",
+      "model": "AW-1170UBPE",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AW-1170UBPE"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "غساله",
+      "model": "ES-Q102P3-G",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "ES-Q102P3-G"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "ثلاجات",
+      "model": "SJ-GP70D-SL",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "SJ-GP70D-SL"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "LA Germania",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "AMS95C81ANE/20",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AMS95C81ANE/20"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "غساله",
+      "model": "ES-Q102P3-N",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "ES-Q102P3-N"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "غساله",
+      "model": "TWV-FN68BKOA",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "TWV-FN68BKOA",
+        "00633199"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": true,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TOSHIBA",
+      "productType": "ثلاجات",
+      "model": "GR-M60UT-E",
+      "warrantyPeriodYears": 10,
+      "modelCodes": [
+        "GR-M60UT-E"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "LA Germania",
+      "productType": "بوتجاز و مسطح و فرن",
+      "model": "AMS95C81AX/20",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AMS95C81AX/20"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "غساله",
+      "model": "TWV-FN712BKDA",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "TWV-FN712BKDA",
+        "00633212"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": true,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "TORNADO",
+      "productType": "تكييف",
+      "model": "TH-H12WEE",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "TH-H12WEE",
+        "TH2WE"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "تكييف",
+      "model": "AH-X12SEV",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AH-X12SEV"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "SHARP",
+      "productType": "تكييف",
+      "model": "AH-X18MEV",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "AH-X18MEV"
+      ],
+      "notes": "مكتشف تلقائياً من قاعدة البيانات المستوردة",
+      "isImported": false,
+      "reviewStatus": "pending"
+    },
+    {
+      "brand": "Tornado",
+      "productType": "Water Heater",
+      "model": "EWH-S80S",
+      "warrantyPeriodYears": 5,
+      "modelCodes": [
+        "S809S"
+      ],
+      "notes": "تم التعلم تلقائياً من سجل Dexie المحفوظ",
+      "isImported": false,
+      "reviewStatus": "pending"
+    }
+  ],
+  "learnedRules": [
+    {
+      "wrongPattern": "S809S",
+      "rightValue": "SB09S",
+      "ruleType": "ocr_typo",
+      "targetModel": "ES-TN09GSLP",
+      "notes": "تدريب يدوي (ES-TN09GSLP)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790511
+    },
+    {
+      "wrongPattern": "ZH2UH",
+      "rightValue": "AH-XP12UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP12UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790475
+    },
+    {
+      "wrongPattern": "YXUH",
+      "rightValue": "AY-XP12UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790436
+    },
+    {
+      "wrongPattern": "YXH8KG",
+      "rightValue": "HI-E18INVHP",
+      "ruleType": "model_alias",
+      "targetModel": "HI-E18INVHP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790400
+    },
+    {
+      "wrongPattern": "YX8UHE",
+      "rightValue": "AY-XP18UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP18UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790365
+    },
+    {
+      "wrongPattern": "YX2YHB",
+      "rightValue": "AY-XP12YHEB",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12YHEB",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790327
+    },
+    {
+      "wrongPattern": "YX2YB",
+      "rightValue": "AY-XP12YHEB",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12YHEB",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790289
+    },
+    {
+      "wrongPattern": "YX2B",
+      "rightValue": "AY-XP12YHEB",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12YHEB",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790253
+    },
+    {
+      "wrongPattern": "YX18UH",
+      "rightValue": "AE-X18UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AE-X18UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790202
+    },
+    {
+      "wrongPattern": "YU2USA",
+      "rightValue": "AH-A12USEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12USEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790165
+    },
+    {
+      "wrongPattern": "YMUS",
+      "rightValue": "AY-A18USE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A18USE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790133
+    },
+    {
+      "wrongPattern": "YF59A",
+      "rightValue": "GR-EFV45-SL",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EFV45-SL",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027790099,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "YEYH",
+      "rightValue": "AY-XP12YHEB",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12YHEB",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790065
+    },
+    {
+      "wrongPattern": "YEE",
+      "rightValue": "TH-H12YEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-H12YEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027790032
+    },
+    {
+      "wrongPattern": "YC39A",
+      "rightValue": "GR-EF33-G",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EF33-G",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789995
+    },
+    {
+      "wrongPattern": "Y8S",
+      "rightValue": "AY-AP18SHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP18SHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789958
+    },
+    {
+      "wrongPattern": "Y8LH",
+      "rightValue": "AU-A18LHE",
+      "ruleType": "model_alias",
+      "targetModel": "AU-A18LHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789920
+    },
+    {
+      "wrongPattern": "Y8H",
+      "rightValue": "AY-AP18HME",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP18HME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789883
+    },
+    {
+      "wrongPattern": "Y4S",
+      "rightValue": "AY-A24SSE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A24SSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789848
+    },
+    {
+      "wrongPattern": "Y2YHA",
+      "rightValue": "AY-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789813
+    },
+    {
+      "wrongPattern": "Y2WE",
+      "rightValue": "TY-C24WEE",
+      "ruleType": "model_alias",
+      "targetModel": "TY-C24WEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789779
+    },
+    {
+      "wrongPattern": "Y2USEA",
+      "rightValue": "AY-A12USEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A12USEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789744
+    },
+    {
+      "wrongPattern": "Y2UME",
+      "rightValue": "AY-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789709
+    },
+    {
+      "wrongPattern": "Y2SH",
+      "rightValue": "AY-AP18SHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP18SHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789673
+    },
+    {
+      "wrongPattern": "Y2RSO",
+      "rightValue": "AY-A12RSE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A12RSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789638
+    },
+    {
+      "wrongPattern": "Y2LM",
+      "rightValue": "AY-AP12LME",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12LME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789602
+    },
+    {
+      "wrongPattern": "Y2IHA",
+      "rightValue": "AY-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789568
+    },
+    {
+      "wrongPattern": "Y2A",
+      "rightValue": "AY-AP12FME",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12FME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789532
+    },
+    {
+      "wrongPattern": "Y24NH",
+      "rightValue": "AY-AP24UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP24UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789492
+    },
+    {
+      "wrongPattern": "Y22S",
+      "rightValue": "AY-A12LSE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A12LSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789456
+    },
+    {
+      "wrongPattern": "Y212A",
+      "rightValue": "AY-AP12FME",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12FME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789415
+    },
+    {
+      "wrongPattern": "Y12USA",
+      "rightValue": "AY-A12USEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-A12USEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789381
+    },
+    {
+      "wrongPattern": "WX1EG",
+      "rightValue": "TWH-Z10DNE-W",
+      "ruleType": "model_alias",
+      "targetModel": "TWH-Z10DNE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789346
+    },
+    {
+      "wrongPattern": "WTD0C39T",
+      "rightValue": "TWT-TLD17RSS",
+      "ruleType": "model_alias",
+      "targetModel": "TWT-TLD17RSS",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027789312,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "VX24ZEE",
+      "rightValue": "TH-VX24ZEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-VX24ZEE",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789278
+    },
+    {
+      "wrongPattern": "U2USA",
+      "rightValue": "AH-A12USEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12USEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789244
+    },
+    {
+      "wrongPattern": "U2UIHA",
+      "rightValue": "AU-A12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AU-A12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789210
+    },
+    {
+      "wrongPattern": "U2UHEA",
+      "rightValue": "AU-A12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AU-A12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789175
+    },
+    {
+      "wrongPattern": "TYX2Z",
+      "rightValue": "TY-C18WEE",
+      "ruleType": "model_alias",
+      "targetModel": "TY-C18WEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789141
+    },
+    {
+      "wrongPattern": "TH2YW",
+      "rightValue": "TH-H12YEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-H12YEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789104
+    },
+    {
+      "wrongPattern": "TH2WE",
+      "rightValue": "TH-H12WEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-H12WEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789067
+    },
+    {
+      "wrongPattern": "TD12WSK",
+      "rightValue": "TWH-Z12DNE-W",
+      "ruleType": "model_alias",
+      "targetModel": "TWH-Z12DNE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027789032
+    },
+    {
+      "wrongPattern": "TD12WRD",
+      "rightValue": "TWH-Z12DNE-W",
+      "ruleType": "model_alias",
+      "targetModel": "TWH-Z12DNE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788995
+    },
+    {
+      "wrongPattern": "TC3U2",
+      "rightValue": "TU-C12UEE",
+      "ruleType": "model_alias",
+      "targetModel": "TU-C12UEE",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788958
+    },
+    {
+      "wrongPattern": "TC15RSC",
+      "rightValue": "TWT-TLD15RSC",
+      "ruleType": "model_alias",
+      "targetModel": "TWT-TLD15RSC",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788920
+    },
+    {
+      "wrongPattern": "TBR",
+      "rightValue": "TWD-36T-BR",
+      "ruleType": "model_alias",
+      "targetModel": "TWD-36T-BR",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788884
+    },
+    {
+      "wrongPattern": "T8120",
+      "rightValue": "TWT-TLN12LDS",
+      "ruleType": "model_alias",
+      "targetModel": "TWT-TLN12LDS",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788848
+    },
+    {
+      "wrongPattern": "SSSFN",
+      "rightValue": "EWH-S35CSE-F",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S35CSE-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788813
+    },
+    {
+      "wrongPattern": "SN462ESBXRIGA",
+      "rightValue": "RF-452BVT-SLS",
+      "ruleType": "model_alias",
+      "targetModel": "RF-452BVT-SLS",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788777
+    },
+    {
+      "wrongPattern": "SC011S",
+      "rightValue": "EWH-S35CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S35CSE-S",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788742
+    },
+    {
+      "wrongPattern": "S809S",
+      "rightValue": "EWH-S80S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S80S",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788703
+    },
+    {
+      "wrongPattern": "S44L",
+      "rightValue": "HPL-55ELA",
+      "ruleType": "model_alias",
+      "targetModel": "HPL-55ELA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788662
+    },
+    {
+      "wrongPattern": "R620",
+      "rightValue": "VH-620",
+      "ruleType": "model_alias",
+      "targetModel": "VH-620",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788625
+    },
+    {
+      "wrongPattern": "PPPP",
+      "rightValue": "EHA-35TSM-F",
+      "ruleType": "model_alias",
+      "targetModel": "EHA-35TSM-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788581
+    },
+    {
+      "wrongPattern": "PD65A",
+      "rightValue": "GR-EF40P-H-C",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EF40P-H-C",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788542
+    },
+    {
+      "wrongPattern": "PD19A",
+      "rightValue": "GR-EF40P-W",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EF40P-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788503
+    },
+    {
+      "wrongPattern": "P3B",
+      "rightValue": "GR-EF40P-GR",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EF40P-GR",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788463
+    },
+    {
+      "wrongPattern": "OVES",
+      "rightValue": "OV60GDFFS-1",
+      "ruleType": "model_alias",
+      "targetModel": "OV60GDFFS-1",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788423
+    },
+    {
+      "wrongPattern": "NHW2VK",
+      "rightValue": "ES-TN09GDSP / ES-TN09GSLP",
+      "ruleType": "model_alias",
+      "targetModel": "ES-TN09GDSP / ES-TN09GSLP",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788380
+    },
+    {
+      "wrongPattern": "N1OW",
+      "rightValue": "GHM-C10BNE-W",
+      "ruleType": "model_alias",
+      "targetModel": "GHM-C10BNE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788345
+    },
+    {
+      "wrongPattern": "M855N",
+      "rightValue": "EHA-65TSM-S",
+      "ruleType": "model_alias",
+      "targetModel": "EHA-65TSM-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788308
+    },
+    {
+      "wrongPattern": "M5FN",
+      "rightValue": "EHA-55TSM-F",
+      "ruleType": "model_alias",
+      "targetModel": "EHA-55TSM-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788272
+    },
+    {
+      "wrongPattern": "M555FN",
+      "rightValue": "EHA-55TSM-F",
+      "ruleType": "model_alias",
+      "targetModel": "EHA-55TSM-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788235
+    },
+    {
+      "wrongPattern": "M520X1",
+      "rightValue": "PI905GAFS-2",
+      "ruleType": "model_alias",
+      "targetModel": "PI905GAFS-2",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788197
+    },
+    {
+      "wrongPattern": "J2US",
+      "rightValue": "AH-A12USE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12USE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788161
+    },
+    {
+      "wrongPattern": "J2UHA",
+      "rightValue": "AH-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788123
+    },
+    {
+      "wrongPattern": "HX8U",
+      "rightValue": "AH-XP18UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP18UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788085
+    },
+    {
+      "wrongPattern": "HX4UJ",
+      "rightValue": "AH-XP24UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP24UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788047
+    },
+    {
+      "wrongPattern": "HX2RH",
+      "rightValue": "AH-XP12UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP12UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027788004
+    },
+    {
+      "wrongPattern": "HX18UH",
+      "rightValue": "AH-XP18UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP18UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787965
+    },
+    {
+      "wrongPattern": "HSSDW",
+      "rightValue": "EWH-S55CSE-F",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S55CSE-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787928
+    },
+    {
+      "wrongPattern": "HS65FN",
+      "rightValue": "EWH-S65CSE-F",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S65CSE-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787886
+    },
+    {
+      "wrongPattern": "HS55D",
+      "rightValue": "EWH-S55CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S55CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787844
+    },
+    {
+      "wrongPattern": "HS555DS",
+      "rightValue": "EWH-S55CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S55CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787804
+    },
+    {
+      "wrongPattern": "HS45DSF5",
+      "rightValue": "EWH-S45CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S45CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787765
+    },
+    {
+      "wrongPattern": "HS45DSDA",
+      "rightValue": "EWH-S45CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S45CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787726
+    },
+    {
+      "wrongPattern": "HS45DSCQ",
+      "rightValue": "EWH-S45CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S45CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787689
+    },
+    {
+      "wrongPattern": "HNN6FWEG",
+      "rightValue": "GHE-MP6SN-W",
+      "ruleType": "model_alias",
+      "targetModel": "GHE-MP6SN-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787646
+    },
+    {
+      "wrongPattern": "HNC10BW",
+      "rightValue": "GHM-C10BNE-W",
+      "ruleType": "model_alias",
+      "targetModel": "GHM-C10BNE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787607
+    },
+    {
+      "wrongPattern": "HN1AW",
+      "rightValue": "GH-MP10N-A",
+      "ruleType": "model_alias",
+      "targetModel": "GH-MP10N-A",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787559
+    },
+    {
+      "wrongPattern": "HLN1BW4G",
+      "rightValue": "GHE-C10CTE-W",
+      "ruleType": "model_alias",
+      "targetModel": "GHE-C10CTE-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787523
+    },
+    {
+      "wrongPattern": "HL1AW",
+      "rightValue": "GHE-10CTEMP-W",
+      "ruleType": "model_alias",
+      "targetModel": "GHE-10CTEMP-W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027787403
+    },
+    {
+      "wrongPattern": "HHUS",
+      "rightValue": "AH-A12USEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12USEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786751
+    },
+    {
+      "wrongPattern": "HE80MSJG",
+      "rightValue": "TEEE-80MS",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-80MS",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786710
+    },
+    {
+      "wrongPattern": "HE69DW",
+      "rightValue": "TEEE-60DW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60DW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786666
+    },
+    {
+      "wrongPattern": "HE60MWGG",
+      "rightValue": "TEEE-60MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786609
+    },
+    {
+      "wrongPattern": "HE60MW5V",
+      "rightValue": "TEEE-60MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786568
+    },
+    {
+      "wrongPattern": "HE60MW5U",
+      "rightValue": "TEEE-60MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786529
+    },
+    {
+      "wrongPattern": "HE60MSTV",
+      "rightValue": "TEEE-60MS",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60MS",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786482
+    },
+    {
+      "wrongPattern": "HE60ME",
+      "rightValue": "TEEE-60MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786387
+    },
+    {
+      "wrongPattern": "HE60HW4R",
+      "rightValue": "TEEE-60D1W",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60D1W",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786354
+    },
+    {
+      "wrongPattern": "HE600W",
+      "rightValue": "TEEE-60DS",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-60DS",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786316
+    },
+    {
+      "wrongPattern": "HE50WM",
+      "rightValue": "TEEE-50MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-50MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786275
+    },
+    {
+      "wrongPattern": "HE50MWZI",
+      "rightValue": "TEEE-50MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-50MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786229
+    },
+    {
+      "wrongPattern": "HE50MW5V",
+      "rightValue": "TEEE-50MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-50MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786187
+    },
+    {
+      "wrongPattern": "HE40MS1P",
+      "rightValue": "TEEE-40MS",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-40MS",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786148
+    },
+    {
+      "wrongPattern": "HE300W",
+      "rightValue": "TEEE-30DW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-30DW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786108
+    },
+    {
+      "wrongPattern": "HBUS",
+      "rightValue": "AH-A18USE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A18USE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786067
+    },
+    {
+      "wrongPattern": "HAUH",
+      "rightValue": "AH-AP24UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP24UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027786028
+    },
+    {
+      "wrongPattern": "H8U",
+      "rightValue": "AH-AP18UME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP18UME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785985
+    },
+    {
+      "wrongPattern": "H7YS",
+      "rightValue": "AH-A12YSE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12YSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785942
+    },
+    {
+      "wrongPattern": "H7IB",
+      "rightValue": "H3WS17TMF3B-ELA",
+      "ruleType": "model_alias",
+      "targetModel": "H3WS17TMF3B-ELA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785896
+    },
+    {
+      "wrongPattern": "H5UHA",
+      "rightValue": "AH-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785851
+    },
+    {
+      "wrongPattern": "H55S0S",
+      "rightValue": "EWH-S55CSE-S",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S55CSE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785808
+    },
+    {
+      "wrongPattern": "H4YH",
+      "rightValue": "AH-AP24YHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP24YHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785759
+    },
+    {
+      "wrongPattern": "H4WEE",
+      "rightValue": "TH-C24WEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-C24WEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785712
+    },
+    {
+      "wrongPattern": "H4UE",
+      "rightValue": "TH-C12UEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-C12UEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785667
+    },
+    {
+      "wrongPattern": "H465MW",
+      "rightValue": "EHA-65TSM-F",
+      "ruleType": "model_alias",
+      "targetModel": "EHA-65TSM-F",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785627
+    },
+    {
+      "wrongPattern": "H40MW",
+      "rightValue": "TEEE-40MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-40MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785586
+    },
+    {
+      "wrongPattern": "H3UE",
+      "rightValue": "TH-C12UEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-C12UEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785545
+    },
+    {
+      "wrongPattern": "H2YHA",
+      "rightValue": "AY-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AY-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785502
+    },
+    {
+      "wrongPattern": "H2USE",
+      "rightValue": "AH-A12USE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12USE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785460
+    },
+    {
+      "wrongPattern": "H2RJ",
+      "rightValue": "AH-AP12RME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12RME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785420
+    },
+    {
+      "wrongPattern": "H2HA",
+      "rightValue": "AH-AP12UHEA",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12UHEA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785371
+    },
+    {
+      "wrongPattern": "H1ZA",
+      "rightValue": "AH-AP12FME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12FME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785323
+    },
+    {
+      "wrongPattern": "H150MW",
+      "rightValue": "TEEE-50MW",
+      "ruleType": "model_alias",
+      "targetModel": "TEEE-50MW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785280
+    },
+    {
+      "wrongPattern": "G99S",
+      "rightValue": "AEW-9790SUP(DS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-9790SUP(DS)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785231
+    },
+    {
+      "wrongPattern": "G08P",
+      "rightValue": "AEW-8460SP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-8460SP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785190
+    },
+    {
+      "wrongPattern": "FRVV",
+      "rightValue": "SJ-C53R-SL",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-C53R-SL",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785147
+    },
+    {
+      "wrongPattern": "FI5P",
+      "rightValue": "AEW-DC1500SUP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-DC1500SUP",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785102
+    },
+    {
+      "wrongPattern": "FI3SS",
+      "rightValue": "AEW-DC1500SUP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-DC1500SUP",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785059
+    },
+    {
+      "wrongPattern": "FD8P",
+      "rightValue": "AEW-8460SP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-8460SP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027785016
+    },
+    {
+      "wrongPattern": "F99SN",
+      "rightValue": "AEW-9790SUP(DS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-9790SUP(DS)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784971
+    },
+    {
+      "wrongPattern": "F80P",
+      "rightValue": "AEW-8460SP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-8460SP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784926
+    },
+    {
+      "wrongPattern": "F560SN",
+      "rightValue": "AEW-E1050SUP(SS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-E1050SUP(SS)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784883
+    },
+    {
+      "wrongPattern": "F45FN",
+      "rightValue": "EWH-S45CSE-F",
+      "ruleType": "model_alias",
+      "targetModel": "EWH-S45CSE-F",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784836
+    },
+    {
+      "wrongPattern": "F19",
+      "rightValue": "AEW-1190SUP(DS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-1190SUP(DS)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784795
+    },
+    {
+      "wrongPattern": "F13S",
+      "rightValue": "AEW-DC1300SUP(SS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-DC1300SUP(SS)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784747
+    },
+    {
+      "wrongPattern": "F0BP",
+      "rightValue": "AEW-8460SP",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-8460SP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784694
+    },
+    {
+      "wrongPattern": "EXH8KG",
+      "rightValue": "HI-E18INVHP",
+      "ruleType": "model_alias",
+      "targetModel": "HI-E18INVHP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784651
+    },
+    {
+      "wrongPattern": "EXH2KG",
+      "rightValue": "HI-E12INVHP",
+      "ruleType": "model_alias",
+      "targetModel": "HI-E12INVHP",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784609
+    },
+    {
+      "wrongPattern": "EH4B",
+      "rightValue": "SJ-PV48G-BK",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-PV48G-BK",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784568
+    },
+    {
+      "wrongPattern": "EA3C",
+      "rightValue": "SJ-GV69G-RD",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-GV69G-RD",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784527
+    },
+    {
+      "wrongPattern": "CFLAR40F",
+      "rightValue": "9L10G4A1X4AWW",
+      "ruleType": "model_alias",
+      "targetModel": "9L10G4A1X4AWW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784485
+    },
+    {
+      "wrongPattern": "CFLAA4EH",
+      "rightValue": "9M10G4A1X4AWW",
+      "ruleType": "model_alias",
+      "targetModel": "9M10G4A1X4AWW",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784443
+    },
+    {
+      "wrongPattern": "BW3NBK9U",
+      "rightValue": "WDM-N30KSE-BK",
+      "ruleType": "model_alias",
+      "targetModel": "WDM-N30KSE-BK",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784398
+    },
+    {
+      "wrongPattern": "BH59B",
+      "rightValue": "GF-22H-SL",
+      "ruleType": "model_alias",
+      "targetModel": "GF-22H-SL",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784352
+    },
+    {
+      "wrongPattern": "B01",
+      "rightValue": "WDM-H40ADE-BK",
+      "ruleType": "model_alias",
+      "targetModel": "WDM-H40ADE-BK",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784307
+    },
+    {
+      "wrongPattern": "AYX8UHYE",
+      "rightValue": "AY-XP18UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP18UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784266
+    },
+    {
+      "wrongPattern": "AYX4UHYE",
+      "rightValue": "AY-XP24UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP24UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784221
+    },
+    {
+      "wrongPattern": "AYX2BMSK",
+      "rightValue": "AY-XP12BME",
+      "ruleType": "model_alias",
+      "targetModel": "AY-XP12BME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784180
+    },
+    {
+      "wrongPattern": "AUX2BMUZ",
+      "rightValue": "AU-X12BE",
+      "ruleType": "model_alias",
+      "targetModel": "AU-X12BE",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027784138,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "AUA2BESJ",
+      "rightValue": "TU-C12BEE",
+      "ruleType": "model_alias",
+      "targetModel": "TU-C12BEE",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784094
+    },
+    {
+      "wrongPattern": "AS5B",
+      "rightValue": "RF-480T-ST",
+      "ruleType": "model_alias",
+      "targetModel": "RF-480T-ST",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784049
+    },
+    {
+      "wrongPattern": "AN5",
+      "rightValue": "SJ-48C(ST)",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-48C(ST)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027784005
+    },
+    {
+      "wrongPattern": "AN5B",
+      "rightValue": "SJ-48C(ST)",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-48C(ST)",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783960
+    },
+    {
+      "wrongPattern": "AN3",
+      "rightValue": "SJ-48C(CH)",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-48C(CH)",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027783913,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "AN1",
+      "rightValue": "SJ-48C(W)",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-48C(W)",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027783868,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "AHX8BMZK",
+      "rightValue": "AH-XP18BME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP18BME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783825
+    },
+    {
+      "wrongPattern": "AHX4UHVR",
+      "rightValue": "AH-XP24UHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP24UHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783783
+    },
+    {
+      "wrongPattern": "AHX2BMYF",
+      "rightValue": "AH-XP12BME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP12BME",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783739
+    },
+    {
+      "wrongPattern": "AHX2BMUY",
+      "rightValue": "AH-XP12BME",
+      "ruleType": "model_alias",
+      "targetModel": "AH-XP12BME",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027783694,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "AHA2ZSZL",
+      "rightValue": "AH-A12ZSE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12ZSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783651
+    },
+    {
+      "wrongPattern": "AHA2ZSGO",
+      "rightValue": "AH-A12ZSE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12ZSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783606
+    },
+    {
+      "wrongPattern": "AHA2ZSDP",
+      "rightValue": "AH-A12ZSE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12ZSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783560
+    },
+    {
+      "wrongPattern": "AHA2ZSCV",
+      "rightValue": "AH-A12ZSE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-A12ZSE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783517
+    },
+    {
+      "wrongPattern": "AHA2ZH0J",
+      "rightValue": "AH-AP12ZHE",
+      "ruleType": "model_alias",
+      "targetModel": "AH-AP12ZHE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783474
+    },
+    {
+      "wrongPattern": "AHA2BEZM",
+      "rightValue": "TH-C12BEE",
+      "ruleType": "model_alias",
+      "targetModel": "TH-C12BEE",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783431
+    },
+    {
+      "wrongPattern": "AH59A",
+      "rightValue": "GF-18H-SL",
+      "ruleType": "model_alias",
+      "targetModel": "GF-18H-SL",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783384
+    },
+    {
+      "wrongPattern": "AB59A",
+      "rightValue": "GR-EF31-SL",
+      "ruleType": "model_alias",
+      "targetModel": "GR-EF31-SL",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783337
+    },
+    {
+      "wrongPattern": "A31050CRL",
+      "rightValue": "TWFL7-V10S",
+      "ruleType": "model_alias",
+      "targetModel": "TWFL7-V10S",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783295
+    },
+    {
+      "wrongPattern": "A1X4AWW",
+      "rightValue": "9M10G4A1X4AWW",
+      "ruleType": "model_alias",
+      "targetModel": "9M10G4A1X4AWW",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783243
+    },
+    {
+      "wrongPattern": "A158FSVV",
+      "rightValue": "SJ-SC75V-SL",
+      "ruleType": "model_alias",
+      "targetModel": "SJ-SC75V-SL",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783186
+    },
+    {
+      "wrongPattern": "9C10GRB1X4AWW",
+      "rightValue": "6N80GRB1X4AWW",
+      "ruleType": "model_alias",
+      "targetModel": "6N80GRB1X4AWW",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "updatedAt": 1796027783128,
+      "reviewStatus": "pending"
+    },
+    {
+      "wrongPattern": "4F50S",
+      "rightValue": "AEW-E1050SUP(SS)",
+      "ruleType": "model_alias",
+      "targetModel": "AEW-E1050SUP(SS)",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783069
+    },
+    {
+      "wrongPattern": "3A1",
+      "rightValue": "9C10GRB1X4AWW",
+      "ruleType": "model_alias",
+      "targetModel": "9C10GRB1X4AWW",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027783009
+    },
+    {
+      "wrongPattern": "32002642",
+      "rightValue": "HF6C7S3PSX-EG",
+      "ruleType": "model_alias",
+      "targetModel": "HF6C7S3PSX-EG",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782948
+    },
+    {
+      "wrongPattern": "31895617",
+      "rightValue": "DYN7125D2-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "DYN7125D2-EGY",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782884
+    },
+    {
+      "wrongPattern": "31100619",
+      "rightValue": "DYN8145DS2-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "DYN8145DS2-EGY",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782820
+    },
+    {
+      "wrongPattern": "31080348",
+      "rightValue": "GV117DCS1-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "GV117DCS1-EGY",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782755
+    },
+    {
+      "wrongPattern": "31019279",
+      "rightValue": "HW414AMBCR-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "HW414AMBCR-EGY",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782688
+    },
+    {
+      "wrongPattern": "31010138",
+      "rightValue": "WDWOT4358AHFREGY",
+      "ruleType": "model_alias",
+      "targetModel": "WDWOT4358AHFREGY",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782616
+    },
+    {
+      "wrongPattern": "31008032",
+      "rightValue": "DXOC17C3R-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "DXOC17C3R-EGY",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782555
+    },
+    {
+      "wrongPattern": "31006195",
+      "rightValue": "DYN7125DS2-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "DYN7125DS2-EGY",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782483
+    },
+    {
+      "wrongPattern": "31004854",
+      "rightValue": "WDYN11746PG8-S",
+      "ruleType": "model_alias",
+      "targetModel": "WDYN11746PG8-S",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782416
+    },
+    {
+      "wrongPattern": "31000032",
+      "rightValue": "DXOC17C3R-EGY",
+      "ruleType": "model_alias",
+      "targetModel": "DXOC17C3R-EGY",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782347
+    },
+    {
+      "wrongPattern": "04815276",
+      "rightValue": "TDV-FN128CBK",
+      "ruleType": "model_alias",
+      "targetModel": "TDV-FN128CBK",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782284
+    },
+    {
+      "wrongPattern": "03712252",
+      "rightValue": "DWS-A12CDT-S",
+      "ruleType": "model_alias",
+      "targetModel": "DWS-A12CDT-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782224
+    },
+    {
+      "wrongPattern": "02779128",
+      "rightValue": "TWV-FN1014BKDA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN1014BKDA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782148
+    },
+    {
+      "wrongPattern": "02779125",
+      "rightValue": "TWV-FN1012BKOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN1012BKOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782087
+    },
+    {
+      "wrongPattern": "02779124",
+      "rightValue": "TWV-FN812BKOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN812BKOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027782024
+    },
+    {
+      "wrongPattern": "02779123",
+      "rightValue": "TWV-FN710BKOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN710BKOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781959
+    },
+    {
+      "wrongPattern": "02779122",
+      "rightValue": "TWV-FN78BKOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN78BKOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781896
+    },
+    {
+      "wrongPattern": "02770865",
+      "rightValue": "ES-FP710CXE-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710CXE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781830
+    },
+    {
+      "wrongPattern": "02770335",
+      "rightValue": "TWV-FN1012SLOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN1012SLOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781765
+    },
+    {
+      "wrongPattern": "02770132",
+      "rightValue": "ES-FP710CXE-B",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710CXE-B",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781696
+    },
+    {
+      "wrongPattern": "02770078",
+      "rightValue": "TWV-FN812SLOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN812SLOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781632
+    },
+    {
+      "wrongPattern": "02770077",
+      "rightValue": "TWV-FN710SLOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN710SLOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781569
+    },
+    {
+      "wrongPattern": "02770058",
+      "rightValue": "ES-FP814CXE-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP814CXE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781498
+    },
+    {
+      "wrongPattern": "02738369",
+      "rightValue": "TWV-FN78SLOA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN78SLOA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781433
+    },
+    {
+      "wrongPattern": "02729513",
+      "rightValue": "ES-FP814CXE-B",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP814CXE-B",
+      "notes": "تعلّم بالتفكير العميق (gemini-3.6-flash)",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781370
+    },
+    {
+      "wrongPattern": "02716338",
+      "rightValue": "ES-FP710CXE-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710CXE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781301
+    },
+    {
+      "wrongPattern": "01743314",
+      "rightValue": "TWV-FN814SLDA",
+      "ruleType": "model_alias",
+      "targetModel": "TWV-FN814SLDA",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781236
+    },
+    {
+      "wrongPattern": "01729512",
+      "rightValue": "ES-FP710CXE-B",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710CXE-B",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781170
+    },
+    {
+      "wrongPattern": "01716338",
+      "rightValue": "ES-FP710CXE-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710CXE-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027781033
+    },
+    {
+      "wrongPattern": "01699538",
+      "rightValue": "TWFL8-V12S",
+      "ruleType": "model_alias",
+      "targetModel": "TWFL8-V12S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780973
+    },
+    {
+      "wrongPattern": "01693695",
+      "rightValue": "ES-FP710BX3-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710BX3-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780910
+    },
+    {
+      "wrongPattern": "01688410",
+      "rightValue": "TWFL7-V8S",
+      "ruleType": "model_alias",
+      "targetModel": "TWFL7-V8S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780846
+    },
+    {
+      "wrongPattern": "01670331",
+      "rightValue": "ES-FP710AX3-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-FP710AX3-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780787
+    },
+    {
+      "wrongPattern": "01665656",
+      "rightValue": "TWFL8-V12S",
+      "ruleType": "model_alias",
+      "targetModel": "TWFL8-V12S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780731
+    },
+    {
+      "wrongPattern": "01665654",
+      "rightValue": "TWFL7-V10S",
+      "ruleType": "model_alias",
+      "targetModel": "TWFL7-V10S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780661
+    },
+    {
+      "wrongPattern": "01639286",
+      "rightValue": "ES-V70FX3-S",
+      "ruleType": "model_alias",
+      "targetModel": "ES-V70FX3-S",
+      "notes": "تعلّم إجماعي تلقائي من السجلات المستوردة",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1796027780597
+    },
+    {
+      "wrongPattern": "TDV-FN158CBK",
+      "rightValue": "TDV-FN158COX",
+      "ruleType": "model_alias",
+      "targetModel": "TDV-FN158COX",
+      "notes": "مستخلص تلقائياً من سجل Dexie",
+      "hitsCount": 0,
+      "reviewStatus": "pending",
+      "updatedAt": 1795968339410
+    }
+  ]
+}

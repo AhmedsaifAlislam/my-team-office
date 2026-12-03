@@ -1,0 +1,94 @@
+import { NextResponse } from 'next/server';
+import { desc, eq } from 'drizzle-orm';
+import { db } from '@/db';
+import { proposals } from '@/db/schema';
+import crypto from 'node:crypto';
+
+export async function GET() {
+  try {
+    const rows = await db.select().from(proposals).orderBy(desc(proposals.createdAt));
+    return NextResponse.json({ ok: true, proposals: rows });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: 'فشل جلب المقترحات', details: String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      discussionId?: string;
+      title?: string;
+      summary?: string;
+      description?: string;
+      critiqueNotes?: string;
+      proposedByAgentIds?: string[];
+      targetPath?: string;
+    };
+
+    const title = String(body.title || '').trim();
+    const summary = String(body.summary || body.description || '').trim();
+
+    if (!title || !summary) {
+      return NextResponse.json(
+        { ok: false, error: 'عنوان المقترح وملخصه/وصفه مطلوبان' },
+        { status: 400 }
+      );
+    }
+
+    const now = new Date().toISOString();
+    const record = {
+      id: `prop-${crypto.randomUUID().slice(0, 10)}`,
+      discussionId: body.discussionId && body.discussionId.trim() !== '' ? body.discussionId.trim() : null,
+      title,
+      summary,
+      critiqueNotes: body.critiqueNotes?.trim() || 'تمت المراجعة النقدية قبل العرض.',
+      proposedByAgentIds: JSON.stringify(body.proposedByAgentIds || []),
+      targetPath: body.targetPath || null,
+      decisionStatus: 'pending_saif',
+      saifNote: null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    await db.insert(proposals).values(record);
+    return NextResponse.json({ ok: true, proposal: record }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: 'فشل إنشاء المقترح', details: String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      id?: string;
+      decisionStatus?: 'pending_saif' | 'approved' | 'rejected' | 'needs_revision';
+      saifNote?: string;
+    };
+
+    if (!body.id || !body.decisionStatus) {
+      return NextResponse.json({ ok: false, error: 'معرف المقترح وحالة القرار مطلوبان' }, { status: 400 });
+    }
+
+    await db
+      .update(proposals)
+      .set({
+        decisionStatus: body.decisionStatus,
+        saifNote: body.saifNote ?? null,
+        updatedAt: new Date().toISOString(),
+      })
+      .where(eq(proposals.id, body.id));
+
+    return NextResponse.json({ ok: true });
+  } catch (error) {
+    return NextResponse.json(
+      { ok: false, error: 'فشل تحديث قرار المقترح', details: String(error) },
+      { status: 500 }
+    );
+  }
+}

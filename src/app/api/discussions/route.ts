@@ -1,0 +1,152 @@
+import { NextResponse } from 'next/server';
+import { asc, desc } from 'drizzle-orm';
+import { db } from '@/db';
+import { agents, discussions, discussionMessages as messages, activityEvents } from '@/db/schema';
+import { generateForAgent } from '@/lib/ai/router';
+import {
+  buildFallbackReply,
+  cleanReply,
+  clipText,
+  isDegenerateReply,
+  normalizeUserInput,
+} from '@/lib/ai/guardrails';
+
+export async function GET() {
+  try {
+    const allDiscussions = await db
+      .select()
+      .from(discussions)
+      .orderBy(desc(discussions.createdAt));
+    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
+
+    return NextResponse.json({
+      discussions: allDiscussions,
+      messages: allMessages,
+    });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'فشل جلب النقاشات', details: String(error) },
+      { status: 500 }
+    );
+  }
+}
+
+export async function POST(req: Request) {
+  try {
+    const body = (await req.json()) as {
+      topic?: string;
+      contextSource?: string;
+      locationZone?: string;
+      participantIds?: string[];
+    };
+
+    const topic = normalizeUserInput(body.topic, 500);
+
+    if (!topic) {
+      return NextResponse.json({ error: 'موضوع النقاش مطلوب' }, { status: 400 });
+    }
+
+    const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
+    const selectedAgents = (
+      body.participantIds && body.participantIds.length > 0
+        ? team.filter((a) => body.participantIds?.includes(a.id))
+        : team
+    ).slice(0, 6);
+
+    if (selectedAgents.length === 0) {
+      return NextResponse.json({ error: 'لا يوجد موظفون مشاركون' }, { status: 400 });
+    }
+
+    const now = new Date().toISOString();
+    const discussionId = `disc-${Date.now()}`;
+    const zone = body.locationZone || 'boardroom';
+
+    await db.insert(discussions).values({
+      id: discussionId,
+      topic: topic,
+      contextSource: body.contextSource || 'saif_prompt',
+      locationZone: zone,
+      status: 'open',
+      currentPhase: 'proposal',
+      initiatorId: selectedAgents[0].id,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const threadLog: Array<{ speaker: string; role: string; text: string }> = [];
+    let previousMessageId: string | null = null;
+
+    for (const member of selectedAgents) {
+      const priorContext =
+        threadLog.length === 0
+          ? `الموضوع المطروح للنقاش النقدي: "${topic}". قدم تقييمك من زاوية دورك، اذكر الثغرات أو المخاطر الواقعية، ثم اقترح خطوة عملية.`
+          : [
+              `الموضوع: "${topic}"`,
+              'آراء الزملاء السابقة في الجلسة:',
+              ...threadLog.map((t) => `- ${t.speaker} (${t.role}): ${t.text}`),
+              'ردّ بنقد بنّاء أو تعقيب أو إضافة عملية من زاويتك الخاصة دون تكرار حرفي لكلامهم.',
+            ].join('\n');
+
+      let replyText = '';
+      let degraded = false;
+
+      try {
+        const result = await generateForAgent(member, [
+          { role: 'user', content: clipText(priorContext, 3000) },
+        ]);
+        replyText = cleanReply(result.content, { maxChars: 1200 });
+        degraded = Boolean(result.degraded) || isDegenerateReply(replyText, priorContext);
+      } catch (error) {
+        console.error(`[discussions] member ${member.id} failed`, error);
+        degraded = true;
+      }
+
+      if (!replyText || degraded) {
+        replyText = buildFallbackReply(member.name, 'weak');
+        degraded = true;
+      }
+
+      const msgId = `msg-${Date.now()}-${member.id}`;
+      const stance = threadLog.length === 0 ? 'proposal' : 'critique';
+
+      await db.insert(messages).values({
+        id: msgId,
+        discussionId,
+        agentId: member.id,
+        replyToMessageId: previousMessageId,
+        phase: threadLog.length === 0 ? 'proposal' : 'critique',
+        stance,
+        content: replyText,
+        risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        createdAt: new Date().toISOString(),
+      });
+
+      previousMessageId = msgId;
+      threadLog.push({
+        speaker: member.name,
+        role: member.roleTitle,
+        text: replyText,
+      });
+    }
+
+    await db.insert(activityEvents).values({
+      id: `evt-${Date.now()}`,
+      agentId: selectedAgents[0].id,
+      eventType: 'message_posted',
+      zone,
+      summary: `جلسة نقاش نقدي حول "${topic}" بمشاركة ${selectedAgents.length} موظفين`,
+      payloadJson: JSON.stringify({
+        discussionId,
+        participants: selectedAgents.map((a) => a.id),
+      }),
+      createdAt: new Date().toISOString(),
+    });
+
+    return NextResponse.json({ discussionId, messages: threadLog }, { status: 201 });
+  } catch (error) {
+    return NextResponse.json(
+      { error: 'فشل تشغيل جلسة النقاش', details: String(error) },
+      { status: 500 }
+    );
+  }
+}

@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from 'next/server';
+import { db } from '@/db';
+import { discussionMessages, discussions, agents } from '@/db/schema';
+import { eq, desc, max } from 'drizzle-orm';
+
+export async function POST(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const { id } = await params;
+    const body = await req.json();
+    const { content, agentId } = body as { content: string; agentId: string };
+
+    if (!content || !content.trim()) {
+      return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+    }
+
+    // Check discussion exists
+    const discussion = await db.select().from(discussions).where(eq(discussions.id, id)).limit(1);
+    if (!discussion.length) {
+      return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
+    }
+
+    // Get next sequence number
+    const seqResult = await db.select({ maxSeq: max(discussionMessages.seq) })
+      .from(discussionMessages)
+      .where(eq(discussionMessages.discussionId, id));
+    const nextSeq = (seqResult[0]?.maxSeq ?? 0) + 1;
+
+    // Get discussion phase for message
+    const discPhase = discussion[0]?.currentPhase ?? 'proposal';
+
+    // Insert message
+    const [message] = await db.insert(discussionMessages).values({
+      id: crypto.randomUUID(),
+      discussionId: id,
+      agentId,
+      role: agentId === 'owner' ? 'owner' : 'agent',
+      content: content.trim(),
+      seq: nextSeq,
+      phase: discPhase,
+      stance: 'analysis',
+      risksFound: '[]',
+      replyToMessageId: null,
+      createdAt: new Date().toISOString(),
+    }).returning();
+
+    // Update discussion updatedAt
+    await db.update(discussions).set({ updatedAt: new Date().toISOString() }).where(eq(discussions.id, id));
+
+    // Get agent info for response
+    let agentInfo = null;
+    if (agentId !== 'owner') {
+      const agent = await db.select({ name: agents.name, color: agents.color, roleCode: agents.roleCode })
+        .from(agents)
+        .where(eq(agents.id, agentId))
+        .limit(1);
+      agentInfo = agent[0] ?? null;
+    }
+
+    return NextResponse.json({
+      message: {
+        ...message,
+        agent: agentInfo,
+      },
+    });
+  } catch (error) {
+    console.error('Create discussion message error:', error);
+    return NextResponse.json({ error: 'Failed to create message' }, { status: 500 });
+  }
+}
