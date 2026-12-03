@@ -461,7 +461,7 @@ export function UnifiedChat({
                             }
                           />
                         </Avatar>
-                        <Link href={`/agent/${agent.id}`} className="font-bold text-[11px] hover:underline" style={{ color: agent.color }}>
+                        <Link href={`/agent/${getCanonicalAgentId(agent)}`} className="font-bold text-[11px] hover:underline" style={{ color: agent.color }}>
                           {agent.name}
                         </Link>
                       </>
