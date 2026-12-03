@@ -360,14 +360,14 @@ export function UnifiedChat({
                     : lastMessage;
 
                 return (
-                  <button
+                  <div
                     key={discId}
-                    onClick={() => setActiveDiscussionId(discId)}
                     className={`w-full text-right p-2 hover:bg-bg-tertiary/50 transition-colors flex items-start gap-2 ${
                       isActive ? "bg-bg-tertiary/50" : ""
                     }`}
                     style={{ borderRight: isActive ? `3px solid ${agent.color}` : "none" }}
                   >
+                    <button type="button" onClick={() => setActiveDiscussionId(discId)} aria-label={`فتح محادثة ${agent.name}`} className="shrink-0">
                     <Avatar
                       size="sm"
                       fallback={agent.name.charAt(0)}
@@ -381,6 +381,7 @@ export function UnifiedChat({
                         }
                       />
                     </Avatar>
+                    </button>
                     <div className="flex-1 min-w-0 text-right">
                       <div className="flex items-center justify-between gap-1">
                         <Link href={`/agent/${agent.id}`} onClick={(event) => event.stopPropagation()} className="font-bold text-[10px] truncate hover:underline" style={{ color: agent.color }}>
@@ -393,12 +394,12 @@ export function UnifiedChat({
                         )}
                       </div>
                       <div className="flex items-center justify-between gap-1 mt-0.5">
-                        <p className="text-[9px] text-fg-secondary truncate leading-tight">
+                        <button type="button" onClick={() => setActiveDiscussionId(discId)} className="w-full text-right text-[9px] text-fg-secondary truncate leading-tight">
                           {searchQuery.trim() 
                             ? <>{highlightText(preview, searchQuery)}</>
                             : preview
                           }
-                        </p>
+                        </button>
                         {unread > 0 && (
                           <Badge variant="success" size="sm" className="shrink-0">
                             {unread}
@@ -406,7 +407,7 @@ export function UnifiedChat({
                         )}
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
 
