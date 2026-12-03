@@ -1528,3 +1528,8 @@ body {
     }
   }
 }
+/* The office identity sidebar remains visible on tablet/desktop. */
+.office-sidebar { display: flex !important; }
+@media (max-width: 639px) {
+  .office-sidebar { display: none !important; }
+}
