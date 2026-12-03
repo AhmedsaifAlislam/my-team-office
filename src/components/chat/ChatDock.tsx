@@ -1,7 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { usePathname } from "next/navigation";
 import { useChatDock } from "@/context/ChatDockContext";
 import { DockedChatWindow } from "./DockedChatWindow";
 import type { ChatAgent } from "./UnifiedChat";
@@ -11,7 +10,6 @@ interface ChatDockProps {
 }
 
 export function ChatDock({ agents: initialAgents }: ChatDockProps) {
-  const pathname = usePathname();
   const [agents, setAgents] = useState<ChatAgent[]>(initialAgents);
   const { openWindows, closeChat, toggleMinimize, bringToFront, openChat } = useChatDock();
 
@@ -37,7 +35,7 @@ export function ChatDock({ agents: initialAgents }: ChatDockProps) {
     return () => window.removeEventListener('open-chat-dock', handleOpenChat as EventListener);
   }, [openChat]);
 
-  if (pathname === "/chat" || openWindows.length === 0) return null;
+  if (openWindows.length === 0) return null;
 
   // Sort by zIndex so highest is on top
   const sortedWindows = [...openWindows].sort((a, b) => a.zIndex - b.zIndex);
