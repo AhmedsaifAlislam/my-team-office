@@ -10,7 +10,6 @@ import { BriefPanel } from "@/components/panels/BriefPanel";
 import { NourPanel } from "@/components/panels/NourPanel";
 import { KhalifaPanel } from "@/components/panels/KhalifaPanel";
 import { Chip, Led } from "@/components/ui/Pixel";
-import { ModeToggle } from "@/components/ui/ModeToggle";
 import type { OfficeState } from "@/lib/types";
 
 type ModelStatus = {
@@ -138,8 +137,6 @@ export function OfficeApp() {
           </div>
 
           {/* زر الوضع (دارك/لايت) */}
-          <ModeToggle />
-
           {/* زر التحديث */}
           <button
             type="button"
