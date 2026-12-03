@@ -91,7 +91,7 @@ function ChatInner() {
   const newInbox = state.inbox.filter((i) => i.status === "new").length;
 
   return (
-    <main className="mx-auto flex h-full min-h-0 w-full max-w-full flex-col gap-0 px-2 sm:px-4 py-2 sm:py-4 bg-bg-primary text-fg-primary overflow-hidden">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-full flex-1 flex-col gap-0 px-2 sm:px-4 py-2 sm:py-4 bg-bg-primary text-fg-primary overflow-hidden">
       {/* Header */}
       <header className="flex shrink-0 items-center justify-between gap-2 sm:gap-4 px-2 sm:px-4 py-2 sm:py-4 border-b border-border-primary bg-bg-secondary/50 backdrop-blur">
         <div className="flex items-center gap-3">
