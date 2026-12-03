@@ -39,6 +39,7 @@ interface UnifiedChatProps {
   initialAgentId?: string;
   onChanged: () => Promise<void> | void;
   onNotify: (text: string, tone?: "ok" | "err") => void;
+  hideSidebarOnMobile?: boolean;
 }
 
 function formatTime(iso: string): string {
@@ -87,6 +88,7 @@ export function UnifiedChat({
   initialAgentId,
   onChanged,
   onNotify,
+  hideSidebarOnMobile = false,
 }: UnifiedChatProps) {
   const [discussions, setDiscussions] = useState<Map<string, DiscussionMessage[]>>(new Map());
   const [activeDiscussionId, setActiveDiscussionId] = useState<string | null>(null);
@@ -99,8 +101,8 @@ export function UnifiedChat({
 
   useEffect(() => {
     const isMobile = window.matchMedia("(max-width: 767px)").matches;
-    setShowSidebar(!(initialAgentId && isMobile));
-  }, [initialAgentId]);
+    setShowSidebar(!(hideSidebarOnMobile && isMobile));
+  }, [initialAgentId, hideSidebarOnMobile]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [typingAgentId, setTypingAgentId] = useState<string | null>(null);
