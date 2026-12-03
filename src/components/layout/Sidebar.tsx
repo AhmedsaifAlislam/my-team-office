@@ -41,7 +41,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
   return (
     <aside
       dir="rtl"
-      className={`hidden lg:flex relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex-col ${compact ? 'w-16' : 'w-64'}`}
+      className={`hidden md:flex relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex-col ${compact ? 'w-16' : 'w-64'}`}
       style={{
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
