@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { Button, Badge, Card, CardHeader, CardTitle, CardContent, Avatar, Input, Textarea, Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/DesignSystem';
 import type { OfficeAgentItem } from '@/components/office/OfficeMap';
 import { formatEventDateTime } from '@/lib/utils';
+import { AgentOfficeWindows } from '@/components/agent/AgentOfficeWindows';
 
 interface AgentDetail extends OfficeAgentItem {
   personaPrompt: string;
@@ -24,6 +25,155 @@ interface ActivityEvent {
   summary: string;
   payloadJson: string;
   createdAt: string;
+}
+
+// Helper functions (moved outside component for reuse)
+function getZoneLabel(zone: string) {
+  const labels: Record<string, string> = {
+    desk: '🏠 المكتب',
+    boardroom: '🤝 قاعة الاجتماعات',
+    cafeteria: '☕ الكافيتريا',
+    lazy_room: '🛋️ اللايزي روم',
+  };
+  return labels[zone] ?? zone;
+}
+
+// Activity Timeline Component with grouping and deduplication
+function ActivityTimeline({ activities }: { activities: ActivityEvent[] }) {
+  // Group activities by date
+  const groupedActivities = activities.reduce((acc, event) => {
+    const date = new Date(event.createdAt).toLocaleDateString('ar-EG', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+    if (!acc[date]) acc[date] = [];
+    acc[date].push(event);
+    return acc;
+  }, {} as Record<string, ActivityEvent[]>);
+
+  // Deduplicate similar consecutive events (same type, zone, similar summary)
+  const deduplicateEvents = (events: ActivityEvent[]) => {
+    const result: ActivityEvent[] = [];
+    let lastKey = '';
+    
+    for (const event of events) {
+      // Create a key for deduplication: eventType + zone + first 50 chars of summary
+      const key = `${event.eventType}-${event.zone}-${event.summary.slice(0, 50)}`;
+      if (key !== lastKey) {
+        result.push(event);
+        lastKey = key;
+      }
+    }
+    return result;
+  };
+
+  const getEventIcon = (eventType: string) => {
+    const icons: Record<string, string> = {
+      'zone_change': '📍',
+      'task_started': '▶️',
+      'task_completed': '✅',
+      'message_sent': '💬',
+      'meeting_started': '🤝',
+      'meeting_ended': '🤝',
+      'break_started': '☕',
+      'break_ended': '⚡',
+      'status_change': '🔄',
+      'energy_change': '⚡',
+      'morale_change': '💪',
+      'proposal_created': '📋',
+      'proposal_reviewed': '👁️',
+      'audit_started': '🔍',
+      'audit_completed': '✅',
+      'idea_submitted': '💡',
+      'tool_recommended': '🔧',
+      'research_note': '📝',
+      'sync_operation': '🔄',
+      'path_tracking': '🛤️',
+      'blocker_found': '🚧',
+      'blocker_resolved': '✅',
+    };
+    return icons[eventType] ?? '📌';
+  };
+
+  const getEventBadgeVariant = (eventType: string): 'primary' | 'success' | 'warning' | 'error' | 'info' | 'default' | 'office' | 'khalifa' | 'nour' | 'processing' => {
+    if (eventType.includes('completed') || eventType.includes('resolved') || eventType.includes('success')) return 'success';
+    if (eventType.includes('failed') || eventType.includes('error') || eventType.includes('blocker')) return 'error';
+    if (eventType.includes('warning') || eventType.includes('pending')) return 'warning';
+    if (eventType.includes('meeting') || eventType.includes('sync') || eventType.includes('review')) return 'primary';
+    if (eventType.includes('idea') || eventType.includes('research') || eventType.includes('tool')) return 'office';
+    if (eventType.includes('audit') || eventType.includes('path')) return 'khalifa';
+    if (eventType.includes('proposal') || eventType.includes('task')) return 'nour';
+    return 'info';
+  };
+
+  return (
+    <div className="divide-y divide-border-primary max-h-[600px] overflow-y-auto">
+      {Object.entries(groupedActivities).map(([date, events]) => {
+        const dedupedEvents = deduplicateEvents(events);
+        const hiddenCount = events.length - dedupedEvents.length;
+        
+        return (
+          <div key={date} className="border-b border-border-primary/50 last:border-0">
+            {/* Date Header */}
+            <div className="px-4 py-2 bg-bg-tertiary/30 sticky top-0 z-10">
+              <p className="text-xs font-medium text-fg-tertiary flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-brand-primary" />
+                {date}
+                <span className="text-[10px] px-1.5 py-0.5 rounded bg-bg-primary text-fg-secondary">
+                  {dedupedEvents.length} حدث{hiddenCount > 0 ? ` (+${hiddenCount} مكرر)` : ''}
+                </span>
+              </p>
+            </div>
+            
+            {/* Events */}
+            <div className="divide-y divide-border-primary/50">
+              {dedupedEvents.map((event) => (
+                <div key={event.id} className="p-3 hover:bg-bg-tertiary/50 transition-colors">
+                  <div className="flex items-start gap-3">
+                    <div className="flex-shrink-0 w-8 h-8 rounded-full bg-bg-tertiary border border-border-primary flex items-center justify-center text-lg">
+                      {getEventIcon(event.eventType)}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-start gap-2">
+                        <p className="text-sm font-medium text-fg-primary flex-1">{event.summary}</p>
+                        <Badge 
+                          variant={getEventBadgeVariant(event.eventType)} 
+                          size="sm"
+                          className="flex-shrink-0 mt-0.5"
+                        >
+                          {event.eventType}
+                        </Badge>
+                      </div>
+                      <p className="text-[11px] text-fg-tertiary mt-1 flex items-center gap-2 flex-wrap">
+                        <span>📍 {getZoneLabel(event.zone)}</span>
+                        <span>•</span>
+                        <span>{formatEventDateTime(event.createdAt)}</span>
+                      </p>
+                      {event.payloadJson && (
+                        <details className="mt-2 group">
+                          <summary className="text-[11px] text-fg-tertiary cursor-pointer flex items-center gap-1 hover:text-brand-primary transition-colors">
+                            <span>عرض التفاصيل</span>
+                            <svg className="w-3 h-3 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                            </svg>
+                          </summary>
+                          <pre className="mt-2 text-[10px] text-fg-secondary bg-bg-primary p-3 rounded border border-border-primary overflow-auto max-h-48">
+                            {JSON.stringify(JSON.parse(event.payloadJson), null, 2)}
+                          </pre>
+                        </details>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function AgentWorkspacePage() {
@@ -144,16 +294,6 @@ export default function AgentWorkspacePage() {
     }
   };
 
-  const getZoneLabel = (zone: string) => {
-    const labels: Record<string, string> = {
-      desk: '🏠 المكتب',
-      boardroom: '🤝 قاعة الاجتماعات',
-      cafeteria: '☕ الكافيتريا',
-      lazy_room: '🛋️ اللايزي روم',
-    };
-    return labels[zone] ?? zone;
-  };
-
   const getStatusBadge = (status: string) => {
     const variants: Record<string, 'primary' | 'success' | 'warning' | 'error' | 'info' | 'default'> = {
       working: 'success',
@@ -251,11 +391,12 @@ export default function AgentWorkspacePage() {
         </div>
       </div>
 
-      {/* Tabs - Chat removed, only Profile and Activity */}
+      {/* Tabs - Profile, Activity, and Office Windows */}
       <Tabs defaultValue="profile" onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-2">
+        <TabsList className="grid w-full grid-cols-3">
           <TabsTrigger value="profile">👤 الملف الشخصي</TabsTrigger>
           <TabsTrigger value="activity">📋 النشاط</TabsTrigger>
+          <TabsTrigger value="windows">🪟 نوافذ المكتب</TabsTrigger>
         </TabsList>
 
         <TabsContent value="profile" className="mt-4">
@@ -399,45 +540,14 @@ export default function AgentWorkspacePage() {
                   <p className="text-sm mt-1">سيظهر النشاط هنا عند بدء الموظف بالعمل</p>
                 </div>
               ) : (
-                <div className="divide-y divide-border-primary max-h-[600px] overflow-y-auto">
-                  {activities.map((event) => (
-                    <div key={event.id} className="p-4 hover:bg-bg-tertiary/50 transition-colors">
-                      <div className="flex items-start gap-3">
-                        <Badge
-                          variant="info"
-                          size="sm"
-                          className="flex-shrink-0 mt-0.5"
-                        >
-                          {event.eventType}
-                        </Badge>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-sm font-medium text-fg-primary">{event.summary}</p>
-                          <p className="text-[11px] text-fg-tertiary mt-1 flex items-center gap-2">
-                            <span>📍 {getZoneLabel(event.zone)}</span>
-                            <span>•</span>
-                            <span>{formatEventDateTime(event.createdAt)}</span>
-                          </p>
-                          {event.payloadJson && (
-                            <details className="mt-2 group">
-                              <summary className="text-[11px] text-fg-tertiary cursor-pointer flex items-center gap-1 hover:text-brand-primary transition-colors">
-                                <span>عرض التفاصيل</span>
-                                <svg className="w-3 h-3 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                                </svg>
-                              </summary>
-                              <pre className="mt-2 text-[10px] text-fg-secondary bg-bg-primary p-3 rounded border border-border-primary overflow-auto max-h-48">
-                                {JSON.stringify(JSON.parse(event.payloadJson), null, 2)}
-                              </pre>
-                            </details>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                <ActivityTimeline activities={activities} />
               )}
             </CardContent>
           </Card>
+        </TabsContent>
+
+        <TabsContent value="windows" className="mt-4">
+          {agent && <AgentOfficeWindows agent={agent} />}
         </TabsContent>
       </Tabs>
     </div>
