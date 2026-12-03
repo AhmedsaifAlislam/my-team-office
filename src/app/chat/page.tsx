@@ -131,6 +131,7 @@ function ChatInner() {
         <UnifiedChat
           agents={state.agents}
           initialAgentId={selectedAgentId}
+          hideSidebarOnMobile={Boolean(agentParam)}
           onChanged={refresh}
           onNotify={() => {}}
         />
