@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { TEAM_MEMBERS, type TeamMember } from '@/lib/team';
+import { TEAM_MEMBERS, getCanonicalAgentId, type TeamMember } from '@/lib/team';
 import { APP_ROUTES } from '@/lib/navigation';
 
 const STATUS_LABELS: Record<string, string> = {
@@ -41,7 +41,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
   return (
     <aside
       dir="rtl"
-      className={`hidden md:flex relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex-col ${compact ? 'w-16' : 'w-64'}`}
+      className={`hidden sm:flex relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'}`}
       style={{
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
@@ -131,7 +131,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
               style={{ backgroundColor: 'var(--bg-tertiary)' }}
             >
               <Link
-                href={`/agent/${agent.id}`}
+                href={`/agent/${getCanonicalAgentId(agent)}`}
                 className="flex items-center gap-2 min-w-0 flex-1 text-right"
               >
                 <span
