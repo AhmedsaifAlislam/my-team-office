@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -185,7 +186,7 @@ export function DockedChatWindow({
         <div className="flex items-center gap-2 px-3 py-2 bg-bg-tertiary border-b border-border-primary rounded-t-xl cursor-pointer">
           <Avatar size="sm" fallback={agent.name.charAt(0)} className="ring-2" style={{ boxShadow: `0 0 0 2px ${agent.color}` }} />
           <div className="flex-1 min-w-0 text-right">
-            <p className="font-bold text-[11px] truncate" style={{ color: agent.color }}>{agent.name}</p>
+            <Link href={`/agent/${agent.id}`} className="font-bold text-[11px] truncate hover:underline" style={{ color: agent.color }}>{agent.name}</Link>
             <p className="text-[9px] text-fg-secondary truncate">انقر للفتح</p>
           </div>
           <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
@@ -217,6 +218,7 @@ export function DockedChatWindow({
           <p className="text-[9px] text-fg-secondary truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
+        <Link href={`/chat?agent=${agent.id}`} className="shrink-0 rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover">فتح الدردشة</Link>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
           className="w-6 h-6 rounded-full hover:bg-bg-tertiary flex items-center justify-center text-fg-secondary hover:text-fg-primary"
