@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from "react";
 import { api } from "@/lib/client/api";
 import { InboxPanel } from "@/components/panels/InboxPanel";
 import { Button, Badge } from "@/components/ui/DesignSystem";
-import { ModeToggle } from "@/components/ui/ModeToggle";
 import type { OfficeState } from "@/lib/types";
 
 type ModelStatus = {
@@ -104,7 +103,6 @@ export default function InboxPage() {
             <Badge variant={needsReview ? "primary" : "default"}>🧾 {needsReview}</Badge>
             <Badge variant={pendingApprovals ? "primary" : "default"}>🛡️ {pendingApprovals}</Badge>
           </div>
-          <ModeToggle />
           <Button
             variant="secondary"
             size="xs"
