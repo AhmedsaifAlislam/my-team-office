@@ -21,7 +21,7 @@ export function StatusBar() {
     : '--:--:--';
 
   return (
-    <footer className="h-[32px] border-t border-border-primary bg-bg-secondary px-4 flex items-center justify-between z-40 fixed bottom-0 left-0 right-0">
+    <footer className="h-8 min-h-8 shrink-0 border-t border-border-primary bg-bg-secondary px-4 flex items-center justify-between z-40">
       <div className="flex items-center gap-4 text-[10px] uppercase tracking-wider font-medium">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-success" />
