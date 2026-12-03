@@ -351,7 +351,7 @@ export function DockedChatWindow({
             rows={1}
             placeholder={`اكتب لـ ${agent.name}... (Enter للإرسال)`}
             className="pixel-input min-h-[36px] max-h-20 flex-1 resize-none !text-[10px] !leading-5"
-            dir="auto"
+            dir="rtl"
             disabled={sending}
           />
           <Button

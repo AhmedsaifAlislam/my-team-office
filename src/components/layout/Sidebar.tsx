@@ -48,11 +48,10 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
   return (
     <aside
       dir="rtl"
-      className={`relative shrink-0 border-l transition-all duration-150 ${compact ? 'w-16' : 'w-64'}`}
+      className={`relative shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-16' : 'w-64'}`}
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',
-        minHeight: 'calc(100vh - 120px)',
       }}
     >
       {/* Sidebar Header */}
@@ -80,7 +79,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
       </div>
 
       {/* Main Navigation */}
-      <nav className="p-2 space-y-1">
+      <nav className="p-2 space-y-1 flex-1 min-h-0 overflow-y-auto">
         {NAV_ITEMS.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
           return (
@@ -115,7 +114,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
       </nav>
 
       {/* Agents Section */}
-      <div className="p-2 mt-2 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+      <div className="p-2 border-t flex-1 min-h-0 overflow-y-auto" style={{ borderColor: 'var(--border-subtle)' }}>
         <div className="flex items-center justify-between px-2 mb-1.5">
           {!compact && (
             <span className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
