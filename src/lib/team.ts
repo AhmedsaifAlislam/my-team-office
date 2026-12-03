@@ -13,3 +13,14 @@ export const TEAM_MEMBERS: TeamMember[] = [
   { id: 'agent-zein', name: 'زين', roleTitle: 'كشافة الأفكار', roleCode: 'IDEA_SCOUT', color: '#f59e0b', status: 'chilling' },
   { id: 'agent-momen', name: 'مؤمن', roleTitle: 'مدقق التطبيقات', roleCode: 'APP_AUDITOR', color: '#22c55e', status: 'idle' },
 ];
+
+/** Resolve profile URLs to canonical agent IDs when legacy slugs are present. */
+export function getCanonicalAgentId(agent: { id: string; name: string }): string {
+  const normalizedName = agent.name.trim().toLocaleLowerCase();
+  const canonical = TEAM_MEMBERS.find(
+    (member) =>
+      member.id === agent.id ||
+      member.name.trim().toLocaleLowerCase() === normalizedName,
+  );
+  return canonical?.id ?? agent.id;
+}
