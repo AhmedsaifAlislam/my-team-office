@@ -187,7 +187,7 @@ export function DockedChatWindow({
           <Avatar size="sm" fallback={agent.name.charAt(0)} className="ring-2" style={{ boxShadow: `0 0 0 2px ${agent.color}` }} />
           <div className="flex-1 min-w-0 text-right">
             <Link href={`/agent/${agent.id}`} className="font-bold text-[11px] truncate hover:underline" style={{ color: agent.color }}>{agent.name}</Link>
-            <p className="text-[9px] text-fg-secondary truncate">انقر للفتح</p>
+            <Link href={`/agent/${agent.id}`} className="text-[9px] text-fg-secondary truncate hover:underline">انقر للفتح • الملف</Link>
           </div>
           <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
           <button
