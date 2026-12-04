@@ -88,6 +88,28 @@ export function DockedChatWindow({
     return () => { alive = false; };
   }, [discussionId]);
 
+  // Keep the dock and full-page chat views synchronized for this discussion.
+  useEffect(() => {
+    const syncMessages = (event: Event) => {
+      const detail = (event as CustomEvent<{ discussionId?: string }>).detail;
+      if (detail?.discussionId !== discussionId) return;
+
+      fetch(`/api/discussions/${discussionId}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
+            ...message,
+            role: message.agentId === "saif-user" ? "user" : "assistant",
+          })));
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener("agent-discussion-updated", syncMessages);
+    return () => window.removeEventListener("agent-discussion-updated", syncMessages);
+  }, [discussionId]);
+
   // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -148,6 +170,9 @@ export function DockedChatWindow({
         });
 
         setError(null);
+        window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
+          detail: { discussionId },
+        }));
       } finally {
         clearTimeout(timeoutId);
       }
