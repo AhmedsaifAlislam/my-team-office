@@ -40,7 +40,7 @@ export function Sidebar({ unreadChatCount = 0, agents = [] }: { unreadChatCount?
   return (
     <aside
       dir="rtl"
-      className={`relative shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-16' : 'w-64'}`}
+      className={`sticky top-[112px] h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-16' : 'w-64'}`}
       style={{
         backgroundColor: 'var(--bg-surface)',
         borderColor: 'var(--border-subtle)',

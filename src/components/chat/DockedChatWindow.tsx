@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -57,6 +57,7 @@ export function DockedChatWindow({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const discussionId = `disc-direct-${agent.id}`;
@@ -231,13 +232,16 @@ export function DockedChatWindow({
           <p className="text-[9px] text-ink-400 truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
-        <Link
-          href={`/chat?agent=${encodeURIComponent(agent.id)}`}
-          onClick={(event) => event.stopPropagation()}
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(`/chat?agent=${encodeURIComponent(agent.id)}`);
+          }}
           className="rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover whitespace-nowrap"
         >
           فتح كاملة
-        </Link>
+        </button>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
           className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"
