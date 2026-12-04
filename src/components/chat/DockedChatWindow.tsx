@@ -142,6 +142,11 @@ export function DockedChatWindow({
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          console.error("[chat:dock] Agent chat request failed", {
+            status: res.status,
+            error: err?.error,
+            details: err?.details,
+          });
           throw new Error(err?.error || 'فشل في الرد');
         }
 

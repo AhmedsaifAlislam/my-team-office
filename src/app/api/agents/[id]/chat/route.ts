@@ -158,7 +158,7 @@ export async function POST(
   } catch (error) {
     console.error('[chat:post] unexpected error', error);
     return NextResponse.json(
-      { ok: false, error: 'فشل تنفيذ الرد التلقائي عبر Free LLM API', details: String(error) },
+      { ok: false, error: 'تعذر إكمال طلب المحادثة داخل الخادم', details: String(error) },
       { status: 500 }
     );
   }
