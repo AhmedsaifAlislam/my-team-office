@@ -144,19 +144,19 @@ export function Sidebar({ unreadChatCount = 0, agents = [] }: { unreadChatCount?
                 {!compact && <span className="truncate font-medium">{agent.name}</span>}
               </button>
 
-              {!compact && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenChat(agent.id)}
-                  className="px-2 py-0.5 text-[11px] rounded border shrink-0"
-                  style={{
-                    borderColor: 'var(--border-strong)',
-                    color: 'var(--text-secondary)',
-                  }}
-                >
-                  مراسلة
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => handleOpenChat(agent.id)}
+                aria-label={`مراسلة ${agent.name}`}
+                title={`مراسلة ${agent.name}`}
+                className={`rounded border shrink-0 ${compact ? 'w-8 h-8 text-sm' : 'px-2 py-0.5 text-[11px]'}`}
+                style={{
+                  borderColor: 'var(--border-strong)',
+                  color: 'var(--text-secondary)',
+                }}
+              >
+                {compact ? '💬' : 'مراسلة'}
+              </button>
             </div>
           ))}
         </div>

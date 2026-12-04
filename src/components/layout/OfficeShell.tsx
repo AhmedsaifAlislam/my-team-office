@@ -71,7 +71,7 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
         </div>
         <div className="flex-1 flex min-h-0 relative pb-[32px]">
           <Sidebar unreadChatCount={0} agents={sidebarAgents} />
-          <main className="flex-1 min-w-0 overflow-x-hidden">{children}</main>
+          <main className="flex flex-1 min-w-0 min-h-0 flex-col overflow-x-hidden">{children}</main>
         </div>
         <StatusBar />
         <ChatDock agents={agents} />
