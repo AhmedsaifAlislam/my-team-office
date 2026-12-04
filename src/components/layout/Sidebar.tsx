@@ -11,7 +11,6 @@ interface SidebarAgent {
   roleTitle: string;
   status: string;
   color: string;
-  isOnline: boolean;
 }
 
 const NAV_ITEMS = [
@@ -22,13 +21,6 @@ const NAV_ITEMS = [
   { label: 'الأداء والتقارير', href: '/analytics', icon: '📊' },
 ];
 
-const AGENTS: SidebarAgent[] = [
-  { id: 'agent-nour', name: 'نور', roleTitle: 'قائدة العمليات', status: 'working', color: '#8b5cf6', isOnline: true },
-  { id: 'agent-khalifa', name: 'خليفة', roleTitle: 'مهندس الأنظمة', status: 'working', color: '#06b6d4', isOnline: true },
-  { id: 'agent-zein', name: 'زين', roleTitle: 'كشافة الأفكار', status: 'chilling', color: '#f59e0b', isOnline: true },
-  { id: 'agent-momen', name: 'مؤمن', roleTitle: 'مدقق التطبيقات', status: 'idle', color: '#22c55e', isOnline: true },
-];
-
 const STATUS_LABELS: Record<string, string> = {
   working: 'يعمل',
   discussing: 'في اجتماع',
@@ -37,7 +29,7 @@ const STATUS_LABELS: Record<string, string> = {
   offline: 'غير متصل',
 };
 
-export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
+export function Sidebar({ unreadChatCount = 0, agents = [] }: { unreadChatCount?: number; agents?: SidebarAgent[] }) {
   const handleOpenChat = (agentId: string) => {
     window.dispatchEvent(new CustomEvent('open-chat-dock', { detail: { agentId } }));
   };
@@ -132,7 +124,9 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
         </div>
 
         <div className="space-y-1">
-          {AGENTS.map((agent) => (
+          {agents.length === 0 ? (
+            <p className="px-2 py-3 text-[11px]" style={{ color: 'var(--text-muted)' }}>لا يوجد موظفون مسجلون</p>
+          ) : agents.map((agent) => (
             <div
               key={agent.id}
               className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs"
@@ -145,7 +139,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: agent.isOnline ? '#22c55e' : '#94a3b8' }}
+                  style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : agent.color }}
                 />
                 {!compact && <span className="truncate font-medium">{agent.name}</span>}
               </button>
@@ -179,7 +173,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
             <div className="text-[11px] font-semibold px-1" style={{ color: 'var(--text-secondary)' }}>
               تبديل سريع وفتح محادثة
             </div>
-            {AGENTS.map((agent) => (
+            {agents.map((agent) => (
               <div
                 key={`pop-${agent.id}`}
                 className="flex items-center justify-between gap-2 p-1.5 rounded-lg text-xs"
@@ -189,7 +183,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                   <div className="flex items-center gap-1">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: agent.isOnline ? '#22c55e' : '#94a3b8' }}
+                      style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : agent.color }}
                     />
                     <span className="font-medium truncate">{agent.name}</span>
                   </div>
