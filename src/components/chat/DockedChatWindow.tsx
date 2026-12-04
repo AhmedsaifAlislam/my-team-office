@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -57,6 +57,7 @@ export function DockedChatWindow({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const discussionId = `disc-direct-${agent.id}`;
@@ -86,6 +87,28 @@ export function DockedChatWindow({
       });
 
     return () => { alive = false; };
+  }, [discussionId]);
+
+  // Keep the dock and full-page chat views synchronized for this discussion.
+  useEffect(() => {
+    const syncMessages = (event: Event) => {
+      const detail = (event as CustomEvent<{ discussionId?: string }>).detail;
+      if (detail?.discussionId !== discussionId) return;
+
+      fetch(`/api/discussions/${discussionId}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
+            ...message,
+            role: message.agentId === "saif-user" ? "user" : "assistant",
+          })));
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener("agent-discussion-updated", syncMessages);
+    return () => window.removeEventListener("agent-discussion-updated", syncMessages);
   }, [discussionId]);
 
   // Auto-scroll
@@ -130,6 +153,11 @@ export function DockedChatWindow({
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          console.error("[chat:dock] Agent chat request failed", {
+            status: res.status,
+            error: err?.error,
+            details: err?.details,
+          });
           throw new Error(err?.error || 'فشل في الرد');
         }
 
@@ -159,6 +187,9 @@ export function DockedChatWindow({
         });
 
         setError(null);
+        window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
+          detail: { discussionId },
+        }));
       } finally {
         clearTimeout(timeoutId);
       }
@@ -186,8 +217,8 @@ export function DockedChatWindow({
         <div className="flex items-center gap-2 px-3 py-2 bg-bg-tertiary border-b border-border-primary rounded-t-xl cursor-pointer">
           <Avatar size="sm" fallback={agent.name.charAt(0)} className="ring-2" style={{ boxShadow: `0 0 0 2px ${agent.color}` }} />
           <div className="flex-1 min-w-0 text-right">
-            <Link href={`/agent/${agent.id}`} className="font-bold text-[11px] truncate hover:underline" style={{ color: agent.color }}>{agent.name}</Link>
-            <Link href={`/agent/${agent.id}`} className="text-[9px] text-fg-secondary truncate hover:underline">انقر للفتح • الملف</Link>
+            <a href={`/agent/${agent.id}`} className="font-bold text-[11px] truncate hover:underline" style={{ color: agent.color }}>{agent.name}</a>
+            <span className="text-[9px] text-fg-secondary truncate">انقر للفتح</span>
           </div>
           <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
           <button
@@ -207,7 +238,7 @@ export function DockedChatWindow({
   return (
     <div
       onClick={handleClick}
-      className="w-80 max-w-[calc(100vw-2rem)] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
+      className="w-[min(20rem,calc(100vw-2rem))] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
       style={{ zIndex }}
     >
       {/* Header */}
@@ -218,7 +249,16 @@ export function DockedChatWindow({
           <p className="text-[9px] text-fg-secondary truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
-        <Link href={`/chat?agent=${agent.id}`} className="shrink-0 rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover">فتح الدردشة</Link>
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(`/chat?agent=${encodeURIComponent(agent.id)}`);
+          }}
+          className="rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover whitespace-nowrap"
+        >
+          فتح كاملة
+        </button>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
           className="w-6 h-6 rounded-full hover:bg-bg-tertiary flex items-center justify-center text-fg-secondary hover:text-fg-primary"

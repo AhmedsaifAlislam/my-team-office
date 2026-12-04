@@ -5,7 +5,7 @@ import { useSearchParams } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { UnifiedChat } from "@/components/chat/UnifiedChat";
 import { Button } from "@/components/ui/DesignSystem";
-import type { OfficeState } from "@/lib/types";
+import type { ChatAgent } from "@/components/chat/UnifiedChat";
 
 type ModelStatus = {
   freellm: {
@@ -23,11 +23,11 @@ type ModelStatus = {
 function ChatInner() {
   const searchParams = useSearchParams();
   const agentParam = searchParams.get("agent");
-  const [state, setState] = useState<OfficeState | null>(null);
+  const [agents, setAgents] = useState<ChatAgent[]>([]);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [refreshing, setRefreshing] = useState(false);
-  const [selectedAgentId, setSelectedAgentId] = useState(agentParam || "ops");
+  const [loading, setLoading] = useState(true);
+  const [selectedAgentId, setSelectedAgentId] = useState(agentParam || "agent-nour");
   const [refreshToken, setRefreshToken] = useState(0);
 
   useEffect(() => {
@@ -37,16 +37,31 @@ function ChatInner() {
   }, [agentParam]);
 
   const refresh = useCallback(async () => {
-    setRefreshing(true);
+    setLoading(true);
     try {
-      const data = await api.state();
-      setState(data.state);
+      const [stateRes, agentsRes] = await Promise.all([
+        api.state(),
+        fetch("/api/agents", { cache: "no-store" }).then(r => r.json()),
+      ]);
       setError(null);
+      // Use agents from /api/agents for the chat agent list (matches sidebar/chatdock)
+      if (agentsRes.agents) {
+        setAgents(agentsRes.agents.map((a: any) => ({
+          id: a.id,
+          name: a.name,
+          color: a.color || "#38bdf8",
+          role: a.roleTitle,
+          roleCode: a.roleCode,
+          title: a.roleTitle,
+          roleTitle: a.roleTitle,
+          status: a.status,
+        })));
+      }
       setRefreshToken((t) => t + 1);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
-      setRefreshing(false);
+      setLoading(false);
     }
   }, []);
 
@@ -65,9 +80,9 @@ function ChatInner() {
     return () => window.clearInterval(timer);
   }, [refresh]);
 
-  if (!state) {
+  if (loading) {
     return (
-      <main className="flex min-h-full flex-col items-center justify-center gap-4 bg-bg-primary text-fg-primary p-4">
+      <main className="flex min-h-[calc(100dvh-12rem)] flex-col items-center justify-center gap-4 bg-bg-primary text-fg-primary p-4">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 place-items-center rounded-xl border border-brand-secondary/30 bg-brand-secondary/10">
             <span className="font-sans text-sm font-black text-brand-secondary tracking-tight">MT</span>
@@ -92,7 +107,7 @@ function ChatInner() {
       {/* Main Content - Chat Full Width */}
       <div className="flex-1 min-h-0 min-w-0 overflow-hidden">
         <UnifiedChat
-          agents={state.agents}
+          agents={agents}
           initialAgentId={selectedAgentId}
           hideSidebarOnMobile={Boolean(agentParam)}
           onChanged={refresh}

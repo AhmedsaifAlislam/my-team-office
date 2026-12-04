@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ar" dir="rtl" suppressHydrationWarning>
-      <body className="bg-bg-primary text-fg-primary min-h-screen flex flex-col overflow-x-hidden">
+      <body className="bg-bg-primary text-fg-primary min-h-screen flex flex-col overflow-x-clip">
         <OfficeShell>{children}</OfficeShell>
       </body>
     </html>

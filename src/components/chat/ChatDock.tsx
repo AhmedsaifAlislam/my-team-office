@@ -13,18 +13,10 @@ export function ChatDock({ agents: initialAgents }: ChatDockProps) {
   const [agents, setAgents] = useState<ChatAgent[]>(initialAgents);
   const { openWindows, closeChat, toggleMinimize, bringToFront, openChat } = useChatDock();
 
+  // Sync agents from props
   useEffect(() => {
-    let active = true;
-    fetch("/api/agents", { cache: "no-store" })
-      .then((response) => response.ok ? response.json() : Promise.reject(new Error("team unavailable")))
-      .then((data) => {
-        if (active && Array.isArray(data.agents)) {
-          setAgents(data.agents.map((agent: ChatAgent) => ({ ...agent, role: agent.roleTitle ?? agent.role, title: agent.roleTitle ?? agent.title })));
-        }
-      })
-      .catch(() => undefined);
-    return () => { active = false; };
-  }, []);
+    setAgents(initialAgents);
+  }, [initialAgents]);
 
   // Listen for open-chat-dock events from Sidebar or other components
   useEffect(() => {
@@ -40,25 +32,30 @@ export function ChatDock({ agents: initialAgents }: ChatDockProps) {
   // Sort by zIndex so highest is on top
   const sortedWindows = [...openWindows].sort((a, b) => a.zIndex - b.zIndex);
 
-  return (
-    <div className="fixed bottom-10 left-4 right-4 z-50 flex flex-row-reverse items-end gap-2 pointer-events-none overflow-x-auto">
-      {sortedWindows.map((window) => {
-        const agent = agents.find(a => a.id === window.agentId);
-        if (!agent) return null;
+  // Leave space for sidebar (256px + 10px margin = 266px from right)
+  const sidebarWidth = 266;
 
-        return (
-          <div key={window.agentId} className="pointer-events-auto flex flex-col-reverse" style={{ zIndex: window.zIndex }}>
-            <DockedChatWindow
-              agent={agent}
-              onClose={() => closeChat(window.agentId)}
-              onMinimize={() => toggleMinimize(window.agentId)}
-              minimized={window.minimized}
-              zIndex={window.zIndex}
-              bringToFront={() => bringToFront(window.agentId)}
-            />
-          </div>
-        );
-      })}
+  return (
+    <div className="fixed bottom-16 left-4 z-50 w-[min(calc(100vw-2rem),calc(4*22rem))] max-w-[calc(4*22rem)] pointer-events-none" style={{ maxWidth: `calc(100vw - ${sidebarWidth}px)` }}>
+      <div dir="rtl" className="pointer-events-auto flex w-full max-w-full flex-nowrap gap-2 overflow-x-auto overflow-y-hidden justify-end">
+        {sortedWindows.map((window) => {
+          const agent = agents.find(a => a.id === window.agentId);
+          if (!agent) return null;
+
+          return (
+            <div key={window.agentId} className="pointer-events-auto flex shrink-0 flex-col-reverse" style={{ zIndex: window.zIndex }}>
+              <DockedChatWindow
+                agent={agent}
+                onClose={() => closeChat(window.agentId)}
+                onMinimize={() => toggleMinimize(window.agentId)}
+                minimized={window.minimized}
+                zIndex={window.zIndex}
+                bringToFront={() => bringToFront(window.agentId)}
+              />
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }

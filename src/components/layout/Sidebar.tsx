@@ -60,7 +60,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
   return (
     <aside
       dir="rtl"
-      className={`office-sidebar relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'} hidden sm:block`}
+      className={`office-sidebar sticky top-[112px] h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'} hidden sm:block`}
       style={{
         display: 'flex',
         width: compact ? '64px' : '256px',
@@ -165,19 +165,19 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
                 {!compact && <span className="truncate font-medium">{agent.name}</span>}
               </Link>
 
-              {!compact && (
-                <button
-                  type="button"
-                  onClick={() => handleOpenChat(agent.id)}
-                  className="px-2 py-0.5 text-[11px] rounded border shrink-0"
-                  style={{
-                    borderColor: 'var(--border-secondary)',
-                    color: 'var(--fg-secondary)',
-                  }}
-                >
-                  مراسلة
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={() => handleOpenChat(agent.id)}
+                aria-label={`مراسلة ${agent.name}`}
+                title={`مراسلة ${agent.name}`}
+                className={`rounded border shrink-0 ${compact ? 'w-8 h-8 text-sm' : 'px-2 py-0.5 text-[11px]'}`}
+                style={{
+                  borderColor: 'var(--border-secondary)',
+                  color: 'var(--fg-secondary)',
+                }}
+              >
+                {compact ? '💬' : 'مراسلة'}
+              </button>
             </div>
           ))}
         </div>
