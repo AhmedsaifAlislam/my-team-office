@@ -99,7 +99,8 @@ export default function HomePage() {
       });
 
       if (res.ok) {
-        await loadOfficeData();
+        // Keep OfficeMap mounted so SVG position transitions can animate.
+        await loadOfficeData(true);
       }
     } catch (err) {
       console.error('Failed to move agent:', err);
