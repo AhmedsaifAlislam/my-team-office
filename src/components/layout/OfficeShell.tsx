@@ -69,7 +69,7 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
           <ContextBar />
           <NavBar />
         </div>
-        <div className="flex-1 flex min-h-0 relative pt-[120px] pb-[64px] min-h-[calc(100vh-184px)]">
+        <div className="flex-1 flex min-h-0 relative pb-[32px]">
           <Sidebar unreadChatCount={0} agents={sidebarAgents} />
           <main className="flex-1 min-w-0 overflow-x-hidden">{children}</main>
         </div>

@@ -27,7 +27,7 @@ export function ChatDock({ agents }: ChatDockProps) {
   const sortedWindows = [...openWindows].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
-    <div className="fixed bottom-16 left-4 z-50 flex flex-row-reverse gap-2 pointer-events-none">
+    <div className="fixed bottom-16 left-4 z-50 flex max-w-[calc(100vw-2rem)] flex-row-reverse gap-2 overflow-x-auto pointer-events-none">
       {sortedWindows.map((window) => {
         const agent = agents.find(a => a.id === window.agentId);
         if (!agent) return null;

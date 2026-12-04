@@ -481,6 +481,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                 transform={`translate(${pos.x}, ${pos.y})`}
                 onClick={() => setSelectedAgentId(agent.id)}
                 className="cursor-pointer"
+                style={{ transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)" }}
               >
                 {isSelected && (
                   <circle

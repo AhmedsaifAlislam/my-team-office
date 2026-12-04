@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -194,7 +195,7 @@ export function DockedChatWindow({
   return (
     <div
       onClick={handleClick}
-      className="w-80 max-h-[500px] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
+      className="w-[min(20rem,calc(100vw-2rem))] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
       style={{ zIndex }}
     >
       {/* Header */}
@@ -205,6 +206,13 @@ export function DockedChatWindow({
           <p className="text-[9px] text-ink-400 truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
+        <Link
+          href={`/chat?agent=${encodeURIComponent(agent.id)}`}
+          onClick={(event) => event.stopPropagation()}
+          className="rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover whitespace-nowrap"
+        >
+          فتح كاملة
+        </Link>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
           className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"
