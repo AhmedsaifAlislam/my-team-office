@@ -3,8 +3,16 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { TEAM_MEMBERS, getCanonicalAgentId, type TeamMember } from '@/lib/team';
+import { getCanonicalAgentId, type TeamMember } from '@/lib/team';
 import { APP_ROUTES } from '@/lib/navigation';
+
+interface SidebarAgent {
+  id: string;
+  name: string;
+  roleTitle: string;
+  status: string;
+  color: string;
+}
 
 const STATUS_LABELS: Record<string, string> = {
   working: 'يعمل',
@@ -14,15 +22,23 @@ const STATUS_LABELS: Record<string, string> = {
   offline: 'غير متصل',
 };
 
-export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
-  const [team, setTeam] = useState<TeamMember[]>(TEAM_MEMBERS);
+export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unreadChatCount?: number; agents?: SidebarAgent[] }) {
+  const [localTeam, setLocalTeam] = useState<TeamMember[]>([]);
+  const [useLocalTeam, setUseLocalTeam] = useState(false);
+
+  // If agents are passed from parent (OfficeShell), use them; otherwise fetch locally
   useEffect(() => {
+    if (agentsProp.length > 0) {
+      setUseLocalTeam(false);
+      return;
+    }
+    setUseLocalTeam(true);
     let active = true;
     fetch('/api/agents', { cache: 'no-store' })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error('team unavailable')))
       .then((data) => {
         if (active && Array.isArray(data.agents)) {
-          setTeam(data.agents.map((agent: TeamMember) => ({
+          setLocalTeam(data.agents.map((agent: TeamMember) => ({
             id: agent.id, name: agent.name, roleTitle: agent.roleTitle,
             roleCode: agent.roleCode, color: agent.color, status: agent.status,
           })));
@@ -30,7 +46,10 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
       })
       .catch(() => undefined);
     return () => { active = false; };
-  }, []);
+  }, [agentsProp.length]);
+
+  const agents = useLocalTeam ? localTeam : agentsProp;
+
   const handleOpenChat = (agentId: string) => {
     window.dispatchEvent(new CustomEvent('open-chat-dock', { detail: { agentId } }));
   };
@@ -41,7 +60,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
   return (
     <aside
       dir="rtl"
-      className={`office-sidebar relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'}`}
+      className={`office-sidebar relative h-full min-h-0 shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'} hidden sm:block`}
       style={{
         display: 'flex',
         width: compact ? '64px' : '256px',
@@ -127,7 +146,9 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
         </div>
 
         <div className="space-y-1">
-          {team.map((agent) => (
+          {agents.length === 0 ? (
+            <p className="px-2 py-3 text-[11px]" style={{ color: 'var(--fg-tertiary)' }}>لا يوجد موظفون مسجلون</p>
+          ) : agents.map((agent) => (
             <div
               key={agent.id}
               className="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-lg text-xs"
@@ -139,7 +160,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
               >
                 <span
                   className="w-2 h-2 rounded-full shrink-0"
-                  style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : '#22c55e' }}
+                  style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : agent.color }}
                 />
                 {!compact && <span className="truncate font-medium">{agent.name}</span>}
               </Link>
@@ -173,7 +194,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
             <div className="text-[11px] font-semibold px-1" style={{ color: 'var(--fg-secondary)' }}>
               تبديل سريع وفتح محادثة
             </div>
-            {team.map((agent) => (
+            {agents.map((agent) => (
               <div
                 key={`pop-${agent.id}`}
                 className="flex items-center justify-between gap-2 p-1.5 rounded-lg text-xs"
@@ -183,7 +204,7 @@ export function Sidebar({ unreadChatCount = 0 }: { unreadChatCount?: number }) {
                   <div className="flex items-center gap-1">
                     <span
                       className="w-1.5 h-1.5 rounded-full shrink-0"
-                      style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : '#22c55e' }}
+                      style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : agent.color }}
                     />
                     <Link href={`/agent/${getCanonicalAgentId(agent)}`} className="font-medium truncate hover:underline">{agent.name}</Link>
                   </div>
