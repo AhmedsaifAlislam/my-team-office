@@ -1,30 +1,16 @@
 import { NextRequest, NextResponse } from "next/server";
-import { claimBridgeJob } from "@/db";
-import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { claimBridgeJob, getBridgeJobById } from "@/db";
+import { authorizeBridgeJobAccess } from "@/lib/governance/bridgeAccess";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  // Bridge token authentication
-  const bridgeResult = await verifyBridgeTokenHeader(req);
-  if (!bridgeResult.valid) {
-    // Also allow authenticated agents with bridge permissions
-    const auth = requirePermission(req as any, Permission.CAN_MANAGE_BRIDGE);
-    if (!auth.authorized) return auth.response!;
-  }
-
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
+  const existing = await getBridgeJobById(id);
+  if (!existing) return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+  const denied = await authorizeBridgeJobAccess(req, "write", existing.type);
+  if (denied) return denied;
   const job = await claimBridgeJob(id);
-  if (!job) {
-    return NextResponse.json(
-      { ok: false, error: "ALREADY_CLAIMED_OR_NOT_FOUND" },
-      { status: 409 },
-    );
-  }
-
+  if (!job) return NextResponse.json({ ok: false, error: "ALREADY_CLAIMED_OR_NOT_FOUND" }, { status: 409 });
   return NextResponse.json({ ok: true, job });
 }
