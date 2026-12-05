@@ -1,9 +1,8 @@
 import { NextResponse } from "next/server";
-import { getModelStatus } from "@/lib/llm";
 
 export const dynamic = "force-dynamic";
 
+// Public liveness endpoint: never disclose model/provider configuration here.
 export async function GET() {
-  const model = await getModelStatus();
-  return NextResponse.json({ ok: true, model });
+  return NextResponse.json({ ok: true, service: "my-team-office" });
 }
