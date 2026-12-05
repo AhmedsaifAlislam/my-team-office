@@ -27,6 +27,7 @@ import {
   type ParsedOrder,
 } from "./extract";
 import type { MaintenanceResult, Order, AttachmentRef } from "../types";
+import { authorizeAgentCapability } from "@/lib/governance/capabilities";
 
 function safeJson(value: unknown): unknown {
   if (value == null) return null;
@@ -52,6 +53,23 @@ function missingCritical(missing: string[]): boolean {
 async function hasPendingApproval(orderId: string): Promise<boolean> {
   const approvals = await getApprovals("pending");
   return approvals.some((a) => a.orderId === orderId);
+}
+
+/** Automatic approval and ERP injection require separate, explicit grants for Sultan. */
+async function hasAutomaticApprovalAuthority(): Promise<boolean> {
+  const [approvalGrant, injectionGrant] = await Promise.all([
+    authorizeAgentCapability({
+      agentId: SULTAN_AGENT_ID,
+      capability: "orders.auto_approve",
+      resource: "orders/auto-approve",
+    }),
+    authorizeAgentCapability({
+      agentId: SULTAN_AGENT_ID,
+      capability: "bridge.jobs.write",
+      resource: "bridge.jobs/erp_inject",
+    }),
+  ]);
+  return approvalGrant.allowed && injectionGrant.allowed;
 }
 
 async function ensureReviewApproval(order: Order, reason: string): Promise<void> {
@@ -443,14 +461,15 @@ export async function processInboxItem(itemId: string): Promise<{
       const finalOrder = await getOrder(order.id);
       if (!finalOrder) continue;
 
-      // Determine if auto-approve should trigger
-      const shouldAutoApprove = 
-        finalOrder.autoApprove && 
-        finalScore.confidence >= 0.9 && 
+      // Automatic approval is opt-in and requires both approval and injection grants.
+      const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority();
+      const shouldAutoApprove =
+        autoApprovalAuthorized &&
+        finalScore.confidence >= 0.9 &&
         finalConflicts.length === 0 &&
         !missingCritical(finalScore.missing) &&
-        finalOrder.serial && 
-        finalOrder.brand && 
+        finalOrder.serial &&
+        finalOrder.brand &&
         finalOrder.model &&
         finalOrder.erpOrderId;
 
@@ -483,6 +502,7 @@ export async function processInboxItem(itemId: string): Promise<{
       } else {
         // No attachments - use AI-based logic
         const needsReview =
+          !autoApprovalAuthorized ||
           finalConflicts.length > 0 ||
           missingCritical(finalScore.missing) ||
           finalScore.confidence < threshold() ||
@@ -492,11 +512,13 @@ export async function processInboxItem(itemId: string): Promise<{
           await updateOrder(order.id, { status: "needs_review" });
           await ensureReviewApproval(
             finalOrder,
-            finalConflicts.length
-              ? "يوجد تعارض في البيانات."
-              : !orderData.serial
-                ? "الرقم المسلسل غير موجود — يحتاج صورة ملصق أو إدخال يدوي."
-                : "نسبة الثقة أقل من الحد المطلوب.",
+            !autoApprovalAuthorized
+              ? "الاعتماد التلقائي غير مفوض للوكيل أو لا يوجد تفويض صالح لحقن ERP؛ يلزم قرار بشري."
+              : finalConflicts.length
+                ? "يوجد تعارض في البيانات."
+                : !orderData.serial
+                  ? "الرقم المسلسل غير موجود — يحتاج صورة ملصق أو إدخال يدوي."
+                  : "نسبة الثقة أقل من الحد المطلوب.",
           );
         } else {
           await updateOrder(order.id, { status: "approved" });
@@ -587,12 +609,21 @@ export async function handleMaintenanceResult(
   const finalOrder = await getOrder(order.id);
   if (!finalOrder) return null;
 
+  const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority();
   const needsReview =
-    conflicts.length > 0 || missingCritical(score.missing) || score.confidence < threshold();
+    !autoApprovalAuthorized ||
+    conflicts.length > 0 ||
+    missingCritical(score.missing) ||
+    score.confidence < threshold();
 
   if (needsReview) {
     await updateOrder(order.id, { status: "needs_review" });
-    await ensureReviewApproval(finalOrder, "نتيجة تطبيق الصيانة لم ترفع الثقة للحد المطلوب.");
+    await ensureReviewApproval(
+      finalOrder,
+      !autoApprovalAuthorized
+        ? "الاعتماد التلقائي غير مفوض أو غير مفعّل لهذا الطلب؛ يلزم قرار بشري."
+        : "نتيجة تطبيق الصيانة لم ترفع الثقة للحد المطلوب.",
+    );
   } else {
     await updateOrder(order.id, { status: "approved" });
     
@@ -637,6 +668,12 @@ export async function createInjectionJob(orderId: string, actor = "human"): Prom
   if (!order) return { error: "الطلب غير موجود" };
   if (order.status !== "approved" && order.status !== "injecting") {
     return { error: "الطلب لازم يكون معتمدًا قبل الحقن" };
+  }
+
+  if (actor === "system") {
+    if (!order.autoApprove) return { error: "AUTO_APPROVAL_NOT_ENABLED" };
+    const authorized = await hasAutomaticApprovalAuthority();
+    if (!authorized) return { error: "AUTOMATED_INJECTION_NOT_AUTHORIZED" };
   }
 
   const activeJob = (await getBridgeJobs("erp_inject", 100)).find(
