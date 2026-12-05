@@ -22,7 +22,8 @@ async function getAgents(req: Request) {
     const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
     const seenDeskAgents = new Set<string>();
     const visibleDesks = allDesks.flatMap((desk) => {
-      const canonicalId = LEGACY_TO_CANONICAL[desk.agentId] ?? desk.agentId;
+      const mappedId = LEGACY_TO_CANONICAL[desk.agentId];
+      const canonicalId = mappedId && visibleAgentIds.has(mappedId) ? mappedId : desk.agentId;
       if (!visibleAgentIds.has(canonicalId) || seenDeskAgents.has(canonicalId)) return [];
       seenDeskAgents.add(canonicalId);
       return [{ ...desk, agentId: canonicalId }];
