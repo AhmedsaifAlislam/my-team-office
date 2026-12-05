@@ -73,7 +73,7 @@ export function DockedChatWindow({
         if (alive) {
           const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
             ...m,
-            role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user',
+            role: m.role === 'owner' ? 'user' : m.role,
           }));
           setMessages(msgs);
           setLoading(false);
@@ -101,7 +101,7 @@ export function DockedChatWindow({
           if (!data) return;
           setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
             ...message,
-            role: message.role === "assistant" ? "assistant" : message.role === "system" ? "system" : "user",
+            role: message.role === "owner" ? "user" : message.role,
           })));
         })
         .catch(() => undefined);
@@ -288,7 +288,7 @@ export function DockedChatWindow({
         ) : (
           <>
             {messages.map((message, idx) => {
-              const isHuman = message.role !== "assistant" && message.role !== "system";
+              const isHuman = message.role === "user" || message.role === "owner";
               const isSystem = message.role === "system";
 
               if (isSystem) {
@@ -304,7 +304,7 @@ export function DockedChatWindow({
               // Check if previous message is from same sender for grouping
               const prevMsg = messages[idx - 1];
               const isSameSender = prevMsg && 
-                ((isHuman && prevMsg.role !== "assistant" && prevMsg.role !== "system") ||
+                ((isHuman && (prevMsg.role === "user" || prevMsg.role === "owner")) ||
                  (!isHuman && prevMsg.agentId === message.agentId));
 
               return (
