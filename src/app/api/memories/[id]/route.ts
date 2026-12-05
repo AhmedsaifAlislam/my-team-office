@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, memoriesV2, memoryRevisionsV2 } from '@/db/schema';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
@@ -46,7 +46,16 @@ export async function PATCH(
       }
       nextContent = body.content.trim();
       patch.content = nextContent;
-      patch.contentHash = createHash('sha256').update(nextContent).digest('hex');
+      const contentHash = createHash('sha256').update(nextContent).digest('hex');
+      const [duplicate] = await db.select({ id: memoriesV2.id }).from(memoriesV2).where(and(
+        eq(memoriesV2.agentId, current.agentId),
+        eq(memoriesV2.contentHash, contentHash),
+        eq(memoriesV2.visibility, 'private'),
+        isNull(memoriesV2.deletedAt),
+        ne(memoriesV2.id, id),
+      )).limit(1);
+      if (duplicate) return NextResponse.json({ ok: false, error: 'MEMORY_DUPLICATE', existingId: duplicate.id }, { status: 409 });
+      patch.contentHash = contentHash;
     }
     if (body.kind !== undefined) {
       if (typeof body.kind !== 'string' || !/^[a-z0-9_-]{2,40}$/i.test(body.kind.trim())) {
