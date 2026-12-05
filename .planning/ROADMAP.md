@@ -56,7 +56,9 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - P0 security implementation was reported by OpenCode but has not yet been independently validated.
 - The current copy script appears to read legacy tables from the canonical `DATABASE_URL` connection; that may miss legacy data if `DATABASE_PATH` points to another SQLite file.
-- The initial recovery work added agent/desk copying and a color migration, but the source/target database separation and field mappings still require a source-level correction/review.
+- The initial recovery work added agent/desk copying and a color migration, but it originally used the canonical client to read legacy tables; the new dual-client path separates read-only `DATABASE_PATH` from write-only `DATABASE_URL`.
+- Legacy role aliases were not all normalized, and unknown role codes previously defaulted to `ops_manager`, which could grant unintended permissions. Unknown roles now resolve to a zero-permission `custom_agent` until explicitly mapped.
+- Migration execution previously had no explicit production guard or automatic local-file backup; safeguards are now added, with remote targets requiring an acknowledged provider-side backup.
 - Agent visibility failures were reported after P1 changes.
 
 **Acceptance evidence (deferred to final validation)**
@@ -343,6 +345,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-015 | Context retrieval, handoff, and capability systems are not fully integrated | 6, 7, 8 | Reconcile blueprint assets with runtime |
 | F-016 | Monitoring may show mock/derived state rather than persisted metrics | 10 | Metrics provenance required |
 | F-017 | ElArabyDev and maintenance bridge contracts need end-to-end hardening | 8, 10 | Preserve existing integration boundaries |
+| F-018 | Unknown legacy role codes previously fell back to `ops_manager`, potentially granting excess permissions | 1, 8 | Added explicit role aliases and zero-permission `custom_agent` fallback; final security validation deferred |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -409,7 +412,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | `fix/p1-architecture-unification` | P1 architecture branch |
 | `fix/p1-runtime-data-recovery` | Current recovery branch |
 | PR #3 | Draft/open; not merged |
-| Agent/state recovery | Partial implementation present; database source/target gap remains |
+| Agent/state recovery | Dual-client legacy-source/canonical-target copy implemented; role fallback hardened; final validation deferred |
 | Task assignee validation | API-level validation added; UI/lifecycle remains |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -420,3 +423,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 ## 7. Change log
 
 - **2026-12-05:** Created this master roadmap to consolidate the existing P0 inventory, P1 specification, architecture blueprint, forensic findings, user-reported defects, and the ten-stage delivery commitment. This document does not claim that any stage has passed validation.
+- **2026-12-05:** Stage 1 implementation batch: separated legacy SQLite source reads from canonical `DATABASE_URL` writes; made the copy resumable and non-destructive; normalized legacy role aliases; changed unknown-role resolution to zero permissions; added local target backups, remote-backup acknowledgement, and a production migration opt-in. No migrations or tests were run.

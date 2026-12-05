@@ -36,6 +36,13 @@
       "when": 1796600200000,
       "tag": "0004_add_agent_color",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "6",
+      "when": 1796600300000,
+      "tag": "0005_discussion_message_contract",
+      "breakpoints": true
     }
   ]
 }
