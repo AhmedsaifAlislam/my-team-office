@@ -41,6 +41,9 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'tasks.read', 'tasks/*'))) {
+      return NextResponse.json({ ok: false, error: 'TASK_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const manager = await canManageAllTasks(session);
     const filters: SQL[] = [];
 
