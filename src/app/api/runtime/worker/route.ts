@@ -1,9 +1,10 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextResponse } from 'next/server';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { hasRuntimeWorkerToken } from '@/lib/auth/runtime';
 import { runRuntimeQueueOnce } from '@/lib/runtime/autonomousWorker';
 
-export async function POST(req: Request) {
+async function postRuntimeWorker(req: Request) {
   const tokenAuthorized = hasRuntimeWorkerToken(req);
   const auth = tokenAuthorized ? null : await requireFreshPermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
   if (!tokenAuthorized && !auth?.authorized) return auth?.response ?? NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
@@ -22,3 +23,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: 'RUNTIME_WORKER_FAILED' }, { status: 500 });
   }
 }
+
+export const POST = withApiMetrics(postRuntimeWorker);
