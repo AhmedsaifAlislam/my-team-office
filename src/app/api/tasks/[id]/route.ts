@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -71,6 +72,9 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'tasks.write', `tasks/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'TASK_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const manager = await canManageAllTasks(session);
     const access = await getTaskForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
