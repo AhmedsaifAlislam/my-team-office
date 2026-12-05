@@ -288,18 +288,10 @@ export function UnifiedChat({
             controller.signal
           );
         } else {
-          const res = await fetch(`/api/agents/${targetAgentId}/chat`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, discussionId: activeDiscussionId }),
-            signal: controller.signal,
-          });
-          
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err?.error || 'فشل في الرد');
-          }
-          result = await res.json();
+          result = await api.chat(
+            { agentId: targetAgentId, message },
+            controller.signal
+          );
         }
 
         // Reconcile both persisted sides of the exchange immediately.
