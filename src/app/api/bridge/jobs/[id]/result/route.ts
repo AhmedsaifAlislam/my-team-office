@@ -3,6 +3,7 @@ import { completeBridgeJob, getBridgeJobById, getBridgeToken } from "@/db";
 import { handleInjectionResult, handleMaintenanceResult } from "@/lib/pipeline/process";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export const dynamic = "force-dynamic";
 
