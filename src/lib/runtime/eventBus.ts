@@ -6,6 +6,7 @@
 import { db } from '@/db';
 import { runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
+import { eq } from 'drizzle-orm';
 
 export type AutonomousEventType =
   | 'task_created'
@@ -92,7 +93,7 @@ export async function emitAutonomousEvent(
 ): Promise<string> {
   const now = new Date().toISOString();
   const id = generateId('runtime-event');
-  await db.insert(runtimeEventsV2).values({
+  const [inserted] = await db.insert(runtimeEventsV2).values({
     id,
     eventType: type,
     payloadJson: JSON.stringify(payload),
@@ -107,6 +108,12 @@ export async function emitAutonomousEvent(
     createdAt: now,
     updatedAt: now,
     processedAt: null,
-  }).onConflictDoNothing();
+  }).onConflictDoNothing().returning({ id: runtimeEventsV2.id });
+  if (inserted) return inserted.id;
+  if (dedupeKey) {
+    const [existing] = await db.select({ id: runtimeEventsV2.id }).from(runtimeEventsV2)
+      .where(eq(runtimeEventsV2.dedupeKey, dedupeKey)).limit(1);
+    if (existing) return existing.id;
+  }
   return id;
 }
