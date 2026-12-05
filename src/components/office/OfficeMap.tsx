@@ -63,7 +63,7 @@ function getDeskGridLayout(totalDesks: number) {
   const areaX = 36;
   const areaY = 136;
   const areaW = 228;
-  const areaH = 200;
+  const areaH = 260;
   const padX = 14;
   const padY = 24;
   const gapX = 12;
@@ -114,7 +114,7 @@ function getSvgPoint(clientX: number, clientY: number, svg: SVGSVGElement): SvgP
 
 function getDropZone(point: SvgPoint): string | null {
   const zones = [
-    { id: 'desk', polygon: isoPoints(36, 136, 228, 200) },
+    { id: 'desk', polygon: isoPoints(36, 136, 228, 260) },
     { id: 'cafeteria', polygon: isoPoints(28, 28, 185, 96) },
     { id: 'boardroom', polygon: isoPoints(224, 28, 218, 102) },
     { id: 'lazy_room', polygon: isoPoints(274, 142, 168, 160) },
@@ -396,7 +396,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
           </defs>
 
           <polygon
-            points={isoPolygon(20, 20, 430, 330)}
+            points={isoPolygon(20, 20, 430, 390)}
             fill="url(#floorBase)"
             stroke="#334155"
             strokeWidth="2"
