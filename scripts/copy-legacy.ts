@@ -695,10 +695,12 @@ async function reconcileCopyKeys(
         expectedAgentIds.add(LEGACY_TO_CANONICAL[row.id] ?? row.id);
       }
     }
-    const targetRows = targetTables.has('agents_v2')
-      ? await targetClient.execute('SELECT id FROM agents_v2')
-      : { rows: [] as Array<{ id: unknown }> };
-    const targetAgentIds = new Set(targetRows.rows
+    let targetAgentRows: Array<{ id: unknown }> = [];
+    if (targetTables.has('agents_v2')) {
+      const targetRows = await targetClient.execute('SELECT id FROM agents_v2');
+      targetAgentRows = targetRows.rows as unknown as Array<{ id: unknown }>;
+    }
+    const targetAgentIds = new Set(targetAgentRows
       .map((row) => row.id)
       .filter((value): value is string => typeof value === 'string'));
     const missingAgents = [...expectedAgentIds].filter((id) => !targetAgentIds.has(id));
