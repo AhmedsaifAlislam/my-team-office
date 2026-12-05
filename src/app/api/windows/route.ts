@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = auth.session?.userType === 'owner' ? 'owner' : auth.session!.userId;
     const windows = await db
       .select()
       .from(windowsV2)
