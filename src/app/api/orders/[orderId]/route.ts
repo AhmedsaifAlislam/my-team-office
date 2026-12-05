@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getOrderById, updateOrder } from "@/db";
 import { OrderV2 } from "@/db/schema/orders";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -9,7 +9,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_INJECT);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_INJECT);
   if (!auth.authorized) return auth.response!;
 
   const { orderId } = await params;
