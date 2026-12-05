@@ -11,7 +11,7 @@ import {
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
-import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { requireCanonicalAgentId, agentHasPermission } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
 
@@ -164,8 +164,11 @@ export async function POST(req: Request) {
       try {
         let memoryContext = '';
         try {
-          const projectIds = await getAgentProjectIds(member.id);
-          memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, projectIds }, topic)).context;
+          const [projectIds, canManageShared] = await Promise.all([
+            getAgentProjectIds(member.id),
+            agentHasPermission(member.id, Permission.CAN_MANAGE_AGENTS),
+          ]);
+          memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, canManageShared, projectIds }, topic)).context;
         } catch (memoryError) {
           console.warn(`[discussions] memory retrieval degraded for ${member.id}`, memoryError);
         }
