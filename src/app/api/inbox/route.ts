@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addInboxItem, getBridgeToken, getInboxItems } from "@/db";
+import { addInboxItem, getInboxItems } from "@/db";
 import type { InboxItem, StructuredMessage } from "@/lib/types";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requirePermission, requireAnyPermission, Permission } from "@/lib/auth/permissions";
 import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export const dynamic = "force-dynamic";
@@ -20,11 +20,11 @@ export async function POST(req: NextRequest) {
   const bridgeResult = await verifyBridgeTokenHeader(req);
   
   if (!bridgeResult.valid) {
-    // Also check for regular authenticated session
-    const sessionResult = await import('@/lib/auth/session').then(m => m.verifyRequestSession(req));
-    if (!sessionResult.valid) {
-      return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
-    }
+    const auth = requireAnyPermission(req as any, [
+      Permission.CAN_PREPARE_INJECTION,
+      Permission.CAN_MANAGE_BRIDGE,
+    ]);
+    if (!auth.authorized) return auth.response!;
   }
 
   const body = (await req.json().catch(() => ({}))) as {
