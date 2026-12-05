@@ -15,3 +15,5 @@ export * from './settings';
 export * from './bridgeJobs';
 export * from './windows';
 export * from './runtimeEvents';
+export * from './authRateLimits';
+export * from './capabilityGrants';
