@@ -479,7 +479,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #15 | Open Draft alternate Stage 6 implementation; reconcile against PR #16 before integration; do not double-count |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
-**Integration constraint:** PR #21 was based on an earlier Stage 8 commit. The latest PR #19 branch is 110 commits ahead of that base. PRs #21, #23, #24, and #25 therefore do not contain the latest Stage 8 authorization changes and must be reconciled before integration. No PR is merged.
+**Integration constraint:** PR #21 was based on an earlier Stage 8 commit. The latest PR #19 branch is 113 commits ahead of that base. PRs #21, #23, #24, and #25 therefore do not contain the latest Stage 8 authorization changes and must be reconciled before integration. No PR is merged.
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
 
