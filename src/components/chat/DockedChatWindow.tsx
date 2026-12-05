@@ -54,6 +54,7 @@ export function DockedChatWindow({
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [retryRequest, setRetryRequest] = useState<{ message: string; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
@@ -128,6 +129,8 @@ export function DockedChatWindow({
     setText("");
     setIsTyping(true);
     const optimisticId = "local-" + Date.now();
+    const clientMessageId = retryRequest?.message === message ? retryRequest.id : crypto.randomUUID();
+    setRetryRequest({ message, id: clientMessageId });
     const optimisticMessage: DiscussionMessage = {
       id: optimisticId,
       discussionId,
@@ -147,7 +150,7 @@ export function DockedChatWindow({
         const res = await fetch(`/api/agents/${agent.id}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, discussionId }),
+          body: JSON.stringify({ message, discussionId, clientMessageId }),
           signal: controller.signal,
         });
 
@@ -185,6 +188,7 @@ export function DockedChatWindow({
         });
 
         setError(null);
+        setRetryRequest(null);
         window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
           detail: { discussionId },
         }));
@@ -198,6 +202,7 @@ export function DockedChatWindow({
       } else {
         setError(err instanceof Error ? err.message : String(err));
       }
+      setRetryRequest({ message, id: clientMessageId });
       setText(message);
     } finally {
       setSending(false);

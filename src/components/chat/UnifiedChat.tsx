@@ -96,6 +96,7 @@ export function UnifiedChat({
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [retryRequest, setRetryRequest] = useState<{ message: string; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSidebar, setShowSidebar] = useState(true);
@@ -220,8 +221,11 @@ export function UnifiedChat({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const targetAgentId = activeDiscussionId === "team" 
-    ? "ops" 
+  const teamResponder = agents.find((agent) => agent.id === "ops")
+    ?? agents.find((agent) => agent.roleCode?.toUpperCase() === "OPS_LEAD")
+    ?? agents[0];
+  const targetAgentId = activeDiscussionId === "team"
+    ? teamResponder?.id ?? "ops"
     : activeDiscussionId?.replace("disc-direct-", "") ?? "ops";
 
   async function send() {
@@ -237,19 +241,21 @@ export function UnifiedChat({
 
       try {
         let result;
+        const clientMessageId = retryRequest?.message === message ? retryRequest.id : crypto.randomUUID();
+        setRetryRequest({ message, id: clientMessageId });
         if (activeDiscussionId === "team") {
-          result = await api.chat(
-            { agentId: targetAgentId, channelId: "team", message },
+          result = await api.sendTeamMessage(
+            { agentId: targetAgentId, message, clientMessageId },
             controller.signal
           );
         } else {
           const res = await fetch(`/api/agents/${targetAgentId}/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, discussionId: activeDiscussionId }),
+            body: JSON.stringify({ message, discussionId: activeDiscussionId, clientMessageId }),
             signal: controller.signal,
           });
-          
+
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err?.error || 'فشل في الرد');
@@ -257,29 +263,31 @@ export function UnifiedChat({
           result = await res.json();
         }
 
-        // Update local messages immediately
-        setMessages(prev => {
-          const newMsgs = [];
-          if (activeDiscussionId !== "team" && result.human) {
-            newMsgs.push(result.human);
-          }
-          if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId: activeDiscussionId ?? "",
-              agentId: targetAgentId,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
+        // Replace optimistic/server messages with persisted rows from the canonical endpoint.
+        setMessages((previous) => {
+          const newMessages: DiscussionMessage[] = [];
+          if (activeDiscussionId === "team") {
+            const toTeamMessage = (message: Message): DiscussionMessage => ({
+              id: message.id,
+              discussionId: "team",
+              agentId: message.senderId ?? null,
+              role: message.senderType === "human" ? "user" : message.senderType === "system" ? "system" : "assistant",
+              content: message.content,
               seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agents.find(a => a.id === targetAgentId)?.name,
-              agentColor: agents.find(a => a.id === targetAgentId)?.color,
-              agentRoleCode: agents.find(a => a.id === targetAgentId)?.role,
+              createdAt: message.createdAt,
+              agentName: agents.find((agent) => agent.id === message.senderId)?.name,
+              agentColor: agents.find((agent) => agent.id === message.senderId)?.color,
             });
+            if (result.human) newMessages.push(toTeamMessage(result.human as Message));
+            if (result.agent) newMessages.push(toTeamMessage(result.agent as Message));
+          } else {
+            if (result.human) newMessages.push(result.human as DiscussionMessage);
+            if (result.agent) newMessages.push(result.agent as DiscussionMessage);
           }
-          return [...prev, ...newMsgs];
+          return [...previous, ...newMessages];
         });
 
+        setRetryRequest(null);
         await onChanged();
         if (activeDiscussionId !== "team") {
           window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
@@ -295,6 +303,7 @@ export function UnifiedChat({
       } else {
         onNotify(error instanceof Error ? error.message : String(error), "err");
       }
+      setRetryRequest((current) => current?.message === message ? current : null);
       setText(message);
     } finally {
       setSending(false);

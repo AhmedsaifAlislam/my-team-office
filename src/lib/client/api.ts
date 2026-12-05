@@ -7,6 +7,19 @@ import type {
   Order,
 } from "@/lib/types";
 
+interface DirectChatMessage {
+  id: string;
+  discussionId: string;
+  agentId: string | null;
+  role: string;
+  content: string;
+  seq: number;
+  createdAt: string;
+  agentName?: string;
+  agentColor?: string;
+  agentRoleCode?: string;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     cache: "no-store",
@@ -97,15 +110,26 @@ export const api = {
       body: JSON.stringify({ orderId }),
     }),
 
-  chat: (input: { agentId: string; channelId?: string; message: string }, signal?: AbortSignal) =>
-    request<{ ok: true; human: Message; agent: Message }>(
+  chat: (input: { agentId: string; discussionId?: string; channelId?: string; message: string; clientMessageId?: string }, signal?: AbortSignal) =>
+    request<{ ok: true; human: DirectChatMessage; agent: DirectChatMessage }>(
       `/api/agents/${encodeURIComponent(input.agentId)}/chat`,
       {
         method: "POST",
-        body: JSON.stringify({ message: input.message, channelId: input.channelId }),
+        body: JSON.stringify({
+          message: input.message,
+          discussionId: input.discussionId ?? input.channelId,
+          clientMessageId: input.clientMessageId,
+        }),
         signal,
       },
     ),
+
+  sendTeamMessage: (input: { agentId: string; message: string; clientMessageId: string }, signal?: AbortSignal) =>
+    request<{ ok: true; human: Message; agent: Message }>("/api/messages/team", {
+      method: "POST",
+      body: JSON.stringify({ channelId: "team", ...input }),
+      signal,
+    }),
 
   messages: (channelId: string) =>
     request<{ ok: true; messages: Message[] }>(

@@ -178,8 +178,11 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 
 **Known findings to resolve**
 - `UnifiedChat.tsx` had a legacy `api.chat(...)` path plus fallback to the per-agent chat API.
-- P1 reportedly returns 410 from `/api/chat`; every consumer must be migrated first.
-- Dock and full chat synchronization had prior improvements but need regression coverage at final validation.
+- P1 returns 410 from `/api/chat`; the repository client now uses the canonical per-agent route or the dedicated team-channel route, and no active source caller remains on `/api/chat`.
+- Team chat previously called the per-agent route with a `channelId` field the server ignored, so messages were written to a direct thread instead of the team channel; a persisted team-channel endpoint now handles both the human message and agent reply.
+- Direct chat and team chat now use client idempotency keys, persisted message rows, explicit actor roles, and atomic assistant-message/activity writes.
+- Group discussions now persist the initiating prompt and ordered agent replies; direct and group history use canonical actor roles.
+- Dock and full chat synchronization had prior improvements but still need regression coverage at final validation.
 
 **Acceptance evidence (deferred)**
 - No accidental cross-agent or cross-channel history.
@@ -373,6 +376,9 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
+| F-037 | Team chat sent messages to the per-agent discussion route while passing an ignored `channelId`, so the team stream was not persisted | 5 | Added `/api/messages/team`, persistent team messages, agent replies, and channel creation on demand |
+| F-038 | Direct/team chat retries could duplicate human messages and model responses | 5, 7 | Added client message IDs, deterministic persisted message IDs, duplicate response lookup, and atomic reply/event writes |
+| F-039 | Group discussions omitted the initiating prompt from message history and did not assign ordered sequence values | 5 | Persisted the prompt as a human/agent actor message and assigned ordered reply sequence values |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -456,3 +462,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
+- **2026-12-05:** Stage 5 implementation batch: added persisted team-channel messaging and agent replies; corrected direct-chat request contracts; added retry idempotency keys for direct/team sends; ensured assistant messages and activity events are written atomically; canonicalized agent targets; persisted the initiating group-discussion prompt and ordered participant replies; retained participant-scoped discussion/channel access. Validation remains deferred.
