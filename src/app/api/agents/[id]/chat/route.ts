@@ -13,6 +13,7 @@ import {
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
 export async function POST(
   req: Request,
@@ -103,6 +104,9 @@ export async function POST(
         role: item.senderType === 'agent' ? 'assistant' as const : 'user' as const,
         content: clipText(item.content, 1200),
       }));
+      const channelMemories = await retrieveAgentMemories(agent.id, cleanText);
+      const channelMemoryContext = formatMemoryContext(channelMemories);
+      if (channelMemoryContext) channelConversation.unshift({ role: 'system' as const, content: channelMemoryContext });
       channelConversation.push({ role: 'user' as const, content: cleanText });
 
       let channelReply;
@@ -228,13 +232,14 @@ export async function POST(
 
     const userMessageId = generateId('msg');
 
-    const conversation = [
-      ...historyRows.slice(-8).map((m) => ({
-        role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-        content: clipText(m.content, 1200),
-      })),
-      { role: 'user' as const, content: cleanText },
-    ];
+    const conversation = historyRows.slice(-8).map((m) => ({
+      role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+      content: clipText(m.content, 1200),
+    }));
+    const directMemories = await retrieveAgentMemories(agent.id, cleanText);
+    const directMemoryContext = formatMemoryContext(directMemories);
+    if (directMemoryContext) conversation.unshift({ role: 'system' as const, content: directMemoryContext });
+    conversation.push({ role: 'user' as const, content: cleanText });
 
     let aiReply;
     try {
