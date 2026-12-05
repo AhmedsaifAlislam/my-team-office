@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, desc, eq, gt, isNull, or } from "drizzle-orm";
 import { db } from "@/db";
 import { auditLogV2, memoriesV2 } from "@/db/schema";
@@ -66,7 +67,6 @@ export async function retrieveAgentMemories(
       .limit(120);
 
     const queryTokens = tokens(queryText);
-    const querySet = new Set(queryTokens);
     const ranked = candidates.map((memory) => {
       const tags = parseTags(memory.tags);
       const memoryTokens = new Set(tokens([memory.kind, memory.content, ...tags].join(" ")));
@@ -114,7 +114,7 @@ export async function retrieveAgentMemories(
         action: "memory_retrieved",
         target: agentId,
         details: JSON.stringify({
-          queryHash: generateId("query"),
+          queryHash: createHash("sha256").update(queryText).digest("hex"),
           memoryIds: selected.map((memory) => memory.id),
           scores: selected.map((memory) => ({ id: memory.id, score: memory.score, scope: memory.scope })),
         }),
