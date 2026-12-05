@@ -87,6 +87,10 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - P1 reports a canonical Drizzle/libSQL layer and compatibility helpers, but the migration/copy path is not yet proven safe for separate legacy and canonical database files.
 - P1 added new tables and migrations; schema/migration alignment and the migration journal need source review.
+- `discussion_messages_v2` Drizzle schema included `role` and `seq` while the initial SQL migration did not; migration `0005` now adds both columns.
+- Canonical and legacy activity history must be copied after canonical agents exist; migration `0001` no longer assumes the legacy activity table exists in the target database.
+- Window upsert code targeted `(id, user_id)` even though only `id` is unique; bridge/window mutation handlers also relied on a better-sqlite3-style `changes` result instead of libSQL `RETURNING` rows.
+- Some bridge job API handlers returned unresolved promises instead of awaited data.
 - Historical P1 acceptance criteria mention deleting `agent_activities_v2`; do not drop it until data has been reconciled and no consumers remain.
 
 **Acceptance evidence (deferred)**
@@ -94,7 +98,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - All data models and migrations agree; old data is accounted for.
 - All API callers use canonical contracts; compatibility shims are explicitly documented and have removal criteria.
 
-**Current status:** `ANALYSIS` (partial implementation exists).
+**Current status:** `IMPLEMENTED` (DB/schema and bridge/window contract corrections are in this batch; further service-boundary and consumer reconciliation remains; validation deferred).
 
 ---
 
@@ -346,6 +350,11 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-016 | Monitoring may show mock/derived state rather than persisted metrics | 10 | Metrics provenance required |
 | F-017 | ElArabyDev and maintenance bridge contracts need end-to-end hardening | 8, 10 | Preserve existing integration boundaries |
 | F-018 | Unknown legacy role codes previously fell back to `ops_manager`, potentially granting excess permissions | 1, 8 | Added explicit role aliases and zero-permission `custom_agent` fallback; final security validation deferred |
+| F-019 | Initial migration copied legacy activity rows before canonical agent identities were guaranteed and assumed source/target shared a DB | 1, 2 | Legacy copy moved to the dual-client migration step after workforce copy |
+| F-020 | Window upsert targeted a non-existent composite unique key and could reset creation timestamps | 2, 3 | Upsert now checks ownership against the primary key and preserves `created_at` |
+| F-021 | Bridge job list/claim API handlers returned unresolved Promises | 2, 7 | Awaited query results and claim result |
+| F-022 | Bridge claim and window PATCH/DELETE checked `.changes`, not the libSQL/Drizzle returned rows | 2, 7, 9 | Switched mutation detection to `RETURNING` results |
+| F-023 | `discussion_messages_v2` runtime schema had `role` and `seq` columns missing from initial SQL migration | 2, 5 | Added migration `0005_discussion_message_contract.sql` |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -412,7 +421,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | `fix/p1-architecture-unification` | P1 architecture branch |
 | `fix/p1-runtime-data-recovery` | Current recovery branch |
 | PR #3 | Draft/open; not merged |
-| Agent/state recovery | Dual-client legacy-source/canonical-target copy implemented; role fallback hardened; final validation deferred |
+| Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
 | Task assignee validation | API-level validation added; UI/lifecycle remains |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -424,3 +433,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 
 - **2026-12-05:** Created this master roadmap to consolidate the existing P0 inventory, P1 specification, architecture blueprint, forensic findings, user-reported defects, and the ten-stage delivery commitment. This document does not claim that any stage has passed validation.
 - **2026-12-05:** Stage 1 implementation batch: separated legacy SQLite source reads from canonical `DATABASE_URL` writes; made the copy resumable and non-destructive; normalized legacy role aliases; changed unknown-role resolution to zero permissions; added local target backups, remote-backup acknowledgement, and a production migration opt-in. No migrations or tests were run.
+- **2026-12-05:** Stage 2 implementation batch: expanded migration copy coverage to canonical workforce, desks, discussions, discussion messages, proposals, window preferences, windows, and both activity streams; aligned discussion-message SQL schema; fixed invalid window conflict targets and ownership-safe upserts; made bridge claims atomic with `RETURNING`; awaited bridge API reads/claims. Validation remains deferred.
