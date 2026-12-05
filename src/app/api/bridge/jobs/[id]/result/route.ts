@@ -37,7 +37,7 @@ export async function POST(
   if (job.type === "erp_inject") {
     const order = await handleInjectionResult(id, result as Parameters<typeof handleInjectionResult>[1]);
     const orderId = order?.id ?? job.orderId ?? null;
-    const eventType = error || (result as { success?: boolean }).success === false ? 'order_failed' : 'order_injected';
+    const eventType = !error && (result as { success?: boolean }).success === true ? 'order_injected' : 'order_failed';
     await emitAutonomousEvent(eventType, { orderId, jobId: id, error }, `bridge-result:${id}`).catch((eventError) => console.error('[bridge] runtime event enqueue failed', eventError));
   } else if (job.type === "maintenance_analyze") {
     await handleMaintenanceResult(id, result as Parameters<typeof handleMaintenanceResult>[1]);
