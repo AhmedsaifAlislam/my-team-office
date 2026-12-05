@@ -3,6 +3,7 @@ import { db, upsertWindow } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
@@ -44,6 +45,9 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'windows.manage', 'windows/*'))) {
+    return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const userId = await resolveWindowUserId(auth.session!);
