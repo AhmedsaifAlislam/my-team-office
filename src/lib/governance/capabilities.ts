@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { capabilityGrantsV2 } from '@/db/schema';
+import { auditLogV2, capabilityGrantsV2 } from '@/db/schema';
+import { generateId } from '@/lib/utils';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export const AGENT_CAPABILITIES = [
@@ -56,9 +57,17 @@ export async function authorizeAgentCapability(input: {
   )).orderBy(desc(capabilityGrantsV2.createdAt);
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
-  return grant
-    ? { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' }
-    : { allowed: false, reason: 'CAPABILITY_NOT_GRANTED' };
+  if (grant) return { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' };
+
+  await db.insert(auditLogV2).values({
+    id: generateId('audit'),
+    actor: input.agentId,
+    action: 'capability_denied',
+    target: `${input.capability}:${input.resource}`,
+    details: JSON.stringify({ capability: input.capability, resource: input.resource, reason: 'CAPABILITY_NOT_GRANTED' }),
+    createdAt: now,
+  });
+  return { allowed: false, reason: 'CAPABILITY_NOT_GRANTED' };
 }
 
 /** Role permission checks remain necessary; this adds a second, explicit
