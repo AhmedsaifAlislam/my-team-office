@@ -221,8 +221,11 @@ export function UnifiedChat({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const targetAgentId = activeDiscussionId === "team" 
-    ? "ops" 
+  const teamResponder = agents.find((agent) => agent.id === "ops")
+    ?? agents.find((agent) => agent.roleCode?.toUpperCase() === "OPS_LEAD")
+    ?? agents[0];
+  const targetAgentId = activeDiscussionId === "team"
+    ? teamResponder?.id ?? "ops"
     : activeDiscussionId?.replace("disc-direct-", "") ?? "ops";
 
   async function send() {
