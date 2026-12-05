@@ -192,6 +192,7 @@ async function patchTask(
           assigneeId: rows[0].assigneeId,
           actor: { type: session.userType, id: session.userId },
         }),
+        correlationId: id,
         createdAt: now,
       });
       const runtimeEventType = rows[0].status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
@@ -276,6 +277,7 @@ async function deleteTask(
           assigneeId: task.assigneeId,
           actor: { type: session.userType, id: session.userId },
         }),
+        correlationId: id,
         createdAt: now,
       });
       await tx.insert(runtimeEventsV2).values({
