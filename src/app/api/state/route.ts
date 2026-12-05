@@ -8,5 +8,5 @@ export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
-  return NextResponse.json({ ok: true, state: getState() });
+  return NextResponse.json({ ok: true, state: await getState() });
 }
