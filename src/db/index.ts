@@ -287,24 +287,95 @@ export async function createTask(
     updatedAt: now,
     completedAt: null,
   };
-  await db.insert(schema.tasksV2).values(task);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.tasksV2).values(task);
+    await tx.insert(schema.activityEvents).values({
+      id: `evt-task-created-${task.id}`,
+      agentId: null,
+      eventType: 'task_created',
+      zone: 'tasks',
+      summary: `تم إنشاء المهمة: ${task.title}`,
+      payloadJson: JSON.stringify({ taskId: task.id, assigneeId: task.assigneeId, status: task.status, priority: task.priority }),
+      createdAt: now,
+    }).onConflictDoNothing();
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-created-${task.id}`,
+      eventType: 'task_created',
+      payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId: task.assigneeId, status: task.status, priority: task.priority }),
+      correlationId: task.id,
+      dedupeKey: `task-created:${task.id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return task;
 }
 
 export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
+  const current = await getTaskById(id);
+  if (!current) return null;
   const now = new Date().toISOString();
-  await db.update(schema.tasksV2).set({ ...data, updatedAt: now }).where(eq(schema.tasksV2.id, id));
-  return getTaskById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.tasksV2)
+      .set({ ...data, updatedAt: now })
+      .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
+      .returning();
+    if (!row) return null;
+    const isDone = ['DONE', 'COMPLETED'].includes(String(row.status).toUpperCase());
+    const wasDone = ['DONE', 'COMPLETED'].includes(String(current.status).toUpperCase());
+    const eventType = isDone && !wasDone ? 'task_completed' : 'task_updated';
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-change-${id}-${now}`,
+      eventType,
+      payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, previousStatus: current.status, status: row.status }),
+      correlationId: id,
+      dedupeKey: `task-helper-change:${id}:${now}`,
+      status: 'pending', attempts: 0, availableAt: now,
+      leaseOwner: null, leaseExpiresAt: null, lastError: null,
+      createdAt: now, updatedAt: now, processedAt: null,
+    }).onConflictDoNothing();
+    return row;
+  });
+  return updated ?? getTaskById(id);
 }
 
 export async function updateTaskStatus(id: string, status: string) {
+  const current = await getTaskById(id);
+  if (!current) return null;
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = { status, updatedAt: now };
-  if (status === 'DONE' || status === 'COMPLETED') {
-    patch.completedAt = now;
-  }
-  await db.update(schema.tasksV2).set(patch).where(eq(schema.tasksV2.id, id));
-  return getTaskById(id);
+  if (status === 'DONE' || status === 'COMPLETED') patch.completedAt = now;
+  else if (current.status === 'DONE' || current.status === 'COMPLETED') patch.completedAt = null;
+
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.tasksV2)
+      .set(patch)
+      .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
+      .returning();
+    if (!row) return null;
+    const isDone = ['DONE', 'COMPLETED'].includes(String(row.status).toUpperCase());
+    const wasDone = ['DONE', 'COMPLETED'].includes(String(current.status).toUpperCase());
+    const eventType = isDone && !wasDone ? 'task_completed' : 'task_updated';
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-status-${id}-${now}`,
+      eventType,
+      payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, previousStatus: current.status, status: row.status }),
+      correlationId: id,
+      dedupeKey: `task-helper-status:${id}:${now}`,
+      status: 'pending', attempts: 0, availableAt: now,
+      leaseOwner: null, leaseExpiresAt: null, lastError: null,
+      createdAt: now, updatedAt: now, processedAt: null,
+    }).onConflictDoNothing();
+    return row;
+  });
+  return updated ?? getTaskById(id);
 }
 
 export async function deleteTask(id: string) {
@@ -375,7 +446,25 @@ export async function getInboxItemById(id: string) {
 export async function createInboxItem(data: schema.NewInboxItemV2) {
   const now = new Date().toISOString();
   const item = { ...data, createdAt: now };
-  await db.insert(schema.inboxItemsV2).values(item);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.inboxItemsV2).values(item);
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-inbox-${id}`,
+      eventType: 'inbox_item_new',
+      payloadJson: JSON.stringify({ inboxId: id, source: item.source }),
+      correlationId: id,
+      dedupeKey: `inbox-item-new:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return item;
 }
 
@@ -406,7 +495,25 @@ export async function addInboxItem(data: {
     createdAt: now,
     processedAt: null,
   };
-  await db.insert(schema.inboxItemsV2).values(item);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.inboxItemsV2).values(item);
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-inbox-${id}`,
+      eventType: 'inbox_item_new',
+      payloadJson: JSON.stringify({ inboxId: id, source: item.source }),
+      correlationId: id,
+      dedupeKey: `inbox-item-new:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return item;
 }
 
@@ -562,11 +669,32 @@ export async function updateApproval(id: string, data: Partial<schema.NewApprova
 
 export async function decideApproval(id: string, decision: 'approved' | 'rejected', decidedBy: string, note?: string) {
   const now = new Date().toISOString();
-  await db
-    .update(schema.approvalsV2)
-    .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-    .where(eq(schema.approvalsV2.id, id));
-  return getApprovalById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(schema.approvalsV2)
+      .where(eq(schema.approvalsV2.id, id)).limit(1);
+    if (!current) return false;
+    await tx.update(schema.approvalsV2)
+      .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
+      .where(eq(schema.approvalsV2.id, id));
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-approval-${id}-${decision}`,
+      eventType: 'approval_decided',
+      payloadJson: JSON.stringify({ approvalId: id, decisionStatus: decision, decidedBy, note: note ?? null }),
+      correlationId: id,
+      dedupeKey: `approval-decision:${id}:${decision}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+    return true;
+  });
+  return updated ? getApprovalById(id) : null;
 }
 
 // ============================================

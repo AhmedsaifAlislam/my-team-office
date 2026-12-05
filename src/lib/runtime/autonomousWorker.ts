@@ -4,12 +4,13 @@
  */
 
 import { db } from '@/db';
-import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2 } from '@/db/schema';
-import { eq, desc, sql, and, inArray } from 'drizzle-orm';
+import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, runtimeEventsV2 } from '@/db/schema';
+import { eq, desc, asc, sql, and, inArray, lte, or } from 'drizzle-orm';
 import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
 import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
+import { generateId } from '@/lib/utils';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -31,8 +32,14 @@ export interface AgentContextSnapshot {
 }
 
 function createActivityId(): string {
-  return `act_${crypto.randomUUID().slice(0, 12)}`;
+  return generateId('act');
 }
+
+const RUNTIME_WORKER_ID = generateId('runtime-worker');
+const MAX_EVENT_ATTEMPTS = 5;
+let runtimeQueueTimer: NodeJS.Timeout | undefined;
+let runtimeQueueBusy = false;
+let workerUnsubscribers: Array<() => void> = [];
 
 async function gatherWorkspaceStats(): Promise<LiveWorkspaceStats> {
   let pendingTasks = 0;
@@ -134,8 +141,13 @@ function buildAgentContext(
   }
 }
 
-async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowIso: string) {
+async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowIso: string, eventId?: string) {
   const snap = buildAgentContext(agentId, stats);
+  const activityId = eventId ? `evt-tick-${eventId}-${agentId}` : generateId('evt-tick');
+  if (eventId) {
+    const [alreadyRecorded] = await db.select({ id: activityEvents.id }).from(activityEvents).where(eq(activityEvents.id, activityId)).limit(1);
+    if (alreadyRecorded) return { id: activityId, agentId, zone: snap.zone, summary: 'تم تنفيذ هذا الحدث مسبقًا', riskLevel: snap.riskLevel };
+  }
   let note = snap.proposedAction;
 
   try {
@@ -177,7 +189,7 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
 
   // Write to unified activity_events_v2
   await db.insert(activityEvents).values({
-    id: `evt-tick-${Date.now()}-${agentId}`,
+    id: activityId,
     agentId,
     eventType: 'autonomous_tick',
     zone: snap.zone,
@@ -186,7 +198,7 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
     payloadJson: JSON.stringify({ riskLevel: snap.riskLevel }),
     riskLevel: snap.riskLevel,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 
   // Update agent zone and status
   try {
@@ -215,14 +227,14 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
  * Execute autonomous tick for all staff agents
  * This replaces the polling-based /api/agents/tick endpoint logic
  */
-export async function executeAutonomousTick(): Promise<void> {
+export async function executeAutonomousTick(eventId?: string): Promise<void> {
   const nowIso = new Date().toISOString();
   const stats = await gatherWorkspaceStats();
 
   console.log('[AutonomousWorker] Executing tick:', stats);
 
   const results = await Promise.all(
-    STAFF_AGENT_IDS.map(agentId => executeAgentTick(agentId, stats, nowIso))
+    STAFF_AGENT_IDS.map(agentId => executeAgentTick(agentId, stats, nowIso, eventId))
   );
 
   console.log('[AutonomousWorker] Tick completed for:', results.map(r => r.agentId).join(', '));
@@ -239,7 +251,7 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
   if (payload.assigneeId) {
     const nowIso = new Date().toISOString();
     await db.insert(activityEvents).values({
-      id: `evt-task-${Date.now()}-${payload.assigneeId}`,
+      id: event.id ? `evt-${event.id}-task-assigned` : generateId('evt-task'),
       agentId: payload.assigneeId as string,
       eventType: 'task_assigned',
       zone: 'boardroom',
@@ -249,8 +261,27 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
       riskLevel: 'low',
       correlationId: event.correlationId,
       createdAt: nowIso,
-    });
+    }).onConflictDoNothing();
   }
+}
+
+async function handleTaskChanged(event: AutonomousEvent): Promise<void> {
+  const { payload } = event;
+  const assigneeId = typeof payload.assigneeId === 'string' ? payload.assigneeId : null;
+  if (!assigneeId) return;
+  const nowIso = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id: event.id ? `evt-${event.id}-task-changed` : generateId('evt-task-change'),
+    agentId: assigneeId,
+    eventType: event.type,
+    zone: 'boardroom',
+    kind: 'notification',
+    summary: event.type === 'task_completed' ? `تم إنجاز المهمة: ${payload.title ?? ''}` : `تم تحديث المهمة: ${payload.title ?? ''}`,
+    payloadJson: JSON.stringify(payload),
+    riskLevel: 'low',
+    correlationId: event.correlationId,
+    createdAt: nowIso,
+  }).onConflictDoNothing();
 }
 
 /**
@@ -261,7 +292,7 @@ async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-order-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-order-injected` : generateId('evt-order'),
     agentId: 'ops',
     eventType: 'order_injected',
     zone: 'desk',
@@ -271,7 +302,7 @@ async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 /**
@@ -282,7 +313,7 @@ async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-approval-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-approval` : generateId('evt-approval'),
     agentId: 'sultan',
     eventType: 'approval_decided',
     zone: 'boardroom',
@@ -292,7 +323,7 @@ async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 /**
@@ -303,7 +334,7 @@ async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-inbox-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-inbox` : generateId('evt-inbox'),
     agentId: 'ops',
     eventType: 'inbox_item_new',
     zone: 'desk',
@@ -313,7 +344,23 @@ async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
+}
+
+async function handleProposalCreated(event: AutonomousEvent): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id: event.id ? `evt-${event.id}-proposal-created` : generateId('evt-proposal-created'),
+    agentId: 'sultan',
+    eventType: 'proposal_created',
+    zone: 'boardroom',
+    kind: 'notification',
+    summary: `مقترح جديد للمراجعة: ${event.payload.title ?? 'بدون عنوان'}`,
+    payloadJson: JSON.stringify(event.payload),
+    riskLevel: 'low',
+    correlationId: event.correlationId,
+    createdAt: nowIso,
+  }).onConflictDoNothing();
 }
 
 /**
@@ -324,7 +371,7 @@ async function handleProposalDecided(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-proposal-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-proposal` : generateId('evt-proposal'),
     agentId: 'sultan',
     eventType: 'proposal_decided',
     zone: 'boardroom',
@@ -334,27 +381,149 @@ async function handleProposalDecided(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
+  }).onConflictDoNothing();
+}
+
+
+async function claimRuntimeEvents(limit = 5) {
+  const now = new Date().toISOString();
+  const leaseExpiresAt = new Date(Date.now() + 120_000).toISOString();
+
+  return db.transaction(async (tx) => {
+    const eligible = or(
+      and(eq(runtimeEventsV2.status, 'pending'), lte(runtimeEventsV2.availableAt, now)),
+      and(eq(runtimeEventsV2.status, 'processing'), lte(runtimeEventsV2.leaseExpiresAt, now)),
+    );
+    const candidates = await tx.select().from(runtimeEventsV2)
+      .where(eligible)
+      .orderBy(asc(runtimeEventsV2.createdAt))
+      .limit(limit);
+    const claimed: Array<typeof runtimeEventsV2.$inferSelect> = [];
+    for (const candidate of candidates) {
+      const [row] = await tx.update(runtimeEventsV2).set({
+        status: 'processing',
+        attempts: candidate.attempts + 1,
+        leaseOwner: RUNTIME_WORKER_ID,
+        leaseExpiresAt,
+        updatedAt: now,
+      }).where(and(
+        eq(runtimeEventsV2.id, candidate.id),
+        or(
+          eq(runtimeEventsV2.status, 'pending'),
+          and(eq(runtimeEventsV2.status, 'processing'), lte(runtimeEventsV2.leaseExpiresAt, now)),
+        ),
+      )).returning();
+      if (row) claimed.push(row);
+    }
+    return claimed;
   });
+}
+
+async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Promise<void> {
+  try {
+    const payload = JSON.parse(row.payloadJson || '{}') as Record<string, unknown>;
+    await autonomousEventBus.emit({
+      id: row.id,
+      type: row.eventType as AutonomousEventType,
+      payload,
+      timestamp: row.createdAt,
+      correlationId: row.correlationId ?? undefined,
+    });
+    const now = new Date().toISOString();
+    await db.update(runtimeEventsV2).set({
+      status: 'completed',
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      processedAt: now,
+      updatedAt: now,
+    }).where(and(eq(runtimeEventsV2.id, row.id), eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID)));
+  } catch (error) {
+    const now = new Date();
+    const exhausted = row.attempts >= MAX_EVENT_ATTEMPTS;
+    const backoffMs = Math.min(15 * 60_000, 30_000 * (2 ** Math.max(0, row.attempts - 1)));
+    const lastError = (error instanceof Error ? error.message : String(error)).slice(0, 1200);
+    await db.update(runtimeEventsV2).set({
+      status: exhausted ? 'dead' : 'pending',
+      availableAt: exhausted ? row.availableAt : new Date(now.getTime() + backoffMs).toISOString(),
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError,
+      updatedAt: now.toISOString(),
+    }).where(and(eq(runtimeEventsV2.id, row.id), eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID)));
+    console.error('[AutonomousWorker] Event failed', { id: row.id, type: row.eventType, attempts: row.attempts, exhausted, error });
+  }
+}
+
+async function pollRuntimeQueue(): Promise<number> {
+  if (runtimeQueueBusy) return 0;
+  runtimeQueueBusy = true;
+  let claimedCount = 0;
+  try {
+    const events = await claimRuntimeEvents(5);
+    claimedCount = events.length;
+    await Promise.all(events.map(processRuntimeEvent));
+  } catch (error) {
+    console.error('[AutonomousWorker] Runtime queue poll failed:', error);
+  } finally {
+    runtimeQueueBusy = false;
+  }
+  return claimedCount;
+}
+
+export async function runRuntimeQueueOnce(): Promise<number> {
+  const runtimeGlobal = globalThis as typeof globalThis & { __myTeamWorkerInitialized?: boolean };
+  if (!runtimeGlobal.__myTeamWorkerInitialized) initializeAutonomousWorker();
+  return pollRuntimeQueue();
+}
+
+function startRuntimeQueue(): void {
+  if (runtimeQueueTimer) return;
+  void pollRuntimeQueue();
+  runtimeQueueTimer = setInterval(() => { void pollRuntimeQueue(); }, 3000);
+}
+
+function stopRuntimeQueue(): void {
+  if (runtimeQueueTimer) clearInterval(runtimeQueueTimer);
+  runtimeQueueTimer = undefined;
 }
 
 /**
  * Initialize event subscriptions
  */
 export function initializeAutonomousWorker(): void {
+  const runtimeGlobal = globalThis as typeof globalThis & { __myTeamWorkerInitialized?: boolean };
+  if (runtimeGlobal.__myTeamWorkerInitialized) return;
+  runtimeGlobal.__myTeamWorkerInitialized = true;
+
   // Schedule tick (replaces AutonomousHeartbeat)
-  autonomousEventBus.subscribe('schedule_tick', async () => {
-    await executeAutonomousTick();
-  });
+  workerUnsubscribers = [
+    autonomousEventBus.subscribe('schedule_tick', async (event) => {
+      await executeAutonomousTick(event.id);
+    }),
+    autonomousEventBus.subscribe('task_created', handleTaskCreated),
+    autonomousEventBus.subscribe('task_updated', handleTaskChanged),
+    autonomousEventBus.subscribe('task_completed', handleTaskChanged),
+    autonomousEventBus.subscribe('order_injected', handleOrderInjected),
+    autonomousEventBus.subscribe('approval_decided', handleApprovalDecided),
+    autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew),
+    autonomousEventBus.subscribe('proposal_created', handleProposalCreated),
+    autonomousEventBus.subscribe('proposal_decided', handleProposalDecided),
+  ];
 
-  // Reactive event handlers
-  autonomousEventBus.subscribe('task_created', handleTaskCreated);
-  autonomousEventBus.subscribe('order_injected', handleOrderInjected);
-  autonomousEventBus.subscribe('approval_decided', handleApprovalDecided);
-  autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew);
-  autonomousEventBus.subscribe('proposal_decided', handleProposalDecided);
-
-  // Start the scheduler
-  autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
+  // Long-lived Node deployments may use the internal timers. Serverless deployments
+  // can set both modes to 'external' and invoke the authenticated worker endpoint
+  // from their platform scheduler instead.
+  if (process.env.RUNTIME_SCHEDULER_MODE !== 'external') {
+    autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
+  } else {
+    console.log('[AutonomousWorker] Internal scheduler disabled; external scheduler mode is active');
+  }
+  if (process.env.RUNTIME_WORKER_MODE !== 'external') {
+    startRuntimeQueue();
+  } else {
+    console.log('[AutonomousWorker] Internal queue polling disabled; external worker mode is active');
+  }
 
   console.log('[AutonomousWorker] Initialized with event-driven architecture');
 }
@@ -363,6 +532,11 @@ export function initializeAutonomousWorker(): void {
  * Stop the autonomous worker
  */
 export function stopAutonomousWorker(): void {
+  stopRuntimeQueue();
   autonomousEventBus.stopScheduler();
+  for (const unsubscribe of workerUnsubscribers) unsubscribe();
+  workerUnsubscribers = [];
+  const runtimeGlobal = globalThis as typeof globalThis & { __myTeamWorkerInitialized?: boolean };
+  runtimeGlobal.__myTeamWorkerInitialized = false;
   console.log('[AutonomousWorker] Stopped');
 }

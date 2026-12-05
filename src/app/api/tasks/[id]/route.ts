@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
@@ -192,6 +192,30 @@ export async function PATCH(
         }),
         createdAt: now,
       });
+      const runtimeEventType = rows[0].status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: runtimeEventType,
+        payloadJson: JSON.stringify({
+          taskId: rows[0].id,
+          title: rows[0].title,
+          assigneeId: rows[0].assigneeId,
+          previousStatus: current.status,
+          status: rows[0].status,
+          priority: rows[0].priority,
+        }),
+        correlationId: rows[0].id,
+        dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return rows[0];
     });
 
