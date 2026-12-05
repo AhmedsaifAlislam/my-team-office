@@ -373,6 +373,7 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
     task_created: 'تم تسجيل حدث إنشاء مهمة',
     task_updated: 'تم تسجيل تحديث مهمة',
     task_completed: 'تم تسجيل اكتمال مهمة',
+    order_injection_queued: 'تم إدراج طلب حقن في طابور الجسر',
     order_injected: 'تم تسجيل حقن طلب في ERP',
     order_failed: 'تم تسجيل تعثر حقن طلب',
     approval_decided: 'تم تسجيل قرار موافقة',
