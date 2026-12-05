@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { capabilityGrantsV2 } from '@/db/schema';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export const AGENT_CAPABILITIES = [
   'tasks.read',
@@ -68,7 +69,6 @@ export async function hasSessionCapability(
 ): Promise<boolean> {
   if (session.userType === 'owner' || session.userType === 'system') return true;
   if (session.userType !== 'agent') return false;
-  const { requireCanonicalAgentId } = await import('@/lib/auth/identity');
   const agentId = await requireCanonicalAgentId(session.userId);
   const decision = await authorizeAgentCapability({ agentId, capability, resource });
   return decision.allowed;
