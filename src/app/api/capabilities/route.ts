@@ -80,8 +80,14 @@ export async function POST(req: NextRequest) {
     if (!agent) return NextResponse.json({ ok: false, error: 'AGENT_NOT_FOUND' }, { status: 404 });
     const resourceId = resource.slice(manifest.resourcePrefix.length);
     if (!resourceId) return NextResponse.json({ ok: false, error: 'RESOURCE_ID_REQUIRED' }, { status: 400 });
-    const [resourceOrder] = await db.select({ id: ordersV2.id }).from(ordersV2).where(eq(ordersV2.id, resourceId)).limit(1);
-    if (!resourceOrder) return NextResponse.json({ ok: false, error: 'ORDER_NOT_FOUND' }, { status: 404 });
+    if (manifest.resourceType === 'order') {
+      const [resourceOrder] = await db.select({ id: ordersV2.id }).from(ordersV2).where(eq(ordersV2.id, resourceId)).limit(1);
+      if (!resourceOrder) return NextResponse.json({ ok: false, error: 'ORDER_NOT_FOUND' }, { status: 404 });
+    } else if (manifest.resourceType === 'bridge_job') {
+      if (!['erp_inject', 'maintenance_analyze'].includes(resourceId)) {
+        return NextResponse.json({ ok: false, error: 'UNSUPPORTED_BRIDGE_JOB_RESOURCE' }, { status: 400 });
+      }
+    }
     if (taskId) {
       const [task] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, taskId)).limit(1);
       if (!task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
