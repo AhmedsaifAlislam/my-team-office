@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
-import { eq, desc, asc, and, or, sql, max } from 'drizzle-orm';
+import { eq, desc, asc, and, or, sql, max, isNull, gt } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import type {
   MaintenanceResult,
@@ -574,19 +574,24 @@ export async function decideApproval(id: string, decision: 'approved' | 'rejecte
 // ============================================
 
 export async function getMemories(agentId: string, limit = 40) {
+  const now = new Date().toISOString();
   return db
     .select()
     .from(schema.memoriesV2)
-    .where(eq(schema.memoriesV2.agentId, agentId))
-    .orderBy(desc(schema.memoriesV2.createdAt))
+    .where(and(
+      eq(schema.memoriesV2.agentId, agentId),
+      isNull(schema.memoriesV2.deletedAt),
+      or(isNull(schema.memoriesV2.expiresAt), gt(schema.memoriesV2.expiresAt, now)),
+    ))
+    .orderBy(desc(schema.memoriesV2.importance), desc(schema.memoriesV2.updatedAt))
     .limit(limit);
 }
 
 export async function createMemory(data: schema.NewMemoryV2) {
   const now = new Date().toISOString();
-  const memory = { ...data, createdAt: now };
-  await db.insert(schema.memoriesV2).values(memory);
-  return memory;
+  const memory = { ...data, createdAt: now, updatedAt: data.updatedAt || now };
+  const [created] = await db.insert(schema.memoriesV2).values(memory).returning();
+  return created ?? memory;
 }
 
 export async function updateMemoryAccess(id: string) {
