@@ -397,6 +397,8 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-046 | Project memory access derives from active task assignments rather than an explicit project membership/ACL model | 6, 8 | OPEN — introduce canonical project membership and resource-level ACLs before broad project-memory sharing |
 | F-047 | Memory retention currently hides expired records and supports soft archive, but no retention cleanup or permanent forget workflow exists | 6, 8 | OPEN — define reversible archive, expiration policy, source deletion propagation, and auditable permanent erasure |
 
+| F-048 | Memory input screening uses credential-pattern heuristics; there is no full classification/sanitization pipeline for prompt-injection and sensitive-data handling | 6, 8 | OPEN — keep retrieved content explicitly untrusted; define classification, secret/PII scanning, provenance verification, and human review before broad automated sharing |
+
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
 ---
@@ -468,8 +470,10 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #6 | Draft/open; not merged |
 | `fix/stage-4-task-lifecycle` | Stage 4 task lifecycle work |
 | PR #7 | Draft/open; not merged |
-| `fix/stage-5-communication-routing-v2` | Current Stage 5 implementation branch |
+| `fix/stage-5-communication-routing-v2` | Stage 5 communication and private-channel branch |
 | PR #14 | Draft/open; not merged |
+| `fix/stage-6-memory-knowledge-v2` | Current Stage 6 memory and retrieval branch |
+| PR #16 | Draft/open; not merged |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 | Open Stage 5 issue | F-043: direct and group/private conversations still use separate message stores |
 
