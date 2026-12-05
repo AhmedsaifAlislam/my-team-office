@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextResponse } from 'next/server';
 import { eq, desc, max } from 'drizzle-orm';
 import { db } from '@/db';
@@ -16,7 +17,7 @@ import { generateId } from '@/lib/utils';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 
-export async function POST(
+async function pOSTHandler(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -236,3 +237,5 @@ export async function POST(
     );
   }
 }
+
+export const POST = withApiMetrics(pOSTHandler);
