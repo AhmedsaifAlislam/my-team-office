@@ -1,4 +1,5 @@
-import { copyFileSync, existsSync, mkdirSync } from 'node:fs';
+import { createClient } from '@libsql/client';
+import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { runMigrations } from '../src/db/migrator';
@@ -10,13 +11,25 @@ function getLocalTargetPath(databaseUrl: string): string | null {
   return resolve(process.cwd(), databaseUrl.slice('file:'.length));
 }
 
-function createTargetBackup(targetPath: string): string | null {
+async function createTargetBackup(databaseUrl: string, targetPath: string): Promise<string | null> {
   mkdirSync(dirname(targetPath), { recursive: true });
   if (!existsSync(targetPath)) return null;
 
   const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
   const backupPath = `${targetPath}.backup-${timestamp}`;
-  copyFileSync(targetPath, backupPath, 0);
+  const escapedBackupPath = backupPath.replace(/'/g, "''");
+  const client = createClient({ url: databaseUrl });
+
+  try {
+    // VACUUM INTO creates a consistent SQLite snapshot, including committed WAL data.
+    await client.execute(`VACUUM INTO '${escapedBackupPath}'`);
+  } finally {
+    await client.close();
+  }
+
+  if (!existsSync(backupPath)) {
+    throw new Error('SQLite backup command completed without creating the expected backup file.');
+  }
   return backupPath;
 }
 
@@ -32,9 +45,9 @@ async function main() {
   const targetPath = getLocalTargetPath(databaseUrl);
 
   if (targetPath) {
-    const backupPath = createTargetBackup(targetPath);
+    const backupPath = await createTargetBackup(databaseUrl, targetPath);
     if (backupPath) {
-      console.info(`[db:migrate] Target backup created: ${backupPath}`);
+      console.info(`[db:migrate] Consistent target backup created: ${backupPath}`);
     } else {
       console.info('[db:migrate] Target database does not exist yet; no pre-migration backup was needed.');
     }
