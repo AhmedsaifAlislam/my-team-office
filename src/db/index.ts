@@ -648,6 +648,9 @@ export async function getApprovalById(id: string) {
   return result[0] ?? null;
 }
 
+const APPROVAL_RISK_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+const APPROVAL_MINIMUM_RISK: Record<string, string> = { order_review: 'medium', erp_injection: 'high' };
+
 const APPROVAL_TTL_MS: Record<string, number> = {
   low: 7 * 24 * 60 * 60 * 1000,
   medium: 72 * 60 * 60 * 1000,
@@ -667,9 +670,11 @@ export async function createApproval(
   data: Omit<Partial<schema.NewApprovalV2>, 'payload'> & { payload?: unknown }
 ) {
   const now = new Date().toISOString();
-  const risk = data.risk ?? 'medium';
+  const requestedRisk = data.risk ?? 'medium';
+  if (!(requestedRisk in APPROVAL_RISK_RANK)) throw new Error('INVALID_APPROVAL_RISK');
+  const minimumRisk = APPROVAL_MINIMUM_RISK[data.type ?? ''] ?? 'medium';
+  const risk = APPROVAL_RISK_RANK[requestedRisk] < APPROVAL_RISK_RANK[minimumRisk] ? minimumRisk : requestedRisk;
   const ttl = APPROVAL_TTL_MS[risk];
-  if (!ttl) throw new Error('INVALID_APPROVAL_RISK');
   const expiresAt = data.expiresAt ?? new Date(Date.parse(now) + ttl).toISOString();
   if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.parse(now)) {
     throw new Error('INVALID_APPROVAL_EXPIRY');
