@@ -287,7 +287,34 @@ export async function createTask(
     updatedAt: now,
     completedAt: null,
   };
-  await db.insert(schema.tasksV2).values(task);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.tasksV2).values(task);
+    await tx.insert(schema.activityEvents).values({
+      id: `evt-task-created-${task.id}`,
+      agentId: null,
+      eventType: 'task_created',
+      zone: 'tasks',
+      summary: `تم إنشاء المهمة: ${task.title}`,
+      payloadJson: JSON.stringify({ taskId: task.id, assigneeId: task.assigneeId, status: task.status, priority: task.priority }),
+      createdAt: now,
+    }).onConflictDoNothing();
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-created-${task.id}`,
+      eventType: 'task_created',
+      payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId: task.assigneeId, status: task.status, priority: task.priority }),
+      correlationId: task.id,
+      dedupeKey: `task-created:${task.id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return task;
 }
 
