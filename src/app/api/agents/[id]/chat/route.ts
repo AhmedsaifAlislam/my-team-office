@@ -74,10 +74,7 @@ export async function POST(
       if (!channel) return NextResponse.json({ ok: false, error: 'CHANNEL_NOT_FOUND' }, { status: 404 });
 
       const isTeamChannel = channel.type === 'team' || channel.id === 'team';
-      if (!isTeamChannel && session.userType !== 'owner' && session.userType !== 'system') {
-        if (session.userType !== 'agent') {
-          return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
-        }
+      if (!isTeamChannel) {
         let participantIds: string[];
         try {
           const parsed = JSON.parse(channel.participantIds || '[]');
@@ -90,8 +87,13 @@ export async function POST(
           try { return await requireCanonicalAgentId(participant); }
           catch { return participant; }
         }));
-        if (!actorAgentId || !canonicalParticipants.includes(actorAgentId) || !canonicalParticipants.includes(agent.id)) {
-          return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
+        if (!canonicalParticipants.includes(agent.id)) {
+          return NextResponse.json({ ok: false, error: 'RESPONDING_AGENT_NOT_IN_CHANNEL' }, { status: 403 });
+        }
+        if (session.userType !== 'owner' && session.userType !== 'system') {
+          if (session.userType !== 'agent' || !actorAgentId || !canonicalParticipants.includes(actorAgentId)) {
+            return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
+          }
         }
       }
 
