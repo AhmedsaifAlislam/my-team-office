@@ -66,7 +66,7 @@ export async function GET(req: NextRequest) {
         projectIds: actor.projectIds,
         requestedAgentId: requestedAgentId ? actor.agentId : null,
       }, query, { limit: Math.min(limit, 12), scope });
-      return NextResponse.json({ ok: true, agentId: actor.agentId, memories: result.memories, context: result.context });
+      return NextResponse.json({ ok: true, agentId: actor.agentId, isOwner: actor.isOwner, canManageShared: actor.canManageShared, projectIds: actor.projectIds, memories: result.memories, context: result.context });
     }
 
     const rows = await listReadableMemories({
@@ -83,7 +83,7 @@ export async function GET(req: NextRequest) {
         try { return JSON.parse(memory.provenance); } catch { return {}; }
       })(),
     }));
-    return NextResponse.json({ ok: true, agentId: actor.agentId, memories });
+    return NextResponse.json({ ok: true, agentId: actor.agentId, isOwner: actor.isOwner, canManageShared: actor.canManageShared, projectIds: actor.projectIds, memories });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     const status = message.includes('FORBIDDEN') ? 403 : 500;
