@@ -1,5 +1,7 @@
 # MY TEAM — Master Engineering Roadmap
 
+> **Current implementation candidate:** `work/stage8-trusted-proxy-20261205` (sequential child of PR #36; PR #37). The complete deferred test plan is `docs/FINAL_VALIDATION_CHECKLIST.md`. No stage sign-off, merge, or release is claimed.
+
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
 > **Working branch:** `fix/stage-8-capability-governance` with focused child branches for Stages 9–10  
@@ -302,7 +304,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — GOVERNANCE BASELINE PARTIAL` (persistent owner-login throttling, fresh DB-backed permission checks, canonical window/activity ownership, route permission matrix, owner-only capability grant UI/API, scoped grants with mandatory reason and expiry, and grant enforcement across agent-facing APIs and Bridge operations are implemented. The autonomous order pipeline now requires the explicit `autoApprove` flag, all quality gates, an `orders.auto_approve` grant scoped to the exact order, and a separate Bridge injection grant before automated approval/injection. Human decisions on `order_review` and `erp_injection` approvals now require a separate `orders.approve` grant scoped to `orders/<order-id>/approve`; unsupported approval targets fail closed. A provisioning runbook is present. Generic risk-based approval broker, tamper-evident audit ledger, general-purpose worker tool broker, broker-level SSRF/path/resource controls, trusted-proxy verification, automated route/action verification, deployment grant provisioning, and final validation remain open).
+**Current status:** `IMPLEMENTED — GOVERNANCE BASELINE PARTIAL` (persistent owner-login throttling, fresh DB-backed permission checks, canonical ownership, route permission matrix, owner-only capability grant UI/API, scoped grants, and grant enforcement across agent-facing APIs/Bridge are implemented. Automated order approval requires explicit autoApprove, quality gates, exact-order orders.auto_approve grant, and a separate Bridge injection grant. Human order_review/erp_injection decisions pass through a fail-closed central broker with exact-order orders.approve authority, minimum risk classification, risk-based expiry, pending-only single-decision transition, and deduplicated runtime-event linkage. New audit records use a sequenced SHA-256 hash chain with an owner-only verifier; capability and approval decisions use the shared audit writer. Bridge job types and extension office origin are allowlisted; unsupported network/filesystem/subprocess executors are disabled by default. Trusted-proxy login hardening is implemented in code. Remaining: external immutable audit-head anchoring, live proxy deployment verification/rotation, broader action-type broker coverage, durable Bridge result-handler recovery, and deferred final validation).
 
 ---
 
