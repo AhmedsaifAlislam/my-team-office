@@ -639,6 +639,81 @@ async function copyAgentsAndDesks(
   return counts;
 }
 
+function quoteIdentifier(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+async function reconcileCopyKeys(
+  sourceClient: ReturnType<typeof createClient>,
+  targetClient: ReturnType<typeof createClient>,
+  sourceTables: Set<string>,
+  targetTables: Set<string>,
+): Promise<Record<string, number>> {
+  const result: Record<string, number> = {};
+  let missingTotal = 0;
+
+  for (const spec of COPIES) {
+    if (!sourceTables.has(spec.source)) continue;
+    const keyColumn = spec.targetColumns[0];
+    const sourceRows = await sourceClient.execute(
+      `SELECT ${quoteIdentifier(keyColumn)} AS copy_key FROM ${quoteIdentifier(spec.source)}`,
+    );
+    const sourceKeys = new Set(sourceRows.rows
+      .map((row) => row.copy_key)
+      .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+      .map(String));
+
+    let targetKeys = new Set<string>();
+    if (targetTables.has(spec.target)) {
+      const targetRows = await targetClient.execute(
+        `SELECT ${quoteIdentifier(keyColumn)} AS copy_key FROM ${quoteIdentifier(spec.target)}`,
+      );
+      targetKeys = new Set(targetRows.rows
+        .map((row) => row.copy_key)
+        .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+        .map(String));
+    }
+
+    const missing = [...sourceKeys].filter((key) => !targetKeys.has(key));
+    result[`reconcile_${spec.target}_source_keys`] = sourceKeys.size;
+    result[`reconcile_${spec.target}_target_keys`] = targetKeys.size;
+    result[`reconcile_${spec.target}_missing_keys`] =
+      (result[`reconcile_${spec.target}_missing_keys`] ?? 0) + missing.length;
+    missingTotal += missing.length;
+    if (missing.length) {
+      console.error(`[db:copy] Missing ${missing.length} source keys in ${spec.target}; sample: ${missing.slice(0, 10).join(', ')}`);
+    }
+  }
+
+  if (sourceTables.has('agents_v2') || sourceTables.has('agents')) {
+    const expectedAgentIds = new Set<string>();
+    for (const table of ['agents_v2', 'agents']) {
+      if (!sourceTables.has(table)) continue;
+      const rows = await sourceClient.execute(`SELECT id FROM ${quoteIdentifier(table)}`);
+      for (const row of rows.rows) {
+        if (typeof row.id !== 'string') continue;
+        expectedAgentIds.add(LEGACY_TO_CANONICAL[row.id] ?? row.id);
+      }
+    }
+    const targetRows = targetTables.has('agents_v2')
+      ? await targetClient.execute('SELECT id FROM agents_v2')
+      : { rows: [] as Array<{ id: unknown }> };
+    const targetAgentIds = new Set(targetRows.rows
+      .map((row) => row.id)
+      .filter((value): value is string => typeof value === 'string'));
+    const missingAgents = [...expectedAgentIds].filter((id) => !targetAgentIds.has(id));
+    result.reconcile_agents_expected = expectedAgentIds.size;
+    result.reconcile_agents_missing = missingAgents.length;
+    missingTotal += missingAgents.length;
+    if (missingAgents.length) {
+      console.error(`[db:copy] Missing canonical agent IDs after recovery: ${missingAgents.join(', ')}`);
+    }
+  }
+
+  result.reconciliation_missing_total = missingTotal;
+  return result;
+}
+
 export async function copyLegacyData(): Promise<Record<string, number>> {
   const configuredSourcePath = process.env.DATABASE_PATH?.trim();
   const sourcePath = localDatabasePath(configuredSourcePath || './data/office.db');
@@ -692,6 +767,11 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     copied.activity_events_v2 = await copyActivityRows(sourceClient, targetClient, 'activity_events_v2', '');
     copied.activity_events_v2 += await copyActivityRows(sourceClient, targetClient, 'agent_activities_v2', 'migrated-');
     copied.canonicalized_agent_references = await canonicalizeAgentReferences(targetClient, existingTarget);
+    const reconciliation = await reconcileCopyKeys(sourceClient, targetClient, existingSource, existingTarget);
+    Object.assign(copied, reconciliation);
+    if (process.env.NODE_ENV === 'production' && reconciliation.reconciliation_missing_total > 0) {
+      throw new Error(`Legacy recovery reconciliation failed: ${reconciliation.reconciliation_missing_total} source keys are missing in the canonical target.`);
+    }
 
     const summary = Object.entries(copied).map(([table, count]) => `${table}+${count}`).join(', ');
     console.info(`[db:copy] Source: ${sourcePath}`);
