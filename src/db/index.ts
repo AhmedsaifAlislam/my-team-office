@@ -569,21 +569,37 @@ export async function getMemories(agentId: string, limit = 40) {
   return db
     .select()
     .from(schema.memoriesV2)
-    .where(eq(schema.memoriesV2.agentId, agentId))
+    .where(and(
+      eq(schema.memoriesV2.agentId, agentId),
+      eq(schema.memoriesV2.scope, 'agent_private'),
+      eq(schema.memoriesV2.status, 'active'),
+    ))
     .orderBy(desc(schema.memoriesV2.createdAt))
     .limit(limit);
 }
 
-export async function createMemory(data: schema.NewMemoryV2) {
+export async function createMemory(
+  data: Omit<schema.NewMemoryV2, 'createdAt' | 'updatedAt'> & {
+    createdAt?: string;
+    updatedAt?: string;
+  },
+) {
   const now = new Date().toISOString();
-  const memory = { ...data, createdAt: now };
+  const memory = {
+    ...data,
+    createdAt: data.createdAt ?? now,
+    updatedAt: data.updatedAt ?? now,
+  };
   await db.insert(schema.memoriesV2).values(memory);
   return memory;
 }
 
 export async function updateMemoryAccess(id: string) {
   const now = new Date().toISOString();
-  await db.update(schema.memoriesV2).set({ lastAccessedAt: now }).where(eq(schema.memoriesV2.id, id));
+  await db.update(schema.memoriesV2).set({
+    lastAccessedAt: now,
+    accessCount: sql`${schema.memoriesV2.accessCount} + 1`,
+  }).where(eq(schema.memoriesV2.id, id));
 }
 
 // ============================================
