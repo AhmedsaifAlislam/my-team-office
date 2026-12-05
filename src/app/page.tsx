@@ -18,6 +18,7 @@ export default function HomePage() {
   const [newRole, setNewRole] = useState('');
   const [newModel, setNewModel] = useState('auto');
   const [adding, setAdding] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
 
   const loadOfficeData = async (silent = false) => {
     if (!silent) setLoading(true);
@@ -100,14 +101,16 @@ export default function HomePage() {
       });
 
       if (res.ok) {
+        setMoveError(null);
         // Keep OfficeMap mounted so SVG position transitions can animate.
         await loadOfficeData(true);
       } else {
         const result = await res.json().catch(() => ({}));
-        console.warn('Office move rejected:', result.error ?? res.status);
+        setMoveError(result.error || 'تعذر نقل الموظف إلى الموقع المحدد');
       }
     } catch (err) {
       console.error('Failed to move agent:', err);
+      setMoveError(err instanceof Error ? err.message : 'تعذر الاتصال أثناء نقل الموظف');
     }
   };
 
@@ -117,6 +120,11 @@ export default function HomePage() {
 
   return (
     <div className="container mx-auto p-4 md:p-6 space-y-6">
+      {moveError && (
+        <div role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-sm text-rose-300">
+          {moveError}
+        </div>
+      )}
       {loading ? (
         <div className="rounded-2xl border border-border-primary bg-bg-secondary p-20 text-center text-sm text-fg-tertiary animate-pulse">
           <div className="flex flex-col items-center gap-4">
