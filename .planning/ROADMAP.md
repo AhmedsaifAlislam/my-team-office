@@ -448,15 +448,20 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 
 | Item | Current state |
 |---|---|
-| `main` | Protected from this work; no merge performed |
-| `fix/p1-architecture-unification` | P1 architecture branch |
-| `fix/p1-runtime-data-recovery` | Current recovery branch |
-| PR #3 | Draft/open; not merged |
-| Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
-| Task assignee validation | API-level validation added; UI/lifecycle remains |
+| `main` | Protected; no direct changes or merges performed |
+| `fix/p1-runtime-data-recovery` | Stage 1 recovery implementation |
+| PR #3 | Draft/open; base `fix/p1-architecture-unification`; not merged |
+| `fix/stage-1-dual-database-recovery` | Stage 1 dual-database source/target recovery work |
+| `fix/stage-2-canonical-data-contracts` | Stage 2 data-contract and isolation work |
+| PR #5 | Draft/open; not merged; GitHub currently reports mergeable=false |
+| `fix/stage-3-workforce-office` | Stage 3 workforce and office interaction work |
+| PR #6 | Draft/open; not merged |
+| `fix/stage-4-task-lifecycle` | Stage 4 task lifecycle work |
+| PR #7 | Draft/open; not merged |
+| `fix/stage-5-communication-routing-v2` | Current Stage 5 implementation branch |
+| PR #14 | Draft/open; not merged |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
-
-Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
+| Open Stage 5 issue | F-043: direct and group/private conversations still use separate message stores |
 
 ---
 
