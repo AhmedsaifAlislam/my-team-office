@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { proposals } from '@/db/schema';
 import crypto from 'node:crypto';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -61,6 +62,7 @@ export async function POST(req: Request) {
     };
 
     await db.insert(proposals).values(record);
+    await emitAutonomousEvent('proposal_created', { proposalId: record.id, title: record.title }, `proposal-created:${record.id}`).catch((eventError) => console.error('[proposals] event enqueue failed', eventError));
     return NextResponse.json({ ok: true, proposal: record }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -85,15 +87,17 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: false, error: 'معرف المقترح وحالة القرار مطلوبان' }, { status: 400 });
     }
 
+    const updatedAt = new Date().toISOString();
     await db
       .update(proposals)
       .set({
         decisionStatus: body.decisionStatus,
         saifNote: body.saifNote ?? null,
-        updatedAt: new Date().toISOString(),
+        updatedAt,
       })
       .where(eq(proposals.id, body.id));
 
+    await emitAutonomousEvent('proposal_decided', { proposalId: body.id, decisionStatus: body.decisionStatus }, `proposal:${body.id}:${body.decisionStatus}:${updatedAt}`).catch((eventError) => console.error('[proposals] event enqueue failed', eventError));
     return NextResponse.json({ ok: true });
   } catch (error) {
     return NextResponse.json(
