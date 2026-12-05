@@ -439,17 +439,24 @@ async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Pr
   }
 }
 
-async function pollRuntimeQueue(): Promise<void> {
-  if (runtimeQueueBusy) return;
+async function pollRuntimeQueue(): Promise<number> {
+  if (runtimeQueueBusy) return 0;
   runtimeQueueBusy = true;
+  let claimedCount = 0;
   try {
     const events = await claimRuntimeEvents(5);
+    claimedCount = events.length;
     await Promise.all(events.map(processRuntimeEvent));
   } catch (error) {
     console.error('[AutonomousWorker] Runtime queue poll failed:', error);
   } finally {
     runtimeQueueBusy = false;
   }
+  return claimedCount;
+}
+
+export async function runRuntimeQueueOnce(): Promise<number> {
+  return pollRuntimeQueue();
 }
 
 function startRuntimeQueue(): void {
