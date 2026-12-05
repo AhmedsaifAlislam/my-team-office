@@ -248,18 +248,30 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Integrate the handoff protocol, capability broker, and execution audit without granting agents implicit authority.
 - Keep external actions behind explicit capabilities and approval gates.
 
-**Known findings to resolve**
-- `eventBus.ts` and `autonomousWorker.ts` exist, but the worker still uses a four-minute scheduler and EventBus uses `setInterval`.
-- `executeAutonomousTick()` was reported to execute `ops` and `sultan` concurrently with `Promise.all`; concurrency and isolation must be explicit.
-- `/api/agents/tick` and server instrumentation need a single lifecycle owner.
-- In-memory event delivery is not durable across process restarts; the deployment model must determine whether a persistent queue is required.
+**Implemented runtime foundation**
+- Additive migration 0010 introduces `runtime_events_v2` with unique dedupe keys, availability, attempts, lease ownership/expiry, error and completion metadata.
+- Durable enqueue replaces in-memory delivery as the source of truth. Internal Node mode uses a four-minute durable schedule tick and three-second queue polling; external/serverless mode exposes authenticated scheduler and worker endpoints.
+- Workers claim bounded batches of five with conditional updates, 120-second leases renewed every 30 seconds, five attempts, exponential retry/backoff, expired-lease recovery, and dead-letter state.
+- Missing event handlers are treated as failures, not silently completed. Consumers use deterministic activity IDs where applicable.
+- Task/proposal/approval/inbox/ERP-result producers write their outbox rows in the same transaction as the business mutation.
+- Runtime initialization uses process-global guards, one scheduler/worker owner, unsubscribe support, and graceful shutdown.
+- Owner/system can inspect the latest queue events and retry dead events; the external runtime token uses timing-safe comparison.
+- Migration 0011 adds `assignment_version` to tasks. Assignment events are bound to task + assignee + version; stale events are ignored. The worker moves a valid task through `ASSIGNED` → `IN_PROGRESS` → `REVIEW`, writes draft evidence, and never marks it `DONE` automatically. Five failed attempts block only the matching current assignment.
+
+**Known findings and remaining work**
+- Delivery is at-least-once, not exactly-once. Current DB handlers are designed for replay, but any future external side effect must supply its own idempotency key.
+- There is no generic cursor-based reconciler for every historical business table. Core producers are transactional; a complete route/event-producer inventory and recovery strategy for legacy/non-transactional producers remain open.
+- The actual deployment host must select internal Node timers or external schedules; no host-specific scheduler is configured in source.
+- General capability manifests/grants, approval gates for risky external effects, per-agent resource budgets, and external-action brokers remain Stage 8/10 work.
+- Queue throughput, multi-instance concurrency, lease renewal under long model calls, and retry/dead-letter behavior are not runtime-tested.
 
 **Acceptance evidence (deferred)**
-- Events are processed once logically, with observable retries and no unbounded concurrency.
-- Runtime survives restart/failure without losing or duplicating critical work.
-- Agent actions obey permissions, capability grants, approval requirements, and execution budgets.
+- Events survive process restart; transactional outbox prevents business/event split commits for covered producers.
+- Concurrent workers cannot complete stale leases; task execution cannot persist results after reassignment/version changes.
+- Failed current task assignments become BLOCKED after the retry budget; reopened/reassigned versions create new jobs.
+- No external action is executed by the task worker; generated work is handed to REVIEW.
 
-**Current status:** `ANALYSIS` (partial runtime foundation exists).
+**Current status:** `IMPLEMENTED — CORE DURABLE RUNTIME AND TASK EXECUTION` (outbox, leases/renewal, retries, dead-letter, deployment controls, transactional producers, and versioned task execution/review handoff are implemented. Generic reconciliation, host-specific deployment, capability governance, and final validation remain open).
 
 ---
 
@@ -398,6 +410,11 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-043 | Direct conversations and team/private channels still persist in two separate canonical message stores | 5, 6, 7 | OPEN — unify storage or document an explicit compatibility boundary and migration/backfill plan before stage sign-off |
 | F-044 | Legacy memory copy ignored pre-existing `memories_v2` records and new scope/provenance fields | 1, 2, 6 | Copy both canonical and legacy memory sources with safe defaults and no destructive cleanup |
 | F-045 | Memory project visibility could include completed-task assignments and manager search/audit context was incomplete | 6, 8, 10 | Exclude DONE/COMPLETED tasks from active project membership; pass manager scope and authenticated actor identity through retrieval audit |
+| F-046 | In-memory EventBus delivery could lose critical events on process restart | 7 | Durable `runtime_events_v2` outbox, queue claims, leases, retries, dead-letter and worker controls |
+| F-047 | Assigned tasks had no autonomous execution lifecycle or stale-assignment protection | 4, 7 | Add assignment version, version-bound task events, draft generation, REVIEW handoff, and BLOCKED after exhausted retries |
+| F-048 | Runtime worker lacked lease renewal and could silently complete events with no registered handler | 7 | Renew leases during handlers; no-handler events retry and dead-letter |
+| F-049 | Generic cursor-based reconciliation across all historical business tables is not implemented | 7, 10 | OPEN — audit all producers and add bounded cursor recovery where transactions cannot cover the source mutation |
+| F-050 | Route-wide inventory of all event producers and their transactional outbox coverage is not yet independently complete | 7, 10 | OPEN — verify every business mutation and ensure no critical post-commit-only event path remains |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -473,6 +490,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #14 (`-v2` branch) | Older parallel Stage 5 draft; based on an earlier Stage 4 head and not merged |
 | Open Stage 5 finding | F-043: direct and team/private message storage remains split |
 | `fix/stage-6-memory-knowledge-v3` / PR #22 | Current Stage 6 branch based on Stage 5 v3; Draft/open |
+| `fix/stage-7-durable-runtime-v3` | Current Stage 7 branch based on Stage 6 v3; implementation in progress |
 | PR #16 (`-v2` branch) | Older Stage 6 draft based on Stage 5 v2; not merged |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -495,3 +513,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat requests through the typed API client; migrated the older ChatPanel direct-message selector to canonical discussion history; added private channel creation/listing and participant checks for both requester and responding agent; stabilized channel ordering; added discussion titles and migration 0008; made discussion creation and user-message persistence transactional with activity history; fixed the legacy ChatPanel direct-message route and synchronized it with DockedChatWindow. Direct and team/private messages remain in separate canonical stores (F-043 OPEN). No tests or migrations were run.
 
 - **2026-12-05:** Stage 6 implementation batch: added scoped memory schema and migration 0009; extended legacy recovery to copy both legacy `memories` and pre-existing `memories_v2`; implemented private/team/project access, provenance, tags, retention, soft archive/restore, CRUD/search UI, lexical + importance + recency retrieval, bounded untrusted prompt context, and audit/access counts. Injected each target agent's own memory into direct/team/private chat, group discussions, and autonomous staff ticks; manager scope and actor attribution are enforced in retrieval. Automatic extraction, semantic/vector search, canonical project ACLs, and retention/forget jobs remain open. No tests or migrations were run.
+
+- **2026-12-05:** Stage 7 implementation batch: added durable `runtime_events_v2` outbox, unique dedupe keys, atomic claims, 120-second leases with 30-second renewal, five-attempt exponential retries, dead-letter and owner/system inspection/retry; added external worker/scheduler token and internal/external deployment modes; added global runtime lifecycle guards and shutdown cleanup. Made task, proposal, approval, inbox, and ERP result event producers transactional. Added task assignment versioning and a durable `task_assigned` worker that prepares a draft, transitions through IN_PROGRESS to REVIEW, and blocks only the matching assignment after retry exhaustion. Migration 0010/0011 authored but not executed. Generic reconciliation and final event-producer audit remain open. No tests run.
