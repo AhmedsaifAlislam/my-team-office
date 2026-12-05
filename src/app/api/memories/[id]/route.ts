@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, isNull, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, memoriesV2, memoryRevisionsV2 } from '@/db/schema';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
@@ -18,6 +18,30 @@ async function getMemoryForActor(id: string, session: Session) {
   if (session.userType !== 'agent') return { memory: null, forbidden: true };
   const agentId = await requireCanonicalAgentId(session.userId);
   return { memory: memory.agentId === agentId ? memory : null, forbidden: memory.agentId !== agentId };
+}
+
+
+export async function GET(
+  req: NextRequest,
+  context: { params: Promise<{ id: string }> },
+) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
+  try {
+    const { id } = await context.params;
+    const access = await getMemoryForActor(id, auth.session!);
+    if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
+    if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });
+    const revisions = await db.select().from(memoryRevisionsV2)
+      .where(eq(memoryRevisionsV2.memoryId, id))
+      .orderBy(desc(memoryRevisionsV2.createdAt))
+      .limit(30);
+    return NextResponse.json({ ok: true, memory: access.memory, revisions });
+  } catch (error) {
+    console.error('GET /api/memories/[id] error:', error);
+    return NextResponse.json({ ok: false, error: 'Unable to load memory history' }, { status: 500 });
+  }
 }
 
 export async function PATCH(
