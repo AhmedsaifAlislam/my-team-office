@@ -6,7 +6,7 @@ import { agents, desks, activityEvents } from '@/db/schema';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
