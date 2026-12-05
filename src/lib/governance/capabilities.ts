@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, or } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, capabilityGrantsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
@@ -7,10 +7,8 @@ import { requireCanonicalAgentId } from '@/lib/auth/identity';
 export const AGENT_CAPABILITIES = [
   'tasks.read',
   'tasks.write',
-  'tasks.read',
   'memory.read',
   'memory.write',
-  'memory.read',
   'chat.respond',
   'chat.read',
   'discussions.manage',
@@ -38,10 +36,13 @@ export function isAgentCapability(value: unknown): value is AgentCapability {
   return typeof value === 'string' && (AGENT_CAPABILITIES as readonly string[]).includes(value);
 }
 
-/** Scopes are exact identifiers or a trailing-prefix wildcard; no regex/glob evaluation. */
+/** Scopes are exact identifiers or a single trailing-prefix wildcard. */
 export function capabilityResourceMatches(scope: string, resource: string): boolean {
-  if (scope === '*') return true;
-  if (scope.endsWith('*')) return resource.startsWith(scope.slice(0, -1));
+  if (!scope || scope === '*') return false;
+  if (scope.endsWith('*')) {
+    if (scope.length < 2 || scope.slice(0, -1).includes('*')) return false;
+    return resource.startsWith(scope.slice(0, -1));
+  }
   return scope === resource;
 }
 
@@ -55,8 +56,8 @@ export async function authorizeAgentCapability(input: {
     eq(capabilityGrantsV2.agentId, input.agentId),
     eq(capabilityGrantsV2.capability, input.capability),
     isNull(capabilityGrantsV2.revokedAt),
-    or(isNull(capabilityGrantsV2.expiresAt), gt(capabilityGrantsV2.expiresAt, now)),
-  )).orderBy(desc(capabilityGrantsV2.createdAt);
+    gt(capabilityGrantsV2.expiresAt, now),
+  )).orderBy(desc(capabilityGrantsV2.createdAt));
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
   if (grant) {
