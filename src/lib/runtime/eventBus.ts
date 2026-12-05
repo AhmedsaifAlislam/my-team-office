@@ -10,6 +10,7 @@ import { eq } from 'drizzle-orm';
 
 export type AutonomousEventType =
   | 'task_created'
+  | 'task_assigned'
   | 'task_updated'
   | 'task_completed'
   | 'order_injected'
