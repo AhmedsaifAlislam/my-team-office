@@ -26,7 +26,7 @@ const STATUS_LABELS: Record<string, string> = {
   offline: 'غير متصل', INBOX: 'الوارد', ASSIGNED: 'مُسندة', IN_PROGRESS: 'قيد التنفيذ',
   BLOCKED: 'متوقفة', REVIEW: 'مراجعة', DONE: 'مكتملة', ARCHIVED: 'مؤرشفة',
   CANCELLED: 'ملغاة', pending: 'قيد الانتظار', processing: 'قيد المعالجة',
-  completed: 'مكتمل', dead: 'فشل نهائي', failed: 'فشل', success: 'ناجح',
+  completed: 'مكتمل', done: 'مكتمل', claimed: 'تم الاستلام', dead: 'فشل نهائي', failed: 'فشل', success: 'ناجح',
 };
 
 const number = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
