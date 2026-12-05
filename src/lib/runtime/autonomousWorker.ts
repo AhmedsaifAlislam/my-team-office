@@ -393,7 +393,7 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
     const taskId = typeof payload.taskId === 'string' ? payload.taskId : typeof payload.id === 'string' ? payload.id : null;
     if (taskId) {
       const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, taskId)).limit(1);
-      if (task?.status === 'ASSIGNED' && task.assigneeId) await enqueueTaskExecution(task);
+      if (task && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status) && task.assigneeId) await enqueueTaskExecution(task);
     }
   }
 
