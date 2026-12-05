@@ -58,14 +58,14 @@ export async function enqueueAgentJob(input: EnqueueAgentJobInput): Promise<Agen
   return existing;
 }
 
-export async function enqueueTaskExecution(task: { id: string; assigneeId: string | null; updatedAt: string }) {
+export async function enqueueTaskExecution(task: { id: string; assigneeId: string | null; assignmentVersion: number }) {
   if (!task.assigneeId) return null;
   return enqueueAgentJob({
     kind: 'task_execution',
     agentId: task.assigneeId,
     taskId: task.id,
     payload: { taskId: task.id, assigneeId: task.assigneeId },
-    idempotencyKey: `task:${task.id}:assignment:${task.assigneeId}:${task.updatedAt}`,
+    idempotencyKey: `task:${task.id}:assignment:${task.assignmentVersion}:${task.assigneeId}`,
     priority: 3,
     maxAttempts: 3,
   });
