@@ -15,7 +15,7 @@ function nowIso(): string {
 function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function actorContext(session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -95,12 +95,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'TITLE_REQUIRED' }, { status: 400 });
     }
 
+    const session = auth.session!;
+    const manager = canManageAllTasks(session);
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim()) {
         return NextResponse.json({ ok: false, error: 'INVALID_ASSIGNEE_ID' }, { status: 400 });
       }
       assigneeId = body.assigneeId.trim();
+      if (!manager) {
+        if (session.userType !== 'agent') return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
+        const canonicalId = await requireCanonicalAgentId(session.userId);
+        if (assigneeId !== canonicalId) return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
+      }
       const [assignee] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
       if (!assignee) return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId }, { status: 422 });
     }
@@ -122,7 +129,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const session = auth.session!;
     const actor = await actorContext(session);
     const now = nowIso();
     const task = {
