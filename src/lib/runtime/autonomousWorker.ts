@@ -1,6 +1,6 @@
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2 } from '@/db/schema';
+import { agents, activityEvents, agentJobsV2, tasksV2, proposals, bridgeJobsV2, inboxItemsV2 } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
 import { clipText } from '@/lib/ai/guardrails';
 import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
