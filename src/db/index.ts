@@ -733,11 +733,108 @@ export async function updateMemoryAccess(id: string) {
 // Audit Log Helpers
 // ============================================
 
-export async function addAuditLog(data: schema.NewAuditLogV2) {
+const AUDIT_CHAIN_GENESIS = crypto
+  .createHash('sha256')
+  .update('my-team-office:audit-chain:v1:genesis')
+  .digest('hex');
+
+type AuditInput = Omit<schema.NewAuditLogV2, 'id' | 'createdAt' | 'chainSequence' | 'previousHash' | 'entryHash'> & { id?: string };
+
+function hashAuditEntry(entry: {
+  id: string;
+  actor: string | null;
+  action: string;
+  target: string | null;
+  details: string | null;
+  createdAt: string;
+  chainSequence: number;
+  previousHash: string;
+}) {
+  const canonical = JSON.stringify([
+    'my-team-office:audit-chain:v1',
+    entry.chainSequence,
+    entry.id,
+    entry.actor,
+    entry.action,
+    entry.target,
+    entry.details,
+    entry.createdAt,
+    entry.previousHash,
+  ]);
+  return crypto.createHash('sha256').update(canonical).digest('hex');
+}
+
+/**
+ * The only supported audit write path. A unique previous_hash index prevents
+ * concurrent writers from silently creating two successors to the same head.
+ */
+export async function appendAuditRecord(data: AuditInput) {
   const now = new Date().toISOString();
-  const entry = { ...data, createdAt: now };
-  await db.insert(schema.auditLogV2).values(entry);
-  return entry;
+  return db.transaction(async (tx) => {
+    const [head] = await tx.select({
+      chainSequence: schema.auditLogV2.chainSequence,
+      entryHash: schema.auditLogV2.entryHash,
+    })
+      .from(schema.auditLogV2)
+      .where(sql`${schema.auditLogV2.chainSequence} IS NOT NULL`)
+      .orderBy(desc(schema.auditLogV2.chainSequence))
+      .limit(1);
+
+    const chainSequence = (head?.chainSequence ?? 0) + 1;
+    const previousHash = head?.entryHash ?? AUDIT_CHAIN_GENESIS;
+    const entry = {
+      ...data,
+      id: data.id ?? `aud_${crypto.randomUUID()}`,
+      actor: data.actor ?? null,
+      target: data.target ?? null,
+      details: data.details ?? null,
+      createdAt: now,
+      chainSequence,
+      previousHash,
+      entryHash: '',
+    };
+    entry.entryHash = hashAuditEntry(entry);
+    await tx.insert(schema.auditLogV2).values(entry);
+    return entry;
+  });
+}
+
+export async function addAuditLog(data: AuditInput) {
+  return appendAuditRecord(data);
+}
+
+export async function verifyAuditChain() {
+  const rows = await db.select().from(schema.auditLogV2)
+    .where(sql`${schema.auditLogV2.chainSequence} IS NOT NULL`)
+    .orderBy(asc(schema.auditLogV2.chainSequence));
+
+  let expectedPreviousHash = AUDIT_CHAIN_GENESIS;
+  let expectedSequence = 1;
+  for (const row of rows) {
+    if (row.chainSequence !== expectedSequence) {
+      return { valid: false as const, checked: expectedSequence - 1, reason: 'SEQUENCE_GAP' as const, failedAt: row.id };
+    }
+    if (row.previousHash !== expectedPreviousHash) {
+      return { valid: false as const, checked: expectedSequence - 1, reason: 'PREVIOUS_HASH_MISMATCH' as const, failedAt: row.id };
+    }
+    const expectedHash = hashAuditEntry({
+      id: row.id,
+      actor: row.actor,
+      action: row.action,
+      target: row.target,
+      details: row.details,
+      createdAt: row.createdAt,
+      chainSequence: row.chainSequence,
+      previousHash: row.previousHash,
+    });
+    if (row.entryHash !== expectedHash) {
+      return { valid: false as const, checked: expectedSequence - 1, reason: 'ENTRY_HASH_MISMATCH' as const, failedAt: row.id };
+    }
+    expectedPreviousHash = row.entryHash;
+    expectedSequence += 1;
+  }
+
+  return { valid: true as const, checked: rows.length, headHash: expectedPreviousHash };
 }
 
 export async function getAuditLog(limit = 100) {
@@ -1118,14 +1215,11 @@ export async function addAudit(
   target: string | null,
   details: Record<string, unknown> | null = null
 ) {
-  const now = nowIso();
-  await db.insert(schema.auditLogV2).values({
-    id: `aud_${crypto.randomUUID()}`,
+  return appendAuditRecord({
     actor,
     action,
     target,
     details: details ? JSON.stringify(details) : null,
-    createdAt: now,
   });
 }
 

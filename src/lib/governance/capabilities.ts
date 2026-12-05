@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
-import { db } from '@/db';
-import { auditLogV2, capabilityGrantsV2 } from '@/db/schema';
+import { appendAuditRecord, db } from '@/db';
+import { capabilityGrantsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
@@ -62,24 +62,22 @@ export async function authorizeAgentCapability(input: {
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
   if (grant) {
-    await db.insert(auditLogV2).values({
+    await appendAuditRecord({
       id: generateId('audit'),
       actor: input.agentId,
       action: 'capability_authorized',
       target: grant.id,
       details: JSON.stringify({ capability: input.capability, resource: input.resource }),
-      createdAt: now,
     });
     return { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' };
   }
 
-  await db.insert(auditLogV2).values({
+  await appendAuditRecord({
     id: generateId('audit'),
     actor: input.agentId,
     action: 'capability_denied',
     target: `${input.capability}:${input.resource}`,
     details: JSON.stringify({ capability: input.capability, resource: input.resource, reason: 'CAPABILITY_NOT_GRANTED' }),
-    createdAt: now,
   });
   return { allowed: false, reason: 'CAPABILITY_NOT_GRANTED' };
 }
@@ -93,14 +91,12 @@ export async function hasSessionCapability(
   resource: string,
 ): Promise<boolean> {
   if (session.userType === 'owner' || session.userType === 'system') {
-    const now = new Date().toISOString();
-    await db.insert(auditLogV2).values({
+    await appendAuditRecord({
       id: generateId('audit'),
       actor: session.userId,
       action: 'capability_owner_override',
       target: `${capability}:${resource}`,
       details: JSON.stringify({ capability, resource, principalType: session.userType }),
-      createdAt: now,
     });
     return true;
   }
