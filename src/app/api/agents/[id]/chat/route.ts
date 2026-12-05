@@ -14,6 +14,7 @@ import { requireFreshPermission, requirePermission, Permission } from '@/lib/aut
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function POST(
   req: Request,
@@ -47,6 +48,9 @@ export async function POST(
     }
 
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'chat.respond', `agents/${agentId}`))) {
+      return NextResponse.json({ ok: false, error: 'CHAT_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     let actorAgentId: string | null = null;
     let actorRole: 'user' | 'agent' | 'system' = 'user';
     if (session.userType === 'agent') {
