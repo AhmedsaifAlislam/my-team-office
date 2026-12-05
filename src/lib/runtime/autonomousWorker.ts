@@ -152,8 +152,10 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
     await cancelClaimedAgentJob(job.id, workerId, 'Task or assignee no longer exists');
     return;
   }
-  if (task.assigneeId !== agent.id) {
-    await cancelClaimedAgentJob(job.id, workerId, 'Task has been reassigned');
+  const jobPayload = parseJson<Record<string, unknown>>(job.payloadJson, {});
+  const jobAssignmentVersion = Number(jobPayload.assignmentVersion ?? 0);
+  if (task.assigneeId !== agent.id || task.assignmentVersion !== jobAssignmentVersion) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Task assignment changed; stale execution job cancelled');
     return;
   }
 
@@ -490,7 +492,9 @@ async function handleDeadJob(job: AgentJobV2, error: unknown): Promise<void> {
   const now = new Date().toISOString();
   const message = String(error instanceof Error ? error.message : error).slice(0, 800);
   const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, job.taskId)).limit(1);
-  if (!task || !['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) return;
+  const payload = parseJson<Record<string, unknown>>(job.payloadJson, {});
+  const assignmentVersion = Number(payload.assignmentVersion ?? 0);
+  if (!task || task.assigneeId !== job.agentId || task.assignmentVersion !== assignmentVersion || !['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) return;
 
   await db.transaction(async (tx) => {
     await tx.update(tasksV2).set({
