@@ -126,8 +126,20 @@ const COPIES: CopySpec[] = [
   {
     target: 'memories_v2',
     source: 'memories',
-    targetColumns: ['id', 'agent_id', 'kind', 'content', 'importance', 'embedding', 'order_id', 'created_at', 'last_accessed_at'],
-    select: ['id', 'agent_id', 'kind', 'content', 'COALESCE(importance, 5)', 'embedding', 'order_id', 'created_at', 'last_accessed_at'],
+    targetColumns: ['id', 'agent_id', 'kind', 'content', 'importance', 'embedding', 'order_id', 'source', 'source_ref', 'visibility', 'tags', 'content_hash', 'expires_at', 'deleted_at', 'created_at', 'updated_at', 'last_accessed_at'],
+    select: (columns) => [
+      'id', 'agent_id', 'kind', 'content', 'COALESCE(importance, 5)', 'embedding', 'order_id',
+      columns.has('source') ? "COALESCE(source, 'manual')" : "'manual'",
+      columns.has('source_ref') ? 'source_ref' : 'NULL',
+      columns.has('visibility') ? "COALESCE(visibility, 'private')" : "'private'",
+      columns.has('tags') ? "COALESCE(tags, '[]')" : "'[]'",
+      columns.has('content_hash') ? 'content_hash' : 'NULL',
+      columns.has('expires_at') ? 'expires_at' : 'NULL',
+      columns.has('deleted_at') ? 'deleted_at' : 'NULL',
+      'created_at',
+      columns.has('updated_at') ? 'COALESCE(updated_at, created_at)' : 'created_at',
+      'last_accessed_at',
+    ],
   },
   {
     target: 'audit_log_v2',
