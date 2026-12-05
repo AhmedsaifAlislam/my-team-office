@@ -19,6 +19,7 @@ export const messagesV2 = sqliteTable('messages_v2', {
   createdAt: text('created_at').notNull(),
 }, (table) => ({
   channelIdx: index('idx_messages_channel').on(table.channelId, table.createdAt),
+  channelSequenceIdx: index('idx_messages_channel_sequence').on(table.channelId, table.createdAt, table.seq),
 }));
 
 export type ChannelV2 = typeof channelsV2.$inferSelect;
