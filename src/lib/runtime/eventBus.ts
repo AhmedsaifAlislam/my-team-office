@@ -50,9 +50,11 @@ class EventBus {
   async emit(event: AutonomousEvent): Promise<void> {
     const handlers = this.handlers.get(event.type) || [];
     const results = await Promise.allSettled(handlers.map((handler) => handler(event)));
-    const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+    const failures = results.filter((result) => result.status === 'rejected');
     if (failures.length > 0) {
-      throw new AggregateError(failures.map((failure) => failure.reason), `Handlers failed for ${event.type}`);
+      const error = new Error(`Handlers failed for ${event.type} (${failures.length})`);
+      (error as Error & { causes?: unknown[] }).causes = failures.map((failure) => failure.status === 'rejected' ? failure.reason : undefined);
+      throw error;
     }
   }
 
