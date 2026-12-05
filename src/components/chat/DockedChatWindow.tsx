@@ -54,6 +54,7 @@ export function DockedChatWindow({
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [retryRequest, setRetryRequest] = useState<{ message: string; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
@@ -185,6 +186,7 @@ export function DockedChatWindow({
         });
 
         setError(null);
+        setRetryRequest(null);
         window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
           detail: { discussionId },
         }));
@@ -198,6 +200,7 @@ export function DockedChatWindow({
       } else {
         setError(err instanceof Error ? err.message : String(err));
       }
+      setRetryRequest({ message, id: clientMessageId });
       setText(message);
     } finally {
       setSending(false);
