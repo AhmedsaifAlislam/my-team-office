@@ -113,7 +113,7 @@ export async function POST(req: Request) {
       ? body.locationZone.trim()
       : 'boardroom';
 
-    await db.insert(discussions).values({
+    const pendingDiscussion = {
       id: discussionId,
       title,
       topic,
@@ -124,8 +124,9 @@ export async function POST(req: Request) {
       initiatorId: selectedAgents[0].id,
       createdAt: now,
       updatedAt: now,
-    });
+    };
 
+    const pendingMessages: Array<typeof messages.$inferInsert> = [];
     const threadLog: Array<{ speaker: string; role: string; text: string }> = [];
     let previousMessageId: string | null = null;
     let sequence = 0;
@@ -161,7 +162,7 @@ export async function POST(req: Request) {
 
       const msgId = generateId('msg');
       sequence += 1;
-      await db.insert(messages).values({
+      pendingMessages.push({
         id: msgId,
         discussionId,
         agentId: member.id,
@@ -180,15 +181,18 @@ export async function POST(req: Request) {
     }
 
     const updatedAt = new Date().toISOString();
-    await db.update(discussions).set({ updatedAt }).where(eq(discussions.id, discussionId));
-    await db.insert(activityEvents).values({
-      id: generateId('evt'),
-      agentId: selectedAgents[0].id,
-      eventType: 'discussion_created',
-      zone,
-      summary: `إنشاء نقاش "${title}" بمشاركة ${selectedAgents.length} موظفين`,
-      payloadJson: JSON.stringify({ discussionId, title, participants: selectedAgents.map((agent) => agent.id) }),
-      createdAt: updatedAt,
+    await db.transaction(async (tx) => {
+      await tx.insert(discussions).values({ ...pendingDiscussion, updatedAt });
+      if (pendingMessages.length) await tx.insert(messages).values(pendingMessages);
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: selectedAgents[0].id,
+        eventType: 'discussion_created',
+        zone,
+        summary: `إنشاء نقاش "${title}" بمشاركة ${selectedAgents.length} موظفين`,
+        payloadJson: JSON.stringify({ discussionId, title, participants: selectedAgents.map((agent) => agent.id) }),
+        createdAt: updatedAt,
+      });
     });
 
     const discussion = {
