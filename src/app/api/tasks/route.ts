@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { enqueueTaskExecution } from '@/lib/runtime/queue';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -164,6 +165,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
       updatedAt: now,
       completedAt: status === 'DONE' ? now : null,
+      assignmentVersion: assigneeId && status === 'ASSIGNED' ? 1 : 0,
     };
 
     await db.transaction(async (tx) => {
@@ -179,7 +181,16 @@ export async function POST(req: NextRequest) {
       });
     });
 
-    return NextResponse.json({ ok: true, task }, { status: 201 });
+    let executionQueued = false;
+    if (task.assigneeId && task.status === 'ASSIGNED') {
+      try {
+        await enqueueTaskExecution(task);
+        executionQueued = true;
+      } catch (queueError) {
+        console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
+      }
+    }
+    return NextResponse.json({ ok: true, task, executionQueued }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });
