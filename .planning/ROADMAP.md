@@ -2,7 +2,7 @@
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
-> **Working branch:** `fix/p1-runtime-data-recovery` and focused child branches  
+> **Working branch:** `fix/stage-8-capability-governance` with focused child branches for Stages 9–10  
 > **Protected branch:** `main` — no direct changes or merges without explicit owner approval  
 > **Last updated:** 2026-12-05
 
@@ -121,8 +121,8 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Keep keyboard accessibility and usable touch interactions where supported.
 
 **Known findings to resolve**
-- `/office` renders `OfficeScene.tsx`; the audited `OfficeMap.tsx` is not the active scene path.
-- The inspected office map had zone callbacks but no drag handlers.
+- `/office` previously rendered a separate `OfficeScene.tsx` dashboard while `/` rendered `OfficeMap.tsx`; both now reuse the canonical interactive office page.
+- The office map previously lacked pointer drag/drop and ignored persisted desk coordinates; Stage 3 added employee drag/drop, persisted desk positions, bounds/collision checks, and grid alignment.
 - Employee window controls used the per-agent preferences API and only supported arrow-based ordering; drag reordering is now available while preserving the existing persisted preferences contract.
 - Sidebar profile links used name-based remapping that could replace canonical database IDs with legacy slugs; links now preserve the API's actual agent ID.
 - The user reported: all employees disappeared; movement inside the office did not work as expected; assignment failed.
@@ -132,7 +132,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Drag/move, zone change, desk assignment, and window arrangement persist across reload and sessions as designed.
 - No overlap, clipping, inaccessible controls, or stale employee identity.
 
-**Current status:** `IMPLEMENTED` (canonical directory links, office drag/drop, persisted desk positioning, collision handling, and window drag ordering implemented; full reload/responsive validation deferred).
+**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
 
 ---
 
@@ -195,7 +195,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Every user/agent message write is represented in the activity stream with a conversation correlation ID.
 - No active consumer depends on the deprecated 410 endpoint.
 
-**Current status:** `IMPLEMENTED` (team-channel write routing, direct-chat isolation, ordered message persistence, transactional discussion writes, activity auditing, and bounded cross-session refresh implemented; full chat regression and caller audit deferred).
+**Current status:** `IMPLEMENTED — CORE ROUTING` (team-channel routing, direct-chat isolation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains split between discussion_messages_v2 and messages_v2, deprecated endpoint caller audit and full chat regression remain open).
 
 ---
 
@@ -302,7 +302,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED` (owner login hardening and discussion/channel/memory authorization corrections are in place; full permission matrix and capability/runtime integration remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — GOVERNANCE BASELINE PARTIAL` (persistent owner-login throttling, fresh DB-backed permission checks, canonical window/activity ownership, route permission matrix, owner-only capability grant UI/API, scoped grants with mandatory reason and expiry, and grant enforcement across agent-facing APIs and Bridge operations are implemented. The autonomous order pipeline now requires the explicit `autoApprove` flag, all quality gates, an `orders.auto_approve` grant scoped to the exact order, and a separate Bridge injection grant before automated approval/injection. A provisioning runbook is present. Generic risk-based approval broker, tamper-evident audit ledger, general-purpose worker tool broker, broker-level SSRF/path/resource controls, trusted-proxy verification, automated route/action verification, deployment grant provisioning, and final validation remain open).
 
 ---
 
@@ -332,7 +332,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - No blocking overlay, clipped content, inaccessible primary action, or broken keyboard flow.
 - Theme changes preserve contrast and component state.
 
-**Current status:** `ANALYSIS` (partial visual fixes exist; known defects remain).
+**Current status:** `NOT STARTED — SOURCE REVIEW REQUIRED` (prior screenshots report Sidebar visibility, menu/content overlap, and compressed chat composer; no source-level root cause or verified remediation is recorded in this roadmap yet).
 
 ---
 
@@ -408,6 +408,14 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-041 | Standalone Supabase/pgvector retrieval prototypes were not integrated with the active libSQL runtime | 6 | Added bounded local keyword retrieval; vector/hybrid retrieval remains deferred until deployment capabilities are verified |
 | F-042 | Retrieved memory content could be interpreted as executable prompt instructions | 6, 8 | Memory context is labeled untrusted reference data in direct chat, group discussions, and autonomous ticks |
 | F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |\n| F-044 | Autonomous EventBus was process-memory-only and lost queued work on restart | 7 | Added persistent runtime_events_v2 outbox/queue and restart-safe lease recovery |\n| F-045 | Multi-instance schedulers and worker initialization could duplicate autonomous execution | 7 | Added deduplicated schedule ticks, global initialization guards, bounded atomic claims, and leases |\n| F-046 | Task/inbox/approval/proposal mutations were not consistently connected to runtime handlers | 4, 7 | Added transactional outbox events for those source mutations |\n| F-047 | Runtime failures had no retry/backoff/dead-letter inspection or operator retry path | 7, 10 | Added bounded retry policy, dead-letter state, owner/system inspection, and audited retry endpoint |\n| F-048 | Runtime timers were not configurable for serverless deployment topology | 7 | Added external scheduler/worker modes, one-shot endpoint, and timing-safe runtime token |
+
+| F-049 | Inbox processing could approve high-confidence orders without checking the explicit `autoApprove` setting; maintenance-result handling also promoted orders without a distinct approval grant | 8 | Fixed: both paths now require the order flag, quality gates, and an exact per-order `orders.auto_approve` capability; otherwise they create/retain human review |
+| F-050 | Automatic order approval had no distinct least-privilege capability and could be granted too broadly | 8 | Added `orders.auto_approve` and scope checks against `orders/<order-id>/auto-approve`; the provisioning runbook documents exact-order grants |
+| F-051 | Capability grant administration was missing from the active Stage 8 UI and deployment workflow | 8 | Added owner-only `/capabilities` page, navigation entry, grant/revoke API integration, and `docs/CAPABILITY_GRANT_PROVISIONING.md` |
+| F-052 | The current application audit table is mutable and not tamper-evident | 8 | Open: design append-only/hash-chained or externally anchored records for grants, approvals, handoffs, and external effects |
+| F-053 | The approval system has endpoint-specific flows but no generic risk-based action broker | 8 | Open: centralize action classification, approval policy, one-time authorization, expiry, and execution linkage |
+| F-054 | Runtime has no general-purpose tool executor; network/filesystem/subprocess capability names are not backed by a secure broker | 7, 8 | Open: do not expose these tools until SSRF, path, resource, timeout, and approval controls exist at a broker boundary |
+| F-055 | Login throttling still depends on deployment proxy-derived client address headers | 8 | Open: verify trusted-proxy configuration and reject spoofable forwarded headers before relying on the address for abuse controls |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -493,3 +501,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.\n- **2026-12-05:** Stage 5 communication batch: routed team-channel sends to `POST /api/messages` instead of the direct-agent chat route; added channel-message sequence migration `0008`; made direct-chat writes agent-target scoped; added transactionally allocated sequence numbers and activity events for direct/group messages; ordered history reads by persisted sequence; added bounded refresh polling for active full-page and dock conversations. No tests or migrations were run.
+
+- **2026-12-05:** Stage 8 governance follow-up: added the owner-facing capability grant UI, exact-order auto-approval authority, and deployment provisioning runbook. Source review found and fixed two automatic approval bypasses: the inbox no-attachment path and maintenance-result path now require the order's explicit `autoApprove` flag, quality gates, and an exact `orders/<order-id>/auto-approve` grant. Orders without authority remain in human review. No tests or migrations were run.

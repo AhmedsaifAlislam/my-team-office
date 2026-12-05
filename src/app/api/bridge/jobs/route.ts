@@ -1,25 +1,21 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBridgeJobs, getPendingBridgeJobs } from "@/db";
-import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { authorizeBridgeJobAccess } from "@/lib/governance/bridgeAccess";
 
 export const dynamic = "force-dynamic";
 
+const BRIDGE_JOB_TYPES = ["erp_inject", "maintenance_analyze"] as const;
+
 export async function GET(req: NextRequest) {
-  // Bridge token authentication
-  const bridgeResult = await verifyBridgeTokenHeader(req);
-  if (!bridgeResult.valid) {
-    // Also allow authenticated agents with bridge permissions
-    const auth = requirePermission(req as any, Permission.CAN_MANAGE_BRIDGE);
-    if (!auth.authorized) return auth.response!;
+  const requestedType = req.nextUrl.searchParams.get("type");
+  if (requestedType && !BRIDGE_JOB_TYPES.includes(requestedType as typeof BRIDGE_JOB_TYPES[number])) {
+    return NextResponse.json({ ok: false, error: "UNSUPPORTED_BRIDGE_JOB_TYPE" }, { status: 400 });
   }
-
-  const type = req.nextUrl.searchParams.get("type");
-  const jobs = await (
-    type === "erp_inject" || type === "maintenance_analyze"
-      ? getBridgeJobs(type, 20)
-      : getPendingBridgeJobs(20)
-  );
-
-  return NextResponse.json({ ok: true, jobs });
+  const jobs = await (requestedType ? getBridgeJobs(requestedType, 20) : getPendingBridgeJobs(20));
+  const authorized = [];
+  for (const job of jobs) {
+    const denied = await authorizeBridgeJobAccess(req, "read", job.type);
+    if (!denied) authorized.push(job);
+  }
+  return NextResponse.json({ ok: true, jobs: authorized });
 }

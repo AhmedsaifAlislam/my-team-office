@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getBridgeToken, getSetting, setSetting } from "@/db";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -10,8 +10,11 @@ export const dynamic = "force-dynamic";
  * Returns bridge token ONLY to authorized users (owner/admin).
  */
 export async function GET(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_SETTINGS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (auth.session!.userType !== 'owner' && auth.session!.userType !== 'system') {
+    return NextResponse.json({ ok: false, error: 'BRIDGE_CONFIG_OWNER_ONLY' }, { status: 403 });
+  }
 
   const token = await getBridgeToken();
   const extensionId = (await getSetting("elaraby_extension_id")) ?? "";
@@ -28,8 +31,11 @@ export async function GET(req: Request) {
  * Protected: requires canManageSettings permission.
  */
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_SETTINGS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (auth.session!.userType !== 'owner' && auth.session!.userType !== 'system') {
+    return NextResponse.json({ ok: false, error: 'BRIDGE_CONFIG_OWNER_ONLY' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as { elarabyExtensionId?: string };

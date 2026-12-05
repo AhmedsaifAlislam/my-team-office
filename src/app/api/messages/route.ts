@@ -3,18 +3,22 @@ import { db, getChannelById, getMessagesByChannel } from "@/db";
 import { activityEvents, channelsV2, messagesV2 } from "@/db/schema";
 import { eq, max } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const session = auth.session!;
     const channelId = req.nextUrl.searchParams.get("channelId") || "team";
+    if (!(await hasSessionCapability(session, 'chat.read', `channels/${channelId}`))) {
+      return NextResponse.json({ ok: false, error: 'CHAT_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const requested = Number(req.nextUrl.searchParams.get("limit") || 60);
     const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, requested)) : 60;
     const channel = await getChannelById(channelId);
@@ -62,7 +66,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
 
   try {
@@ -75,6 +79,9 @@ export async function POST(req: NextRequest) {
     if (content.length > 4000) return NextResponse.json({ ok: false, error: 'MESSAGE_TOO_LONG', maxLength: 4000 }, { status: 400 });
 
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'chat.respond', `channels/${channelId}`))) {
+      return NextResponse.json({ ok: false, error: 'CHAT_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     let senderType: 'human' | 'agent' | 'system' = 'human';
     let senderId: string | null = null;
     if (session.userType === 'agent') {

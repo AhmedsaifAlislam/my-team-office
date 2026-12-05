@@ -3,9 +3,10 @@ import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, memoriesV2, memoryRevisionsV2 } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 type Session = NonNullable<ReturnType<typeof requirePermission>['session']>;
 
@@ -25,11 +26,14 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'memory.read', `memory/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getMemoryForActor(id, auth.session!);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
     if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });
@@ -48,12 +52,15 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.write', `memory/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getMemoryForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
     if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });
@@ -170,12 +177,15 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> },
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.write', `memory/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getMemoryForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
     if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });

@@ -324,6 +324,48 @@ export function requireBridge(request: NextRequest): AuthCheckResult & { respons
 // ============================================
 
 /**
+ * Check an agent permission against the current database role instead of
+ * relying only on the permissions snapshot embedded in a long-lived JWT.
+ */
+export async function sessionHasFreshPermission(session: Session, permission: Permission): Promise<boolean> {
+  if (!session) return false;
+  if (session.userType === 'agent') return agentHasPermission(session.userId, permission);
+  return sessionHasPermission(session, permission);
+}
+
+/** Route guard for security-sensitive writes where role revocation must apply immediately. */
+export async function requireFreshPermission(
+  request: NextRequest,
+  permission: Permission,
+): Promise<AuthCheckResult & { response?: Response }> {
+  const session = getSessionFromHeaders(request);
+  if (!session) {
+    return {
+      authorized: false,
+      error: 'Authentication required',
+      requiredPermission: permission,
+      response: new Response(
+        JSON.stringify({ ok: false, error: 'Authentication required', code: 'UNAUTHENTICATED' }),
+        { status: 401, headers: { 'Content-Type': 'application/json' } },
+      ),
+    };
+  }
+  if (!(await sessionHasFreshPermission(session, permission))) {
+    return {
+      authorized: false,
+      session,
+      error: `Permission denied: ${permission} required`,
+      requiredPermission: permission,
+      response: new Response(
+        JSON.stringify({ ok: false, error: `Insufficient permissions: ${permission} required`, code: 'FORBIDDEN', required: permission }),
+        { status: 403, headers: { 'Content-Type': 'application/json' } },
+      ),
+    };
+  }
+  return { authorized: true, session };
+}
+
+/**
  * Check if the authenticated agent (from session) has a permission
  * Uses the agent's role-based permissions
  */

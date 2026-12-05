@@ -2,7 +2,9 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -12,11 +14,25 @@ type WindowPreferenceInput = {
 };
 
 export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id: agentId } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
+    const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'windows.read', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
+    if (session.userType === 'agent') {
+      const ownAgentId = await requireCanonicalAgentId(session.userId);
+      const canManageOthers = await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
+      if (ownAgentId !== agentId && !canManageOthers) {
+        return NextResponse.json({ ok: false, error: 'WINDOW_PREFERENCES_FORBIDDEN' }, { status: 403 });
+      }
+    }
     const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
     if (!agent) return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
     const rows = await db.select().from(agentWindowPreferences)
@@ -32,7 +48,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 }
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
   try {

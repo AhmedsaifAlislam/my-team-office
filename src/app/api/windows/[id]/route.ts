@@ -2,10 +2,18 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+async function resolveWindowUserId(session: NonNullable<ReturnType<typeof requirePermission>['session']>): Promise<string> {
+  if (session.userType === 'agent') return requireCanonicalAgentId(session.userId);
+  if (session.userType === 'system') return 'system';
+  return 'owner';
 }
 
 function toJsonText(value: unknown): string | null {
@@ -18,12 +26,15 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    if (!(await hasSessionCapability(auth.session!, 'windows.read', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
+    const userId = await resolveWindowUserId(auth.session!);
     const window = await db
       .select()
       .from(windowsV2)
@@ -46,12 +57,15 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
+    const userId = await resolveWindowUserId(auth.session!);
     const body = await req.json().catch(() => ({})) as any;
 
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
@@ -106,12 +120,15 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
+    const userId = await resolveWindowUserId(auth.session!);
     const result = await db
       .delete(windowsV2)
       .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))

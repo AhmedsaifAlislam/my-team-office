@@ -4,17 +4,21 @@ import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { db, getMemories } from "@/db";
 import { agents, auditLogV2, memoriesV2 } from "@/db/schema";
 import { generateId } from "@/lib/utils";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.read', 'memory/private'))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const requestedAgentId = req.nextUrl.searchParams.get("agentId");
     const requested = Number(req.nextUrl.searchParams.get("limit") || 12);
     const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 12;
@@ -42,11 +46,14 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.write', 'memory/private'))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const sessionAgentId = session.userType === "agent"
       ? await requireCanonicalAgentId(session.userId)

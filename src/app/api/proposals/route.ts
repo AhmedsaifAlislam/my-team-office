@@ -1,12 +1,13 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { proposals, runtimeEventsV2 } from '@/db/schema';
 import crypto from 'node:crypto';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function GET(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
@@ -21,8 +22,11 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.create', 'proposals/*'))) {
+    return NextResponse.json({ ok: false, error: 'PROPOSAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
@@ -83,8 +87,11 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'proposals/*'))) {
+    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
@@ -96,6 +103,12 @@ export async function PATCH(req: Request) {
     if (!body.id || !body.decisionStatus) {
       return NextResponse.json({ ok: false, error: 'معرف المقترح وحالة القرار مطلوبان' }, { status: 400 });
     }
+    if (!['pending_saif', 'approved', 'rejected', 'needs_revision'].includes(body.decisionStatus)) {
+      return NextResponse.json({ ok: false, error: 'INVALID_PROPOSAL_DECISION' }, { status: 400 });
+    }
+    if (body.saifNote !== undefined && (typeof body.saifNote !== 'string' || body.saifNote.length > 1000)) {
+      return NextResponse.json({ ok: false, error: 'INVALID_PROPOSAL_NOTE' }, { status: 400 });
+    }
 
     const now = new Date().toISOString();
     const [updated] = await db.transaction(async (tx) => {
@@ -103,7 +116,7 @@ export async function PATCH(req: Request) {
         decisionStatus: body.decisionStatus,
         saifNote: body.saifNote ?? null,
         updatedAt: now,
-      }).where(eq(proposals.id, body.id!)).returning();
+      }).where(and(eq(proposals.id, body.id!), eq(proposals.decisionStatus, 'pending_saif'))).returning();
       if (!rows[0]) return [];
       await tx.insert(runtimeEventsV2).values({
         id: `runtime-proposal-${rows[0].id}-${now}`,
@@ -117,7 +130,7 @@ export async function PATCH(req: Request) {
       }).onConflictDoNothing();
       return rows;
     });
-    if (!updated) return NextResponse.json({ ok: false, error: 'PROPOSAL_NOT_FOUND' }, { status: 404 });
+    if (!updated) return NextResponse.json({ ok: false, error: 'PROPOSAL_NOT_FOUND_OR_ALREADY_DECIDED' }, { status: 409 });
     return NextResponse.json({ ok: true, proposal: updated });
   } catch (error) {
     return NextResponse.json(

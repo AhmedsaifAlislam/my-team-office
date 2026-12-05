@@ -8,6 +8,7 @@ export const APP_ROUTES = [
   { label: 'غرفة الاجتماعات', href: '/boardroom', icon: '🤝' },
   { label: 'الموظفون', href: '/agents', icon: '👥' },
   { label: 'المكتب', href: '/office', icon: '🏢' },
+  { label: 'إدارة التفويضات', href: '/capabilities', icon: '🛡️' },
   { label: 'الإدارة', href: '/manager', icon: '🧭' },
   { label: 'الأداء والتقارير', href: '/analytics', icon: '📊' },
 ];
