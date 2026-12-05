@@ -46,17 +46,31 @@ export function ChatPanel({
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    api
-      .messages(channelId)
-      .then((data) => {
-        if (alive) setMessages(data.messages);
-      })
-      .catch(() => {
-        if (alive) setMessages([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
+    const loadMessages = async () => {
+      if (channelId === "team") {
+        const data = await api.messages("team");
+        return data.messages;
+      }
+      const agentId = channelId.startsWith("dm:") ? channelId.slice(3) : "";
+      if (!agentId) return [];
+      const response = await fetch(`/api/discussions/${encodeURIComponent(`disc-direct-${agentId}`)}`, { cache: "no-store" });
+      if (!response.ok) throw new Error("تعذر تحميل المحادثة");
+      const data = await response.json();
+      return (data.messages ?? []).map((message: any): Message => ({
+        id: message.id,
+        channelId,
+        senderType: message.role === "user" || message.role === "owner" ? "human" : message.role === "system" ? "system" : "agent",
+        senderId: message.agentId,
+        content: message.content,
+        meta: null,
+        seq: message.seq,
+        createdAt: message.createdAt,
+      }));
+    };
+    loadMessages()
+      .then((nextMessages) => { if (alive) setMessages(nextMessages); })
+      .catch(() => { if (alive) setMessages([]); })
+      .finally(() => { if (alive) setLoading(false); });
     return () => {
       alive = false;
     };
@@ -76,35 +90,32 @@ export function ChatPanel({
     setSending(true);
     setText("");
     try {
-      // Create abort controller with 15s timeout (passed to fetch so it actually cancels)
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 15000);
-
-      try {
-        const result = await api.chat(
-          {
-            agentId: targetAgentId,
-            channelId,
-            message,
-          },
-          controller.signal,
-        );
-
-        setMessages((prev) => {
-          const ids = new Set(prev.map((m) => m.id));
-          const toAdd = [result.human, result.agent].filter((m) => !ids.has(m.id));
-          return toAdd.length ? [...prev, ...toAdd] : prev;
-        });
-        await onChanged();
-      } finally {
-        clearTimeout(timeoutId);
-      }
-    } catch (error) {
-      if (error instanceof Error && error.name === "AbortError") {
-        onNotify("انتهت مهلة الانتظار — لم يستجب الخادم خلال 15 ثانية", "err");
+      if (channelId === "team") {
+        const result = await api.postMessage({ channelId: "team", content: message });
+        setMessages((previous) => [...previous, result.message]);
       } else {
-        onNotify(error instanceof Error ? error.message : String(error), "err");
+        const response = await fetch(`/api/agents/${encodeURIComponent(targetAgentId)}/chat`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ message, discussionId: `disc-direct-${targetAgentId}` }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result.ok === false) throw new Error(result.error || "فشل إرسال الرسالة");
+        const mapped: Message[] = [result.human, result.agent].filter(Boolean).map((item: any) => ({
+          id: item.id,
+          channelId,
+          senderType: item.role === "user" || item.role === "owner" ? "human" : item.role === "system" ? "system" : "agent",
+          senderId: item.agentId,
+          content: item.content,
+          meta: null,
+          seq: item.seq,
+          createdAt: item.createdAt,
+        }));
+        setMessages((previous) => [...previous, ...mapped]);
       }
+      await onChanged();
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : String(error), "err");
       setText(message);
     } finally {
       setSending(false);
