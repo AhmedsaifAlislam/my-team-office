@@ -66,12 +66,15 @@ const LEGACY_TO_CANONICAL: Record<string, string> = {
 
 // Role code to AgentRole mapping
 const ROLE_CODE_TO_ROLE: Record<string, AgentRoleType> = {
-  'OPS_LEAD': 'ops_manager',
-  'ELARABY_SYS': 'sys_engineer',
-  'IDEA_SCOUT': 'idea_scout',
-  'APP_AUDITOR': 'app_auditor',
-  'OPS_MANAGER': 'ops_manager',
-  'SYSTEMS_ENGINEER': 'sys_engineer',
+  OPS_LEAD: 'ops_manager',
+  OPS_MANAGER: 'ops_manager',
+  ELARABY_SYS: 'sys_engineer',
+  SULTAN_OPS: 'sys_engineer',
+  SYS_ENGINEER: 'sys_engineer',
+  SYSTEMS_ENGINEER: 'sys_engineer',
+  IDEA_SCOUT: 'idea_scout',
+  APP_AUDITOR: 'app_auditor',
+  CUSTOM_AGENT: 'custom_agent',
 };
 
 // ============================================
@@ -224,7 +227,8 @@ async function findAgentByName(name: string): Promise<CanonicalAgent | null> {
  * Map roleCode to AgentRole
  */
 function mapRoleCodeToRole(roleCode: string): AgentRoleType {
-  return ROLE_CODE_TO_ROLE[roleCode] || 'ops_manager';
+  const normalized = roleCode.trim().toUpperCase().replace(/[\\s-]+/g, '_');
+  return ROLE_CODE_TO_ROLE[normalized] || 'custom_agent';
 }
 
 /**
