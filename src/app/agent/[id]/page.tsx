@@ -27,6 +27,23 @@ interface ActivityEvent {
   createdAt: string;
 }
 
+interface AgentMemory {
+  id: string;
+  agentId: string;
+  scope: string;
+  projectId: string | null;
+  source: string;
+  sourceRef: string | null;
+  tags: string;
+  kind: string;
+  content: string;
+  importance: number;
+  status: string;
+  expiresAt: string | null;
+  createdAt: string;
+  updatedAt: string | null;
+}
+
 // Helper functions (moved outside component for reuse)
 function getZoneLabel(zone: string) {
   const labels: Record<string, string> = {
@@ -184,6 +201,13 @@ export default function AgentWorkspacePage() {
 
   const [agent, setAgent] = useState<AgentDetail | null>(null);
   const [activities, setActivities] = useState<ActivityEvent[]>([]);
+  const [memories, setMemories] = useState<AgentMemory[]>([]);
+  const [canManageSharedMemory, setCanManageSharedMemory] = useState(false);
+  const [memoryContent, setMemoryContent] = useState('');
+  const [memoryKind, setMemoryKind] = useState('note');
+  const [memoryImportance, setMemoryImportance] = useState('5');
+  const [memoryScope, setMemoryScope] = useState('agent_private');
+  const [memorySaving, setMemorySaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<string>('profile');
@@ -200,9 +224,10 @@ export default function AgentWorkspacePage() {
     setLoading(true);
     setError(null);
     try {
-      const [agentRes, activitiesRes] = await Promise.all([
+      const [agentRes, activitiesRes, memoriesRes] = await Promise.all([
         fetch(`/api/agents`, { cache: 'no-store' }),
         fetch(`/api/agents/activities?agentId=${agentId}&limit=50`, { cache: 'no-store' }),
+        fetch(`/api/memories?agentId=${encodeURIComponent(agentId)}&limit=50`, { cache: 'no-store' }),
       ]);
 
       if (agentRes.ok) {
@@ -218,6 +243,11 @@ export default function AgentWorkspacePage() {
       if (activitiesRes.ok) {
         const activitiesData = await activitiesRes.json();
         setActivities(activitiesData.events ?? []);
+      }
+      if (memoriesRes.ok) {
+        const memoryData = await memoriesRes.json();
+        setMemories(memoryData.memories ?? []);
+        setCanManageSharedMemory(Boolean(memoryData.canManageShared));
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'فشل تحميل البيانات');
@@ -267,6 +297,74 @@ export default function AgentWorkspacePage() {
     };
   }, [agentId]);
 
+
+  const handleCreateMemory = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (!memoryContent.trim() || memorySaving) return;
+    setMemorySaving(true);
+    setError(null);
+    try {
+      const response = await fetch('/api/memories', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          agentId,
+          scope: memoryScope,
+          kind: memoryKind,
+          content: memoryContent.trim(),
+          importance: Number(memoryImportance),
+          source: 'manual',
+          tags: [],
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'تعذر حفظ الذاكرة');
+      setMemoryContent('');
+      const memoryResponse = await fetch(`/api/memories?agentId=${encodeURIComponent(agentId)}&limit=50`, { cache: 'no-store' });
+      if (memoryResponse.ok) {
+        const memoryData = await memoryResponse.json();
+        setMemories(memoryData.memories ?? []);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر حفظ الذاكرة');
+    } finally {
+      setMemorySaving(false);
+    }
+  };
+
+  const handleCorrectMemory = async (memoryId: string, content: string) => {
+    if (!content.trim()) return;
+    setError(null);
+    try {
+      const response = await fetch(`/api/memories/${encodeURIComponent(memoryId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content: content.trim() }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'تعذر تصحيح الذاكرة');
+      const memoryResponse = await fetch(`/api/memories?agentId=${encodeURIComponent(agentId)}&limit=50`, { cache: 'no-store' });
+      if (memoryResponse.ok) {
+        const memoryData = await memoryResponse.json();
+        setMemories(memoryData.memories ?? []);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تصحيح الذاكرة');
+    }
+  };
+
+  const handleArchiveMemory = async (memoryId: string) => {
+    if (!window.confirm('أرشفة هذه الذاكرة؟ ستُستبعد من الاسترجاع مع الاحتفاظ بسجلها.')) return;
+    setError(null);
+    try {
+      const response = await fetch(`/api/memories/${encodeURIComponent(memoryId)}`, { method: 'DELETE' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || 'تعذر أرشفة الذاكرة');
+      setMemories((current) => current.filter((memory) => memory.id !== memoryId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر أرشفة الذاكرة');
+    }
+  };
 
   const handleMoveZone = async (zone: string) => {
     if (!agent) return;
@@ -388,9 +486,10 @@ export default function AgentWorkspacePage() {
 
       {/* Tabs - Profile, Activity, and Office Windows */}
       <Tabs defaultValue="profile" onValueChange={setActiveTab} className="w-full">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="profile">👤 الملف الشخصي</TabsTrigger>
           <TabsTrigger value="activity">📋 النشاط</TabsTrigger>
+          <TabsTrigger value="memory">🧠 الذاكرة</TabsTrigger>
           <TabsTrigger value="windows">🪟 نوافذ المكتب</TabsTrigger>
         </TabsList>
 
@@ -537,6 +636,96 @@ export default function AgentWorkspacePage() {
               ) : (
                 <ActivityTimeline activities={activities} />
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="memory" className="mt-4 space-y-4">
+          <Card variant="outlined">
+            <CardHeader>
+              <CardTitle className="text-base">إضافة ذاكرة للموظف</CardTitle>
+            </CardHeader>
+            <CardContent>
+              <form onSubmit={handleCreateMemory} className="grid grid-cols-1 gap-3 md:grid-cols-2">
+                <label className="space-y-1 text-xs text-fg-secondary">
+                  نوع الذاكرة
+                  <Input value={memoryKind} onChange={(event) => setMemoryKind(event.target.value)} maxLength={64} />
+                </label>
+                <label className="space-y-1 text-xs text-fg-secondary">
+                  الأهمية (1–10)
+                  <select className="input w-full" value={memoryImportance} onChange={(event) => setMemoryImportance(event.target.value)}>
+                    {Array.from({ length: 10 }, (_, index) => index + 1).map((value) => <option key={value} value={value}>{value}</option>)}
+                  </select>
+                </label>
+                {canManageSharedMemory && (
+                  <label className="space-y-1 text-xs text-fg-secondary">
+                    نطاق الذاكرة
+                    <select className="input w-full" value={memoryScope} onChange={(event) => setMemoryScope(event.target.value)}>
+                      <option value="agent_private">خاصة بهذا الموظف</option>
+                      <option value="team_shared">مشتركة مع الفريق</option>
+                    </select>
+                  </label>
+                )}
+                <label className="space-y-1 text-xs text-fg-secondary md:col-span-2">
+                  المحتوى
+                  <Textarea value={memoryContent} onChange={(event) => setMemoryContent(event.target.value)} rows={3} maxLength={10000} placeholder="معلومة ثابتة أو تفضيل أو قرار أو درس مستفاد..." />
+                </label>
+                <div className="flex items-center justify-between gap-3 md:col-span-2">
+                  <p className="text-[11px] text-fg-tertiary">تصحيح ذاكرة موجودة ينشئ نسخة جديدة ويحفظ النسخة السابقة كسجل تاريخي.</p>
+                  <Button type="submit" loading={memorySaving} disabled={!memoryContent.trim() || memorySaving}>حفظ الذاكرة</Button>
+                </div>
+              </form>
+            </CardContent>
+          </Card>
+
+          <Card variant="outlined">
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between text-base">
+                <span>الذكريات المتاحة للاسترجاع</span>
+                <Badge variant="office">{memories.length}</Badge>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {memories.length === 0 ? (
+                <div className="py-8 text-center text-sm text-fg-tertiary">لا توجد ذكريات نشطة لهذا الموظف أو للفريق.</div>
+              ) : memories.map((memory) => {
+                const canEdit = memory.scope === 'agent_private' || canManageSharedMemory;
+                let tags: string[] = [];
+                try { const parsed = JSON.parse(memory.tags || '[]'); if (Array.isArray(parsed)) tags = parsed; } catch {}
+                return (
+                  <div key={memory.id} className="space-y-2 rounded-xl border border-border-primary bg-bg-tertiary/30 p-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={memory.scope === 'team_shared' ? 'primary' : 'default'}>{memory.scope === 'team_shared' ? 'مشتركة' : 'خاصة'}</Badge>
+                        <Badge variant="default">أهمية {memory.importance}/10</Badge>
+                        <span className="text-[11px] text-fg-tertiary">{memory.kind} · {memory.source}</span>
+                      </div>
+                      <span className="text-[10px] text-fg-tertiary">{formatEventDateTime(memory.createdAt)}</span>
+                    </div>
+                    {canEdit ? (
+                      <form onSubmit={(event) => {
+                        event.preventDefault();
+                        const form = new FormData(event.currentTarget);
+                        void handleCorrectMemory(memory.id, String(form.get('content') ?? ''));
+                      }} className="space-y-2">
+                        <Textarea name="content" defaultValue={memory.content} rows={3} maxLength={10000} />
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap gap-1">
+                            {tags.map((tag) => <Badge key={tag} variant="default">{tag}</Badge>)}
+                          </div>
+                          <div className="flex gap-2">
+                            <Button type="submit" size="xs" variant="secondary">تصحيح / حفظ نسخة</Button>
+                            <Button type="button" size="xs" variant="ghost" onClick={() => void handleArchiveMemory(memory.id)}>أرشفة</Button>
+                          </div>
+                        </div>
+                      </form>
+                    ) : (
+                      <p className="whitespace-pre-wrap text-sm text-fg-secondary">{memory.content}</p>
+                    )}
+                    {memory.sourceRef && <p className="break-all text-[10px] text-fg-tertiary">المصدر: {memory.sourceRef}</p>}
+                  </div>
+                );
+              })}
             </CardContent>
           </Card>
         </TabsContent>
