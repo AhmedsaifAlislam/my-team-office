@@ -89,7 +89,10 @@ START_QUEUE → حقن في بوابة العربي ديف → قراءة الن
 
 | المتغير | الافتراضي | الوظيفة |
 |---|---|---|
-| `DATABASE_PATH` | `./data/office.db` | مسار SQLite |
+| `DATABASE_URL` | `file:./data/office.db` | قاعدة البيانات الأساسية التي يستخدمها التطبيق (ملف محلي أو libSQL URL) |
+| `DATABASE_PATH` | `./data/office.db` | مصدر SQLite القديم للقراءة أثناء نسخ البيانات؛ لا يُكتب فيه |
+| `DATABASE_BACKUP_CONFIRMED` | `false` | تأكيد وجود نسخة احتياطية عند ترحيل قاعدة بعيدة |
+| `ALLOW_PRODUCTION_MIGRATIONS` | `false` | موافقة صريحة لتشغيل migrations في بيئة Production |
 | `BRIDGE_TOKEN` | يُولّد ويُحفظ في DB | مصادقة كل طلبات الجسر |
 | `FREELLM_BASE_URL` | `http://127.0.0.1:31415/v1` | FreeLLMAPI (أولوية أولى) |
 | `FREELLM_API_KEY` | — | مفتاح FreeLLMAPI الموحّد |
