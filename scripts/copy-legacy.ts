@@ -393,6 +393,20 @@ async function canonicalizeAgentReferences(
     });
     if (!canonical.rows.length) continue;
 
+    if (targetTables.has('desks_v2')) {
+      const canonicalDesk = await targetClient.execute({
+        sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1',
+        args: [canonicalId],
+      });
+      if (!canonicalDesk.rows.length) {
+        const migratedDesk = await targetClient.execute({
+          sql: 'UPDATE desks_v2 SET agent_id = ? WHERE agent_id = ?',
+          args: [canonicalId, legacyId],
+        });
+        changed += migratedDesk.rowsAffected;
+      }
+    }
+
     for (const spec of directColumns) {
       if (!targetTables.has(spec.table)) continue;
       const info = await targetClient.execute(`PRAGMA table_info(${'`'}${spec.table}${'`'})`);
