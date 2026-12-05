@@ -260,14 +260,16 @@ async function copyActivityRows(
     const rawId = textValue(row.id, '');
     if (!rawId) continue;
 
-    const agentIdValue = typeof row.agent_id === 'string' && knownAgents.has(row.agent_id) ? row.agent_id : null;
+    const sourceAgentId = typeof row.agent_id === 'string' ? row.agent_id : '';
+    const canonicalId = LEGACY_TO_CANONICAL[sourceAgentId] ?? sourceAgentId;
+    const agentIdValue = canonicalId && knownAgents.has(canonicalId) ? canonicalId : null;
     const eventKind = textValue(row.kind, 'legacy_activity');
     const eventType = sourceTable === 'agent_activities_v2'
       ? eventKind
       : textValue(row.event_type, eventKind);
     const riskLevel = textValue(row.risk_level, 'low');
     const existingPayload = typeof row.payload_json === 'string' ? row.payload_json : null;
-    const payload = existingPayload ?? JSON.stringify({ riskLevel, ...(row.agent_id && !agentIdValue ? { legacyAgentId: row.agent_id } : {}) });
+    const payload = existingPayload ?? JSON.stringify({ riskLevel, ...(sourceAgentId && sourceAgentId !== agentIdValue ? { legacyAgentId: sourceAgentId } : {}) });
     const id = `${idPrefix}${rawId}`;
 
     const result = await targetClient.execute({
@@ -306,10 +308,16 @@ async function copyCanonicalAgents(
   const sourceColumns = new Set(columnsResult.rows.map((row) => String(row.name)));
   let copied = 0;
 
-  for (const raw of rows.rows) {
+  const canonicalFirstRows = [...rows.rows].sort((a, b) => {
+    const aId = textValue((a as unknown as LegacyRow).id, '');
+    const bId = textValue((b as unknown as LegacyRow).id, '');
+    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+  });
+  for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
     const id = textValue(row.id, '');
     if (!id) continue;
+    const canonicalId = LEGACY_TO_CANONICAL[id] ?? id;
     const createdAt = textValue(row.created_at, new Date().toISOString());
     const result = await targetClient.execute({
       sql: `INSERT OR IGNORE INTO agents_v2 (
@@ -318,7 +326,7 @@ async function copyCanonicalAgents(
         can_mutate_apps, color, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        id, textValue(row.name, id), textValue(row.role_title, 'موظف'),
+        canonicalId, textValue(row.name, id), textValue(row.role_title, 'موظف'),
         textValue(row.role_code, 'CUSTOM_AGENT'),
         textValue(row.persona_prompt, 'مساعد متخصص يعمل وفق صلاحياته وتعليمات المهمة.'),
         textValue(row.critical_lens, 'رصد المخاطر والفجوات التنفيذية دون تجاوز الصلاحيات.'),
@@ -346,10 +354,16 @@ async function copyCanonicalDesks(
   const rows = await sourceClient.execute('SELECT * FROM desks_v2');
   let copied = 0;
 
-  for (const raw of rows.rows) {
+  const canonicalFirstRows = [...rows.rows].sort((a, b) => {
+    const aId = textValue((a as unknown as LegacyRow).agent_id, '');
+    const bId = textValue((b as unknown as LegacyRow).agent_id, '');
+    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+  });
+  for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
     const id = textValue(row.id, '');
-    const agentId = textValue(row.agent_id, '');
+    const sourceAgentId = textValue(row.agent_id, '');
+    const agentId = LEGACY_TO_CANONICAL[sourceAgentId] ?? sourceAgentId;
     if (!id || !agentId) continue;
 
     const agent = await targetClient.execute({ sql: 'SELECT id FROM agents_v2 WHERE id = ? LIMIT 1', args: [agentId] });
@@ -384,12 +398,17 @@ async function copyAgentsAndDesks(
   if (!existingSource.has('agents') || !existingTarget.has('agents_v2')) return counts;
 
   const legacyResult = await sourceClient.execute('SELECT * FROM agents');
-  const legacyAgents = legacyResult.rows as unknown as LegacyRow[];
+  const legacyAgents = (legacyResult.rows as unknown as LegacyRow[]).sort((a, b) => {
+    const aId = textValue(a.id, '');
+    const bId = textValue(b.id, '');
+    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+  });
 
   for (let index = 0; index < legacyAgents.length; index += 1) {
     const legacy = legacyAgents[index];
     const id = textValue(legacy.id, '');
     if (!id) continue;
+    const canonicalId = LEGACY_TO_CANONICAL[id] ?? id;
 
     const name = textValue(legacy.name, id);
     const roleTitle = textValue(legacy.role_title ?? legacy.roleTitle ?? legacy.title ?? legacy.role, 'موظف');
@@ -403,7 +422,7 @@ async function copyAgentsAndDesks(
         can_mutate_apps, color, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        id,
+        canonicalId,
         name,
         roleTitle,
         roleCode,
@@ -426,7 +445,7 @@ async function copyAgentsAndDesks(
     if (existingTarget.has('desks_v2')) {
       const currentDesk = await targetClient.execute({
         sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1',
-        args: [id],
+        args: [canonicalId],
       });
       if (currentDesk.rows.length) continue;
 
@@ -436,11 +455,11 @@ async function copyAgentsAndDesks(
       const fallbackY = 160 + Math.floor(index / 3) * 42;
       const x = numberValue(legacy.desk_x ?? legacy.deskX, fallbackX);
       const y = numberValue(legacy.desk_y ?? legacy.deskY, fallbackY);
-      const deskId = `legacy-desk-${id}`;
+      const deskId = `legacy-desk-${canonicalId}`;
       const insertDesk = await targetClient.execute({
         sql: `INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, id, x, y, 1, createdAt],
+        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, canonicalId, x, y, 1, createdAt],
       });
       counts.desks_v2 += insertDesk.rowsAffected;
       if (!hasLegacyX || !hasLegacyY) {
