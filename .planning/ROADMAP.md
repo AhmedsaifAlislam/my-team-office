@@ -209,7 +209,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 
 **Existing architecture assets to reconcile**
 - Current memory schema and APIs.
-- `context-retrieval.ts` and `shared-memory.ts`.
+- `context-retrieval.ts` and `shared-memory.ts` are PostgreSQL/Supabase + pgvector implementations at repository root; they are not compatible drop-ins for the canonical Drizzle/libSQL runtime and are not imported by the application.
 - Architecture blueprint requirements for hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
 
 **Acceptance evidence (deferred)**
@@ -217,7 +217,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED` (partial): added private/team-shared/project scope metadata, provenance/tags/expiry/status/supersession fields, scoped create/read/correct/archive APIs, an agent memory UI, lexical relevance/importance/recency retrieval with access audit, and memory injection into direct/team chat, boardroom participants, and autonomous ticks. Project-memory retrieval for agents remains blocked pending a project-membership contract; vector/hybrid retrieval remains deferred until a compatible libSQL/vector deployment is confirmed. Validation deferred.
 
 ---
 
@@ -380,6 +380,9 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-037 | Team chat sent through the agent endpoint was persisted as a direct discussion while the UI read messages_v2 | 5 | Honor channelId, persist team/private-channel exchanges to messages_v2, and reconcile the UI from channel history |
 | F-038 | Boardroom create/list API contracts did not match the UI fields or response shape | 5 | Persist discussion titles, accept title/topic/participants, and return enriched discussion records with participants/messageCount |
 | F-039 | Direct chat and discussion writes lacked consistent sequence and atomic message/activity persistence | 5 | Persist direct human/assistant pairs and discussion message/activity changes transactionally with per-thread sequence values |
+| F-040 | Memory records had no explicit scope, provenance, expiry, correction, or soft-delete lifecycle | 6 | Add private/team-shared/project scopes, source/tags/metadata, expiry, supersession, archive state, and migration `0009` |
+| F-041 | Memory API exposed reads only and lacked owner-aware CRUD boundaries | 6, 8 | Add scoped create/read/correct/archive APIs with agent-private ownership and manager-only shared/project writes |
+| F-042 | Agent chat and autonomous execution did not consume persisted memory; root retrieval prototypes targeted PostgreSQL/Supabase rather than libSQL | 6, 7 | Add bounded lexical retrieval with recency/importance/relevance scoring and audit; inject only target-agent private + team-shared context into chat/boardroom/autonomous runs |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -461,6 +464,7 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 2 implementation batch: expanded migration copy coverage to canonical workforce, desks, discussions, discussion messages, proposals, window preferences, windows, and both activity streams; aligned discussion-message SQL schema; fixed invalid window conflict targets and ownership-safe upserts; made bridge claims atomic with `RETURNING`; awaited bridge API reads/claims. Validation remains deferred.
 - **2026-12-05:** Additional security correction: removed the hardcoded owner login password, introduced timing-safe password comparison, and required a strong explicit session secret in Production. Validation remains deferred.
 - **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
+- **2026-12-05:** Stage 6 implementation batch: added memory scopes, provenance, tags, metadata, expiry, supersession/archive lifecycle and migration `0009`; implemented scoped GET/POST/PATCH/DELETE APIs with correction history and audit logging; added an agent profile memory tab; implemented bounded lexical retrieval ranked by relevance/importance/recency; injected only each target agent's private + team-shared memories into direct/team chat, boardroom participant prompts, and autonomous ticks. Project-memory retrieval remains blocked pending a project-membership contract; pgvector/Supabase prototypes remain unintegrated pending a compatible deployment. Validation remains deferred.
 - **2026-12-05:** Stage 5 implementation batch: routed team/private-channel chat writes to `messages_v2` instead of direct discussions; reconciled team chat from chronological persisted channel history; aligned boardroom create/list response contracts with title/participant/message-count fields; added persisted discussion title migration `0008`; made direct human/assistant pairs and discussion human-message/activity writes transactional with sequence numbers; made roundtable discussion + participant-message + activity creation atomic. Validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: separated `CAN_CREATE_TASKS` from global management (now based on agent-management authority), restricted non-manager task creation to self-assignment, scoped archive operations through the same task actor resolver used by GET/PATCH, exposed `canCreateTasks` independently in the API, and aligned `/tasks` create/archive/status controls with those permissions and allowed transitions. No tests were run.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
