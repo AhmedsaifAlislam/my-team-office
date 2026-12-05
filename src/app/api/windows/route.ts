@@ -25,6 +25,9 @@ function toJsonText(value: unknown): string | null {
 export async function GET(req: NextRequest) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'windows.read', 'windows/*'))) {
+    return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const userId = await resolveWindowUserId(auth.session!);
