@@ -23,7 +23,7 @@ export async function GET(req: Request) {
       .select()
       .from(discussions)
       .orderBy(desc(discussions.createdAt));
-    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
+    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt), asc(messages.seq), asc(messages.id));
     const session = auth.session!;
 
     if (session.userType === 'owner' || session.userType === 'system') {
