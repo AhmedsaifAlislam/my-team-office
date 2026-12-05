@@ -10,7 +10,7 @@ import { hasSessionCapability } from "@/lib/governance/capabilities";
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
