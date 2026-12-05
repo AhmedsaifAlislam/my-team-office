@@ -230,13 +230,13 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
   if (payload.assigneeId) {
     const nowIso = new Date().toISOString();
     await db.insert(activityEvents).values({
-      id: `evt-task-${Date.now()}-${payload.assigneeId}`,
+      id: `evt-task-assigned-${String(payload.taskId)}-${String(payload.assigneeId)}`,
       agentId: payload.assigneeId as string,
       eventType: 'task_assigned',
       zone: 'boardroom',
       kind: 'notification',
       summary: `مهمة جديدة مُسندة: ${payload.title}`,
-      payloadJson: JSON.stringify(payload),
+      payloadJson: JSON.stringify({ ...payload, notificationType: 'task_assignment', notificationFor: payload.assigneeId }),
       riskLevel: 'low',
       correlationId: event.correlationId,
       createdAt: nowIso,

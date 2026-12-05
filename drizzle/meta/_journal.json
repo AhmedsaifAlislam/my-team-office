@@ -50,6 +50,13 @@
       "when": 1796600400000,
       "tag": "0006_discussion_human_actor",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "6",
+      "when": 1796600500000,
+      "tag": "0007_normalize_task_values",
+      "breakpoints": true
     }
   ]
 }

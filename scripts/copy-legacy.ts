@@ -57,9 +57,41 @@ const COPIES: CopySpec[] = [
   },
   {
     target: 'tasks_v2',
+    source: 'tasks_v2',
+    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],
+    select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
+      WHEN 'TODO' THEN 'INBOX'
+      WHEN 'PENDING' THEN 'INBOX'
+      WHEN 'NEW' THEN 'INBOX'
+      WHEN 'COMPLETED' THEN 'DONE'
+      WHEN 'COMPLETE' THEN 'DONE'
+      WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
+      WHEN 'CANCELED' THEN 'CANCELLED'
+      ELSE upper(COALESCE(status, 'INBOX'))
+    END`, `CASE lower(COALESCE(priority, 'medium'))
+      WHEN 'normal' THEN 'medium'
+      WHEN 'critical' THEN 'urgent'
+      ELSE lower(COALESCE(priority, 'medium'))
+    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],
+  },
+  {
+    target: 'tasks_v2',
     source: 'tasks',
     targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at'],
-    select: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at'],
+    select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
+      WHEN 'TODO' THEN 'INBOX'
+      WHEN 'PENDING' THEN 'INBOX'
+      WHEN 'NEW' THEN 'INBOX'
+      WHEN 'COMPLETED' THEN 'DONE'
+      WHEN 'COMPLETE' THEN 'DONE'
+      WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
+      WHEN 'CANCELED' THEN 'CANCELLED'
+      ELSE upper(COALESCE(status, 'INBOX'))
+    END`, `CASE lower(COALESCE(priority, 'medium'))
+      WHEN 'normal' THEN 'medium'
+      WHEN 'critical' THEN 'urgent'
+      ELSE lower(COALESCE(priority, 'medium'))
+    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at'],
   },
   {
     target: 'channels_v2',
