@@ -47,3 +47,12 @@ export function normalizeTaskPriority(value: unknown): TaskPriority {
 export function isTaskPriority(value: unknown): value is TaskPriority {
   return typeof value === 'string' && TASK_PRIORITIES.includes(value as TaskPriority);
 }
+
+export function getAllowedTaskTransitions(status: unknown): TaskStatus[] {
+  const normalized = normalizeTaskStatus(status);
+  return normalized ? [...TRANSITIONS[normalized]] : [];
+}
+
+export function isInitialTaskStatus(status: TaskStatus, hasAssignee: boolean): boolean {
+  return status === 'INBOX' || (status === 'ASSIGNED' && hasAssignee);
+}
