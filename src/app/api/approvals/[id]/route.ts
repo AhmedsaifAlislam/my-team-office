@@ -18,7 +18,13 @@ export async function POST(
     note?: string | null;
   };
 
-  const decision = body.decision === "approved" ? "approved" : "rejected";
+  if (body.decision !== "approved" && body.decision !== "rejected") {
+    return NextResponse.json({ ok: false, error: "INVALID_APPROVAL_DECISION" }, { status: 400 });
+  }
+  if (body.note !== undefined && body.note !== null && (typeof body.note !== 'string' || body.note.length > 2000)) {
+    return NextResponse.json({ ok: false, error: "INVALID_APPROVAL_NOTE" }, { status: 400 });
+  }
+  const decision = body.decision;
   const decidedBy = auth.session?.agentId ?? 'owner';
   const approval = await decideApproval(id, decision, decidedBy, body.note ?? undefined);
   if (!approval) {
