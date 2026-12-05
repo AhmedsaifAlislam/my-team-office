@@ -43,8 +43,8 @@ export async function POST(req: NextRequest) {
       ? body.clientMessageId
       : generateId('client');
     const actorKey = session.userId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48);
-    const humanId = `team-user-${actorKey}-${clientMessageId}`;
-    const agentMessageId = `team-agent-${actorKey}-${clientMessageId}`;
+    const humanId = `team-user-${actorKey}-${targetAgentId}-${clientMessageId}`;
+    const agentMessageId = `team-agent-${actorKey}-${targetAgentId}-${clientMessageId}`;
 
     const now = new Date().toISOString();
     const [existingChannel] = await db.select().from(channelsV2).where(eq(channelsV2.id, 'team')).limit(1);
