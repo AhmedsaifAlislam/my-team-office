@@ -6,6 +6,7 @@ export const tasksV2 = sqliteTable('tasks_v2', {
   description: text('description'),
   project: text('project'),
   assigneeId: text('assignee_id'),
+  assignmentVersion: integer('assignment_version').notNull().default(0),
   status: text('status').notNull().default('INBOX'),
   priority: text('priority').notNull().default('medium'),
   dueAt: text('due_at'),
