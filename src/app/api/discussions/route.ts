@@ -104,12 +104,20 @@ export async function POST(req: Request) {
     if (requestedIds.length > 6) {
       return NextResponse.json({ error: 'DISCUSSION_MAX_6_PARTICIPANTS' }, { status: 400 });
     }
+    const canonicalIds = await Promise.all(requestedIds.map(async (id) => {
+      try { return await requireCanonicalAgentId(id); }
+      catch { return null; }
+    }));
+    if (canonicalIds.some((id) => !id)) {
+      return NextResponse.json({ error: 'أحد المشاركين المحددين غير موجود' }, { status: 422 });
+    }
+    const normalizedIds = [...new Set(canonicalIds as string[])];
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
-    const selectedAgents = requestedIds
+    const selectedAgents = normalizedIds
       .map((id) => team.find((agent) => agent.id === id))
       .filter((agent): agent is (typeof team)[number] => Boolean(agent));
 
-    if (selectedAgents.length !== requestedIds.length) {
+    if (selectedAgents.length !== normalizedIds.length) {
       return NextResponse.json({ error: 'أحد المشاركين المحددين غير موجود' }, { status: 422 });
     }
 
