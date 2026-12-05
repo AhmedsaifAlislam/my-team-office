@@ -58,41 +58,57 @@ const COPIES: CopySpec[] = [
   {
     target: 'tasks_v2',
     source: 'tasks_v2',
-    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],, 'assignment_version'
-    select: (columns) => ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
-      WHEN 'TODO' THEN 'INBOX'
-      WHEN 'PENDING' THEN 'INBOX'
-      WHEN 'NEW' THEN 'INBOX'
-      WHEN 'COMPLETED' THEN 'DONE'
-      WHEN 'COMPLETE' THEN 'DONE'
-      WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
-      WHEN 'CANCELED' THEN 'CANCELLED'
-      ELSE upper(COALESCE(status, 'INBOX'))
-    END`, `CASE lower(COALESCE(priority, 'medium'))
-      WHEN 'normal' THEN 'medium'
-      WHEN 'critical' THEN 'urgent'
-      ELSE lower(COALESCE(priority, 'medium'))
-    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],,
+    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at', 'assignment_version'],
+    select: (columns) => [
+      'id', 'title', 'description', 'project', 'assignee_id',
+      `CASE upper(COALESCE(status, 'INBOX'))
+        WHEN 'TODO' THEN 'INBOX'
+        WHEN 'PENDING' THEN 'INBOX'
+        WHEN 'NEW' THEN 'INBOX'
+        WHEN 'COMPLETED' THEN 'DONE'
+        WHEN 'COMPLETE' THEN 'DONE'
+        WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
+        WHEN 'CANCELED' THEN 'CANCELLED'
+        ELSE upper(COALESCE(status, 'INBOX'))
+      END`,
+      `CASE lower(COALESCE(priority, 'medium'))
+        WHEN 'normal' THEN 'medium'
+        WHEN 'critical' THEN 'urgent'
+        ELSE lower(COALESCE(priority, 'medium'))
+      END`,
+      'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at',
+      columns.has('completed_at') ? 'completed_at' : 'NULL',
       columns.has('assignment_version') ? 'COALESCE(assignment_version, 0)' : '0',
+    ],
   },
   {
     target: 'tasks_v2',
     source: 'tasks',
-    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at'],, 'assignment_version'
-    select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
-      WHEN 'TODO' THEN 'INBOX'
-      WHEN 'PENDING' THEN 'INBOX'
-      WHEN 'NEW' THEN 'INBOX'
-      WHEN 'COMPLETED' THEN 'DONE'
-      WHEN 'COMPLETE' THEN 'DONE'
-      WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
-      WHEN 'CANCELED' THEN 'CANCELLED'
-      ELSE upper(COALESCE(status, 'INBOX'))
-    END`, `CASE lower(COALESCE(priority, 'medium'))
-      WHEN 'normal' THEN 'medium'
-      WHEN 'critical' THEN 'urgent'
-      ELSE lower(COALESCE(priority, 'medium'))
-    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at'],, '0',
+    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at', 'assignment_version'],
+    select: (columns) => [
+      'id', 'title', 'description', 'project', 'assignee_id',
+      `CASE upper(COALESCE(status, 'INBOX'))
+        WHEN 'TODO' THEN 'INBOX'
+        WHEN 'PENDING' THEN 'INBOX'
+        WHEN 'NEW' THEN 'INBOX'
+        WHEN 'COMPLETED' THEN 'DONE'
+        WHEN 'COMPLETE' THEN 'DONE'
+        WHEN 'IN PROGRESS' THEN 'IN_PROGRESS'
+        WHEN 'CANCELED' THEN 'CANCELLED'
+        ELSE upper(COALESCE(status, 'INBOX'))
+      END`,
+      `CASE lower(COALESCE(priority, 'medium'))
+        WHEN 'normal' THEN 'medium'
+        WHEN 'critical' THEN 'urgent'
+        ELSE lower(COALESCE(priority, 'medium'))
+      END`,
+      'due_at', columns.has('created_by') ? "COALESCE(created_by, 'legacy')" : "'legacy'",
+      columns.has('evidence') ? 'evidence' : 'NULL',
+      columns.has('next_action') ? 'next_action' : 'NULL',
+      'created_at', 'updated_at',
+      columns.has('completed_at') ? 'completed_at' : 'NULL',
+      '0',
+    ],
   },
   {
     target: 'channels_v2',
