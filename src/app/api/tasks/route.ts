@@ -116,6 +116,9 @@ export async function POST(req: NextRequest) {
       ? (assigneeId ? 'ASSIGNED' : 'INBOX')
       : normalizeTaskStatus(body.status);
     if (!status) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+    if (['ASSIGNED', 'IN_PROGRESS'].includes(status) && !assigneeId) {
+      return NextResponse.json({ ok: false, error: 'EXECUTABLE_TASK_REQUIRES_ASSIGNEE' }, { status: 400 });
+    }
     const priority = body.priority === undefined ? 'medium' : body.priority;
     if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
 
