@@ -40,6 +40,7 @@ Migrations are not run by this runbook. Production migration execution requires 
 ## Least-privilege guidance
 
 - Prefer read-only capabilities over write capabilities.
+- Grant `orders.approve` only for the exact resource `orders/<order-id>/approve` when an agent must decide a pending order review or ERP-injection approval. This does not grant automatic approval.
 - Grant `orders.auto_approve` only for the exact order resource `orders/<order-id>/auto-approve`; it is not a blanket permission. The order's own `autoApprove` flag and all quality gates must also pass.
 - Do not grant broad `bridge.jobs.write`, `agents.manage`, or `settings.manage` scopes for routine work.
 - Do not grant `network.http`, `filesystem.read`, `filesystem.write`, or `subprocess.exec` merely because they appear in the capability vocabulary. These are reserved for a future broker-enforced execution boundary; the presence of a capability name is not evidence that a safe tool implementation exists.
