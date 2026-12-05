@@ -100,8 +100,10 @@ export async function POST(req: Request) {
     if (rawParticipants.length === 0 || rawParticipants.some((id) => typeof id !== 'string' || !id.trim())) {
       return NextResponse.json({ error: 'اختر موظفًا واحدًا على الأقل للمشاركة' }, { status: 400 });
     }
-
-    const requestedIds = [...new Set((rawParticipants as string[]).map((id) => id.trim()))].slice(0, 6);
+    const requestedIds = [...new Set((rawParticipants as string[]).map((id) => id.trim()))];
+    if (requestedIds.length > 6) {
+      return NextResponse.json({ error: 'DISCUSSION_MAX_6_PARTICIPANTS' }, { status: 400 });
+    }
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
     const selectedAgents = requestedIds
       .map((id) => team.find((agent) => agent.id === id))
