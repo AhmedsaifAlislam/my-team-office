@@ -56,8 +56,9 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // The storage helper returns newest-first for efficient LIMIT queries; the chat UI consumes chronological order.
     const messages = await getMessagesByChannel(channelId, limit);
-    return NextResponse.json({ ok: true, messages });
+    return NextResponse.json({ ok: true, messages: [...messages].reverse() });
   } catch (error) {
     console.error("GET /api/messages error:", error);
     return NextResponse.json({ ok: false, error: "Unable to load channel messages" }, { status: 500 });
