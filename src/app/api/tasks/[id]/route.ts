@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
@@ -37,7 +38,7 @@ function normalizeDueAt(value: unknown): string | null | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-export async function GET(
+async function getTask(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -60,7 +61,7 @@ export async function GET(
   }
 }
 
-export async function PATCH(
+async function patchTask(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -234,7 +235,7 @@ export async function PATCH(
   }
 }
 
-export async function DELETE(
+async function deleteTask(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -283,3 +284,7 @@ export async function DELETE(
     return NextResponse.json({ ok: false, error: 'Failed to archive task' }, { status: 500 });
   }
 }
+
+export const GET = withApiMetrics(getTask);
+export const PATCH = withApiMetrics(patchTask);
+export const DELETE = withApiMetrics(deleteTask);
