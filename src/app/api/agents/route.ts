@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { generateId } from '@/lib/utils';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function GET(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
