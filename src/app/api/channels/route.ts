@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { asc, eq } from 'drizzle-orm';
+import { asc } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, channelsV2 } from '@/db/schema';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
@@ -41,17 +41,18 @@ export async function GET(req: NextRequest) {
     }
 
     const agentId = await requireCanonicalAgentId(session.userId);
-    const visibleFlags = await Promise.all(allChannels.map(async (channel) => {
-      if (channel.type === 'team' || channel.id === 'team') return true;
+    const visibleChannels = await Promise.all(allChannels.map(async (channel) => {
+      if (channel.type === 'team' || channel.id === 'team') return channel;
       const participants = parseParticipants(channel.participantIds);
-      if (!participants) return false;
+      if (!participants) return null;
       const canonical = await Promise.all(participants.map(async (participant) => {
         try { return await requireCanonicalAgentId(participant); }
         catch { return participant; }
       }));
-      return canonical.includes(agentId);
+      if (!canonical.includes(agentId)) return null;
+      return { ...channel, participantIds: JSON.stringify([...new Set(canonical)]) };
     }));
-    const visible = allChannels.filter((_, index) => visibleFlags[index]);
+    const visible = visibleChannels.filter((channel): channel is NonNullable<typeof channel> => channel !== null);
     return NextResponse.json({ ok: true, channels: visible });
   } catch (error) {
     console.error('GET /api/channels error:', error);
