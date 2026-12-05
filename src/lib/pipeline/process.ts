@@ -364,7 +364,13 @@ export async function processInboxItem(itemId: string): Promise<{
           resource: `order:${order.id}`,
           actor: `agent:${SULTAN_AGENT_ID}`,
         });
-        if (!canAnalyzeAttachments) maintenanceCapabilityDenied = true;
+        if (!canAnalyzeAttachments) {
+          maintenanceCapabilityDenied = true;
+          await addAudit(`agent:${SULTAN_AGENT_ID}`, 'capability_denied', order.id, {
+            capability: 'bridge.maintenance.analyze',
+            resource: `order:${order.id}`,
+          });
+        }
 
         // Send attachments only after consuming one order-scoped capability grant.
         if (canAnalyzeAttachments) {
