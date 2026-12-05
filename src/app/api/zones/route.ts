@@ -3,13 +3,13 @@ import { and, eq, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
 const VALID_ZONES = ['desk', 'boardroom', 'cafeteria', 'lazy_room'] as const;
 const VALID_STATUSES = ['working', 'discussing', 'chilling', 'idle', 'offline', 'waiting'] as const;
 
 export async function PATCH(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
   try {
