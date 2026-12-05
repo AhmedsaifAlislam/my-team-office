@@ -56,12 +56,12 @@ async function hasPendingApproval(orderId: string): Promise<boolean> {
 }
 
 /** Automatic approval and ERP injection require separate, explicit grants for Sultan. */
-async function hasAutomaticApprovalAuthority(): Promise<boolean> {
+async function hasAutomaticApprovalAuthority(orderId: string): Promise<boolean> {
   const [approvalGrant, injectionGrant] = await Promise.all([
     authorizeAgentCapability({
       agentId: SULTAN_AGENT_ID,
       capability: "orders.auto_approve",
-      resource: "orders/auto-approve",
+      resource: `orders/${orderId}/auto-approve`,
     }),
     authorizeAgentCapability({
       agentId: SULTAN_AGENT_ID,
@@ -462,7 +462,7 @@ export async function processInboxItem(itemId: string): Promise<{
       if (!finalOrder) continue;
 
       // Automatic approval is opt-in and requires both approval and injection grants.
-      const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority();
+      const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority(order.id);
       const shouldAutoApprove =
         autoApprovalAuthorized &&
         finalScore.confidence >= 0.9 &&
@@ -609,7 +609,7 @@ export async function handleMaintenanceResult(
   const finalOrder = await getOrder(order.id);
   if (!finalOrder) return null;
 
-  const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority();
+  const autoApprovalAuthorized = finalOrder.autoApprove && await hasAutomaticApprovalAuthority(order.id);
   const needsReview =
     !autoApprovalAuthorized ||
     conflicts.length > 0 ||
@@ -672,7 +672,7 @@ export async function createInjectionJob(orderId: string, actor = "human"): Prom
 
   if (actor === "system") {
     if (!order.autoApprove) return { error: "AUTO_APPROVAL_NOT_ENABLED" };
-    const authorized = await hasAutomaticApprovalAuthority();
+    const authorized = await hasAutomaticApprovalAuthority(order.id);
     if (!authorized) return { error: "AUTOMATED_INJECTION_NOT_AUTHORIZED" };
   }
 
