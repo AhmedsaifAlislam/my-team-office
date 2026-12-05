@@ -398,7 +398,7 @@ async function claimRuntimeEvents(limit = 5) {
       .where(eligible)
       .orderBy(asc(runtimeEventsV2.createdAt))
       .limit(limit);
-    const claimed = [];
+    const claimed: Array<typeof runtimeEventsV2.$inferSelect> = [];
     for (const candidate of candidates) {
       const [row] = await tx.update(runtimeEventsV2).set({
         status: 'processing',
