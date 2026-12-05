@@ -358,7 +358,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `NOT STARTED`.
+**Current status:** `IMPLEMENTED — OPERATIONS BASELINE PARTIAL` (persisted analytics API/dashboard using existing task, agent, activity, runtime, Bridge, and usage tables; database readiness health check; truthful StatusBar health/active-agent values; and request correlation IDs are ported onto the current Stage 8 + Stage 9 integration candidate. Request latency/error-rate metrics, alerting, performance budgets, chat/retrieval timing, full Bridge recovery runbooks, backup/restore exercises, and final release validation remain open).
 
 ---
 
@@ -413,6 +413,8 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-062 | The mobile navigation changes were authored on an older Stage 8 base and PR #21 is not directly mergeable with the current governance head | 8, 9 | Reimplemented the narrow UI diff on `integration/stage8-stage9-safe-20261205`; retain as a candidate PR against the current Stage 8 branch and validate the combined diff |
 
 | F-063 | The generic approval endpoint reused `proposals.approve` with a broad `approvals/*` scope for order review and ERP-injection decisions | 8 | Fixed on the integration candidate: add `orders.approve`, bind authorization to `orders/<order-id>/approve`, and reject unsupported/non-order approval targets |
+
+| F-064 | Analytics page and StatusBar displayed placeholders rather than persisted operational data and live database readiness | 10 | Ported persisted aggregate analytics, a database readiness probe, and live StatusBar values onto the current integration candidate; request-level latency/error metrics remain open |
 
 | F-049 | Inbox processing could approve high-confidence orders without checking the explicit `autoApprove` setting; maintenance-result handling also promoted orders without a distinct approval grant | 8 | Fixed: both paths now require the order flag, quality gates, and an exact per-order `orders.auto_approve` capability; otherwise they create/retain human review |
 | F-050 | Automatic order approval had no distinct least-privilege capability and could be granted too broadly | 8 | Added `orders.auto_approve` and scope checks against `orders/<order-id>/auto-approve`; the provisioning runbook documents exact-order grants |
@@ -512,3 +514,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Created `integration/stage8-stage9-safe-20261205` from the latest Stage 8 governance head and manually ported only the five responsive UI changes from PR #21, preserving current Stage 8 code. PR #21 itself is not mergeable against the latest Stage 8 branch. The integration candidate is not runtime-validated; no tests or builds were run.
 
 - **2026-12-05:** Stage 8 authorization follow-up: split human order-decision authority from proposal approval. The order approval endpoint now loads the pending approval record, accepts only `order_review`/`erp_injection` targets with an order ID, and requires `orders.approve` for that exact order. Updated the permission matrix and grant runbook. No tests or builds were run.
+
+- **2026-12-05:** Stage 10 operations baseline ported onto the current Stage 8 + Stage 9 integration candidate: persisted analytics endpoint/dashboard, database readiness health check, live StatusBar values, and request correlation IDs. Request latency/error metrics remain deferred. No tests, builds, or migrations were run.
