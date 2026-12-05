@@ -785,6 +785,9 @@ export async function appendAuditRecord(data: AuditInput) {
     const entry = {
       ...data,
       id: data.id ?? `aud_${crypto.randomUUID()}`,
+      actor: data.actor ?? null,
+      target: data.target ?? null,
+      details: data.details ?? null,
       createdAt: now,
       chainSequence,
       previousHash,
