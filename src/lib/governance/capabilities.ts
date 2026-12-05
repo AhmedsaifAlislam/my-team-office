@@ -91,7 +91,6 @@ export async function hasSessionCapability(
   resource: string,
 ): Promise<boolean> {
   if (session.userType === 'owner' || session.userType === 'system') {
-    const now = new Date().toISOString();
     await appendAuditRecord({
       id: generateId('audit'),
       actor: session.userId,
