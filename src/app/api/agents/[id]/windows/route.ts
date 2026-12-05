@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -32,7 +32,7 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 }
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
   try {
