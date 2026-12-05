@@ -20,8 +20,13 @@ async function getAgents(req: Request) {
     const visibleAgents = filterCanonicalAgentRows(allAgents);
     const visibleAgentIds = new Set(visibleAgents.map((agent) => agent.id));
     const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
+    const canonicalFirstDesks = [...allDesks].sort((a, b) => {
+      const aAlias = LEGACY_TO_CANONICAL[a.agentId] && LEGACY_TO_CANONICAL[a.agentId] !== a.agentId ? 1 : 0;
+      const bAlias = LEGACY_TO_CANONICAL[b.agentId] && LEGACY_TO_CANONICAL[b.agentId] !== b.agentId ? 1 : 0;
+      return aAlias - bAlias;
+    });
     const seenDeskAgents = new Set<string>();
-    const visibleDesks = allDesks.flatMap((desk) => {
+    const visibleDesks = canonicalFirstDesks.flatMap((desk) => {
       const mappedId = LEGACY_TO_CANONICAL[desk.agentId];
       const canonicalId = mappedId && visibleAgentIds.has(mappedId) ? mappedId : desk.agentId;
       if (!visibleAgentIds.has(canonicalId) || seenDeskAgents.has(canonicalId)) return [];
