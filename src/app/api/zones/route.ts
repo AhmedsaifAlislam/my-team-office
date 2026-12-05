@@ -54,7 +54,7 @@ export async function PATCH(req: Request) {
         const minX = 50;
         const maxX = 192;
         const minY = 160;
-        const maxY = 296;
+        const maxY = 356;
         if (x < minX || x > maxX || y < minY || y > maxY) {
           return { error: 'الموقع خارج حدود منطقة المكاتب', status: 400 };
         }
@@ -73,13 +73,20 @@ export async function PATCH(req: Request) {
         }).where(eq(desks.id, desk.id));
       } else if (body.zone === 'desk') {
         const existingDesks = await tx.select().from(desks);
-        const index = existingDesks.length;
+        let slotIndex = 0;
+        let slotX = 50;
+        let slotY = 160;
+        while (existingDesks.some((item) => Math.abs(item.x - slotX) < 60 && Math.abs(item.y - slotY) < 42)) {
+          slotIndex += 1;
+          slotX = 50 + (slotIndex % 3) * 70;
+          slotY = 160 + Math.floor(slotIndex / 3) * 42;
+        }
         await tx.insert(desks).values({
           id: generateId('desk'),
-          label: `DESK-${String(index + 1).padStart(2, '0')}`,
+          label: `DESK-${String(existingDesks.length + 1).padStart(2, '0')}`,
           agentId: agent.id,
-          x: x ?? 50 + (index % 3) * 70,
-          y: y ?? 160 + Math.floor(index / 3) * 42,
+          x: x ?? slotX,
+          y: y ?? slotY,
           isOccupied: true,
           createdAt: now,
         });
