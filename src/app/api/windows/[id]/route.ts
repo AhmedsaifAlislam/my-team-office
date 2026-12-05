@@ -3,6 +3,7 @@ import { db } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
@@ -30,6 +31,9 @@ export async function GET(
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const userId = await resolveWindowUserId(auth.session!);
     const window = await db
       .select()
