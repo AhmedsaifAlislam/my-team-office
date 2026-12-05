@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { discussionMessages, discussions, agents } from '@/db/schema';
+import { activityEvents, discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, desc, max, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
@@ -70,6 +70,16 @@ export async function POST(
         replyToMessageId: null,
         createdAt,
       }).returning();
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId,
+        eventType: 'discussion_message_posted',
+        zone: discussion[0].locationZone,
+        summary: 'رسالة جديدة في جلسة نقاش',
+        payloadJson: JSON.stringify({ discussionId: id, messageId: inserted.id, role }),
+        correlationId: id,
+        createdAt,
+      });
       await tx.update(discussions).set({ updatedAt: createdAt }).where(eq(discussions.id, id));
       return inserted;
     });
