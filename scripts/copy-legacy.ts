@@ -120,8 +120,18 @@ const COPIES: CopySpec[] = [
   {
     target: 'approvals_v2',
     source: 'approvals',
-    targetColumns: ['id', 'type', 'order_id', 'agent_id', 'payload', 'risk', 'status', 'decided_by', 'decided_at', 'note', 'created_at'],
-    select: ['id', 'type', 'order_id', 'agent_id', "COALESCE(payload, '{}')", "COALESCE(risk, 'medium')", "COALESCE(status, 'pending')", 'decided_by', 'decided_at', 'note', 'created_at'],
+    targetColumns: ['id', 'type', 'order_id', 'agent_id', 'payload', 'risk', 'status', 'decided_by', 'decided_at', 'note', 'created_at', 'expires_at'],
+    select: [
+      'id', 'type', 'order_id', 'agent_id', "COALESCE(payload, '{}')",
+      "CASE WHEN type = 'erp_injection' AND lower(COALESCE(risk, 'medium')) IN ('low', 'medium') THEN 'high' ELSE lower(COALESCE(risk, 'medium')) END",
+      "COALESCE(status, 'pending')", 'decided_by', 'decided_at', 'note', 'created_at',
+      `CASE
+        WHEN lower(COALESCE(risk, 'medium')) = 'critical' THEN strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+4 hours')
+        WHEN type = 'erp_injection' OR lower(COALESCE(risk, 'medium')) = 'high' THEN strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+24 hours')
+        WHEN lower(COALESCE(risk, 'medium')) = 'low' THEN strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+7 days')
+        ELSE strftime('%Y-%m-%dT%H:%M:%fZ', created_at, '+72 hours')
+      END`,
+    ],
   },
   {
     target: 'memories_v2',
