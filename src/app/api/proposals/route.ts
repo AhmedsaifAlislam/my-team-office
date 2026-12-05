@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { proposals, runtimeEventsV2 } from '@/db/schema';
 import crypto from 'node:crypto';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -23,6 +24,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.create', 'proposals/*'))) {
+    return NextResponse.json({ ok: false, error: 'PROPOSAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
