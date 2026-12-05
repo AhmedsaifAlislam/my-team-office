@@ -129,8 +129,9 @@ export async function POST(req: NextRequest) {
     if (status === 'ASSIGNED' && !assigneeId) {
       return NextResponse.json({ ok: false, error: 'ASSIGNEE_REQUIRED_FOR_ASSIGNED_TASK' }, { status: 400 });
     }
-    const priority = body.priority === undefined ? 'medium' : body.priority;
-    if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
+    const requestedPriority = body.priority === undefined ? 'medium' : body.priority;
+    if (!isTaskPriority(requestedPriority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
+    const priority = normalizeTaskPriority(requestedPriority);
 
     const dueAt = body.dueAt === undefined ? null : normalizeDueAt(body.dueAt);
     if (body.dueAt !== undefined && dueAt === undefined) {
@@ -139,6 +140,10 @@ export async function POST(req: NextRequest) {
     for (const field of ['description', 'project', 'evidence', 'nextAction'] as const) {
       if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
         return NextResponse.json({ ok: false, error: `INVALID_${field.toUpperCase()}` }, { status: 400 });
+      }
+      const maxLength = field === 'description' ? 10000 : field === 'project' ? 160 : field === 'evidence' ? 5000 : 2000;
+      if (typeof body[field] === 'string' && body[field].length > maxLength) {
+        return NextResponse.json({ ok: false, error: `${field.toUpperCase()}_TOO_LONG`, maxLength }, { status: 400 });
       }
     }
 
