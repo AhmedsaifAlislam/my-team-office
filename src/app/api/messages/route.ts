@@ -5,6 +5,7 @@ import { eq, max } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
 import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -75,6 +76,9 @@ export async function POST(req: NextRequest) {
     if (content.length > 4000) return NextResponse.json({ ok: false, error: 'MESSAGE_TOO_LONG', maxLength: 4000 }, { status: 400 });
 
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'chat.respond', `channels/${channelId}`))) {
+      return NextResponse.json({ ok: false, error: 'CHAT_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     let senderType: 'human' | 'agent' | 'system' = 'human';
     let senderId: string | null = null;
     if (session.userType === 'agent') {
