@@ -176,6 +176,7 @@ export async function POST(req: Request) {
         discussionId,
         participants: selectedAgents.map((a) => a.id),
       }),
+      correlationId: discussionId,
       createdAt: new Date().toISOString(),
     });
 
