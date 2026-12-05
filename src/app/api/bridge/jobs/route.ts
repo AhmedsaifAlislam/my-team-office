@@ -21,5 +21,6 @@ export async function GET(req: NextRequest) {
       : getPendingBridgeJobs(20)
   );
 
-  return NextResponse.json({ ok: true, jobs });
+  const safeJobs = jobs.map(({ claimTokenHash: _claimTokenHash, ...job }) => job);
+  return NextResponse.json({ ok: true, jobs: safeJobs });
 }
