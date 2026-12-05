@@ -2,7 +2,7 @@
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
-> **Working branch:** `fix/p1-runtime-data-recovery` and focused child branches  
+> **Working branch:** `fix/stage-8-capability-governance` with focused child branches for Stages 9–10  
 > **Protected branch:** `main` — no direct changes or merges without explicit owner approval  
 > **Last updated:** 2026-12-05
 
@@ -121,8 +121,8 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Keep keyboard accessibility and usable touch interactions where supported.
 
 **Known findings to resolve**
-- `/office` renders `OfficeScene.tsx`; the audited `OfficeMap.tsx` is not the active scene path.
-- The inspected office map had zone callbacks but no drag handlers.
+- `/office` previously rendered a separate `OfficeScene.tsx` dashboard while `/` rendered `OfficeMap.tsx`; both now reuse the canonical interactive office page.
+- The office map previously lacked pointer drag/drop and ignored persisted desk coordinates; Stage 3 added employee drag/drop, persisted desk positions, bounds/collision checks, and grid alignment.
 - Employee window controls used the per-agent preferences API and only supported arrow-based ordering; drag reordering is now available while preserving the existing persisted preferences contract.
 - Sidebar profile links used name-based remapping that could replace canonical database IDs with legacy slugs; links now preserve the API's actual agent ID.
 - The user reported: all employees disappeared; movement inside the office did not work as expected; assignment failed.
@@ -132,7 +132,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Drag/move, zone change, desk assignment, and window arrangement persist across reload and sessions as designed.
 - No overlap, clipping, inaccessible controls, or stale employee identity.
 
-**Current status:** `IMPLEMENTED` (canonical directory links, office drag/drop, persisted desk positioning, collision handling, and window drag ordering implemented; full reload/responsive validation deferred).
+**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
 
 ---
 
@@ -195,7 +195,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Every user/agent message write is represented in the activity stream with a conversation correlation ID.
 - No active consumer depends on the deprecated 410 endpoint.
 
-**Current status:** `IMPLEMENTED` (team-channel write routing, direct-chat isolation, ordered message persistence, transactional discussion writes, activity auditing, and bounded cross-session refresh implemented; full chat regression and caller audit deferred).
+**Current status:** `IMPLEMENTED — CORE ROUTING` (team-channel routing, direct-chat isolation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains split between discussion_messages_v2 and messages_v2, deprecated endpoint caller audit and full chat regression remain open).
 
 ---
 
@@ -302,7 +302,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED` (owner login hardening and discussion/channel/memory authorization corrections are in place; full permission matrix and capability/runtime integration remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — AUTHORIZATION HARDENING PARTIAL` (adds persistent owner-login rate limiting, fresh permission checks on sensitive routes, and stricter window ownership/write authorization; full route/action permission matrix, capability manifests/grants, approval gates for risky external effects, tamper-evident governance audit, and broker-level SSRF/path/resource controls remain open; validation deferred).
 
 ---
 
@@ -332,7 +332,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - No blocking overlay, clipped content, inaccessible primary action, or broken keyboard flow.
 - Theme changes preserve contrast and component state.
 
-**Current status:** `ANALYSIS` (partial visual fixes exist; known defects remain).
+**Current status:** `NOT STARTED — SOURCE REVIEW REQUIRED` (prior screenshots report Sidebar visibility, menu/content overlap, and compressed chat composer; no source-level root cause or verified remediation is recorded in this roadmap yet).
 
 ---
 
