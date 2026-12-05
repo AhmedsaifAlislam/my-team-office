@@ -134,9 +134,15 @@ export async function POST(req: Request) {
       let replyText = '';
       let degraded = false;
 
+      let memoryContext = '';
       try {
         const projectIds = await getAgentProjectIds(member.id);
-        const memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, projectIds }, topic)).context;
+        memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, projectIds }, topic)).context;
+      } catch (memoryError) {
+        console.warn(`[discussions] memory retrieval degraded for ${member.id}`, memoryError);
+      }
+
+      try {
         const result = await generateForAgent({ ...member, memoryContext }, [
           { role: 'user', content: clipText(priorContext, 3000) },
         ]);
