@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { claimBridgeJob, getBridgeToken } from "@/db";
+import { claimBridgeJob } from "@/db";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
 
@@ -18,7 +18,7 @@ export async function POST(
   }
 
   const { id } = await params;
-  const job = claimBridgeJob(id);
+  const job = await claimBridgeJob(id);
   if (!job) {
     return NextResponse.json(
       { ok: false, error: "ALREADY_CLAIMED_OR_NOT_FOUND" },
