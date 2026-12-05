@@ -1,12 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Card, CardHeader, CardTitle, CardContent, Avatar, Input, Textarea, Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/DesignSystem";
 import { Led, Panel } from "@/components/ui/Pixel";
 import type { Message } from "@/lib/types";
 import { cleanMarkdownArtifacts } from "@/lib/chat/cleanMarkdown";
 import { formatEventDateTime } from "@/lib/utils";
+import { getCanonicalAgentId } from "@/lib/team";
 
 interface DiscussionMessage {
   id: string;
@@ -38,6 +40,7 @@ interface UnifiedChatProps {
   initialAgentId?: string;
   onChanged: () => Promise<void> | void;
   onNotify: (text: string, tone?: "ok" | "err") => void;
+  hideSidebarOnMobile?: boolean;
 }
 
 function formatTime(iso: string): string {
@@ -74,7 +77,7 @@ function highlightText(text: string, query: string): React.ReactNode {
     <span>
       {parts.map((part, i) => 
         part.toLowerCase() === query.toLowerCase() 
-          ? <mark key={i} className="bg-yellow-400/30 text-yellow-100 px-0.5 rounded">{part}</mark>
+          ? <mark key={i} className="bg-status-warning-bg text-status-warning-fg px-0.5 rounded">{part}</mark>
           : part
       )}
     </span>
@@ -86,6 +89,7 @@ export function UnifiedChat({
   initialAgentId,
   onChanged,
   onNotify,
+  hideSidebarOnMobile = false,
 }: UnifiedChatProps) {
   const [discussions, setDiscussions] = useState<Map<string, DiscussionMessage[]>>(new Map());
   const [activeDiscussionId, setActiveDiscussionId] = useState<string | null>(null);
@@ -95,9 +99,17 @@ export function UnifiedChat({
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSidebar, setShowSidebar] = useState(true);
+
+  useEffect(() => {
+    const media = window.matchMedia("(max-width: 767px)");
+    const syncSidebar = () => setShowSidebar(!(hideSidebarOnMobile && media.matches));
+    syncSidebar();
+    media.addEventListener("change", syncSidebar);
+    return () => media.removeEventListener("change", syncSidebar);
+  }, [initialAgentId, hideSidebarOnMobile]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
-  const typingAgentRef = useRef<string | null>(null);
+  const [typingAgentId, setTypingAgentId] = useState<string | null>(null);
 
   // Initialize active discussion
   useEffect(() => {
@@ -135,8 +147,8 @@ export function UnifiedChat({
             setMessages(data.messages.map((m: Message) => ({
               id: m.id,
               discussionId: "team",
-              agentId: m.senderId ?? "system",
-              role: m.senderType,
+              agentId: m.senderId ?? (m.senderType === "human" ? "saif-user" : "system"),
+              role: m.senderType === "human" ? "user" : m.senderType === "system" ? "system" : "assistant",
               content: m.content,
               seq: 0,
               createdAt: m.createdAt,
@@ -193,7 +205,7 @@ export function UnifiedChat({
     if (!message || sending) return;
     setSending(true);
     setText("");
-    typingAgentRef.current = targetAgentId;
+    setTypingAgentId(targetAgentId);
 
     try {
       const controller = new AbortController();
@@ -257,7 +269,7 @@ export function UnifiedChat({
       setText(message);
     } finally {
       setSending(false);
-      typingAgentRef.current = null;
+      setTypingAgentId(null);
     }
   }
 
@@ -302,19 +314,19 @@ export function UnifiedChat({
       title="الدردشات"
       subtitle={activeDiscussionId === "team" ? "الفريق" : agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "محادثة"}
       icon="💬"
-      bodyClassName="flex min-h-0 flex-col h-full"
+      bodyClassName="!p-0 flex min-h-0 flex-col h-full"
       actions={
         <Button variant="ghost" size="xs" onClick={() => setShowSidebar(!showSidebar)} className="px-2">
           {showSidebar ? "إخفاء القائمة" : "إظهار القائمة"}
         </Button>
       }
     >
-      <div className="flex-1 flex min-h-0 overflow-hidden">
+      <div className="flex-1 flex min-h-0 min-w-0 overflow-hidden">
         {/* Sidebar - Conversations List */}
         {showSidebar && (
-          <div className="w-72 min-w-72 border-l border-ink-800 bg-ink-950/50 flex flex-col">
+          <div className="w-44 sm:w-56 lg:w-72 min-w-0 max-w-[38%] shrink-0 border-l border-border-primary bg-bg-primary/50 flex flex-col">
             {/* Search Bar */}
-            <div className="p-2 border-b border-ink-800">
+            <div className="p-2 border-b border-border-primary">
               <div className="relative">
                 <input
                   type="text"
@@ -322,15 +334,15 @@ export function UnifiedChat({
                   onChange={handleSearchChange}
                   placeholder="بحث في المحادثات..."
                   className="pixel-input w-full pl-8 pr-8 !text-[10px] !leading-4"
-                  dir="auto"
+                  dir="rtl"
                 />
-                <svg className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-ink-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <svg className="absolute right-2 top-1/2 -translate-y-1/2 w-4 h-4 text-fg-tertiary" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
                 </svg>
                 {searchQuery && (
                   <button
                     onClick={clearSearch}
-                    className="absolute left-2 top-1/2 -translate-y-1/2 text-ink-400 hover:text-ink-200"
+                    className="absolute left-2 top-1/2 -translate-y-1/2 text-fg-secondary hover:text-fg-primary"
                     aria-label="مسح البحث"
                   >
                     <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -352,14 +364,14 @@ export function UnifiedChat({
                     : lastMessage;
 
                 return (
-                  <button
+                  <div
                     key={discId}
-                    onClick={() => setActiveDiscussionId(discId)}
-                    className={`w-full text-right p-2 hover:bg-ink-800/50 transition-colors flex items-start gap-2 ${
-                      isActive ? "bg-ink-700/50" : ""
+                    className={`w-full text-right p-2 hover:bg-bg-tertiary/50 transition-colors flex items-start gap-2 ${
+                      isActive ? "bg-bg-tertiary/50" : ""
                     }`}
                     style={{ borderRight: isActive ? `3px solid ${agent.color}` : "none" }}
                   >
+                    <button type="button" onClick={() => setActiveDiscussionId(discId)} aria-label={`فتح محادثة ${agent.name}`} className="shrink-0">
                     <Avatar
                       size="sm"
                       fallback={agent.name.charAt(0)}
@@ -373,24 +385,25 @@ export function UnifiedChat({
                         }
                       />
                     </Avatar>
+                    </button>
                     <div className="flex-1 min-w-0 text-right">
                       <div className="flex items-center justify-between gap-1">
-                        <span className="font-bold text-[10px] truncate" style={{ color: agent.color }}>
+                        <Link href={`/agent/${getCanonicalAgentId(agent)}`} onClick={(event) => event.stopPropagation()} className="font-bold text-[10px] truncate hover:underline" style={{ color: agent.color }}>
                           {agent.name}
-                        </span>
+                        </Link>
                         {lastTime && (
-                          <span className="text-[8px] text-ink-500 whitespace-nowrap shrink-0">
+                          <span className="text-[8px] text-fg-tertiary whitespace-nowrap shrink-0">
                             {formatTime(lastTime)}
                           </span>
                         )}
                       </div>
                       <div className="flex items-center justify-between gap-1 mt-0.5">
-                        <p className="text-[9px] text-ink-400 truncate leading-tight">
+                        <button type="button" onClick={() => setActiveDiscussionId(discId)} className="w-full text-right text-[9px] text-fg-secondary truncate leading-tight">
                           {searchQuery.trim() 
                             ? <>{highlightText(preview, searchQuery)}</>
                             : preview
                           }
-                        </p>
+                        </button>
                         {unread > 0 && (
                           <Badge variant="success" size="sm" className="shrink-0">
                             {unread}
@@ -398,21 +411,21 @@ export function UnifiedChat({
                         )}
                       </div>
                     </div>
-                  </button>
+                  </div>
                 );
               })}
 
               {/* Team channel */}
               <button
                 onClick={() => setActiveDiscussionId("team")}
-                className={`w-full text-right p-2 hover:bg-ink-800/50 transition-colors flex items-start gap-2 ${
-                  activeDiscussionId === "team" ? "bg-ink-700/50" : ""
+                className={`w-full text-right p-2 hover:bg-bg-tertiary/50 transition-colors flex items-start gap-2 ${
+                  activeDiscussionId === "team" ? "bg-bg-tertiary/50" : ""
                 }`}
               >
                 <Avatar size="sm" fallback="👥" className="ring-2 ring-ink-700" />
                 <div className="flex-1 min-w-0 text-right">
-                  <span className="font-bold text-[10px] text-ink-300">الفريق (عام)</span>
-                  <p className="text-[9px] text-ink-400 truncate mt-0.5">محادثة جماعية مع الجميع</p>
+                  <span className="font-bold text-[10px] text-fg-secondary">الفريق (عام)</span>
+                  <p className="text-[9px] text-fg-secondary truncate mt-0.5">محادثة جماعية مع الجميع</p>
                 </div>
               </button>
             </div>
@@ -420,14 +433,14 @@ export function UnifiedChat({
         )}
 
         {/* Main Chat Area */}
-        <div className="flex-1 flex flex-col min-w-0">
+        <div className="flex-1 flex flex-col min-w-0 min-h-0">
           {/* Chat Header */}
-          <div className="flex items-center gap-2 border-b border-ink-800 px-3 py-2 bg-ink-950/50">
+          <div className="flex shrink-0 items-center gap-2 border-b border-border-primary px-3 py-2 bg-bg-primary/50">
             <div className="flex items-center gap-2">
               {activeDiscussionId === "team" ? (
                 <>
                   <Avatar size="sm" fallback="👥" className="ring-2 ring-ink-700" />
-                  <span className="font-bold text-[11px] text-ink-200">الفريق</span>
+                  <span className="font-bold text-[11px] text-fg-primary">الفريق</span>
                 </>
               ) : (
                 <>
@@ -448,16 +461,16 @@ export function UnifiedChat({
                             }
                           />
                         </Avatar>
-                        <span className="font-bold text-[11px]" style={{ color: agent.color }}>
+                        <Link href={`/agent/${getCanonicalAgentId(agent)}`} className="font-bold text-[11px] hover:underline" style={{ color: agent.color }}>
                           {agent.name}
-                        </span>
+                        </Link>
                       </>
                     ) : null;
                   })()}
                 </>
               )}
             </div>
-            <div className="mr-auto flex items-center gap-2 text-[9px] text-ink-500">
+            <div className="mr-auto flex items-center gap-2 text-[9px] text-fg-tertiary">
               <Led tone="cyan" /> مباشر
               {searchQuery.trim() && (
                 <Badge variant="info" size="sm">
@@ -470,9 +483,9 @@ export function UnifiedChat({
           {/* Messages Area */}
           <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3">
             {loading ? (
-              <p className="py-6 text-center text-[10px] text-ink-500">جارٍ تحميل المحادثة...</p>
+              <p className="py-6 text-center text-[10px] text-fg-tertiary">جارٍ تحميل المحادثة...</p>
             ) : filteredMessages.length === 0 ? (
-              <p className="py-6 text-center text-[10px] text-ink-500">
+              <p className="py-6 text-center text-[10px] text-fg-tertiary">
                 {searchQuery.trim() ? "لا توجد نتائج للبحث" : "ابدأ المحادثة — اكتب رسالة أو اطلب ملخصًا."}
               </p>
             ) : (
@@ -485,7 +498,7 @@ export function UnifiedChat({
                   if (isSystem) {
                     return (
                       <div key={message.id} className="flex justify-center">
-                        <p className="max-w-[92%] rounded-md border border-ink-700 bg-ink-950/70 px-2 py-1 text-center text-[9px] leading-4 text-ink-400">
+                        <p className="max-w-[92%] rounded-md border border-border-primary bg-bg-primary/70 px-2 py-1 text-center text-[9px] leading-4 text-fg-secondary">
                           {cleanMarkdownArtifacts(message.content)}
                         </p>
                       </div>
@@ -501,7 +514,7 @@ export function UnifiedChat({
                   return (
                     <div
                       key={message.id}
-                      className={`flex gap-2 ${isHuman ? "justify-start" : "justify-end"}`}
+                      className={`flex w-full gap-2 ${isHuman ? "justify-start" : "justify-end"}`}
                     >
                       {!isSameSender && isHuman && (
                         <Avatar
@@ -514,8 +527,8 @@ export function UnifiedChat({
                       <div
                         className={`max-w-[80%] rounded-2xl px-3 py-2 ${
                           isHuman
-                            ? "bg-brand-primary/90 text-fg-inverse rounded-tl-none"
-                            : "bg-ink-900 border border-ink-700 rounded-tr-none"
+                            ? "bg-brand-primary/90 text-fg-inverse rounded-tr-none"
+                            : "bg-bg-secondary border border-border-primary rounded-tl-none"
                         }`}
                         style={
                           !isHuman && agent
@@ -531,7 +544,7 @@ export function UnifiedChat({
                             >
                               {isHuman ? "أنت" : agent?.name ?? "وكيل"}
                             </span>
-                            <span className="mr-auto text-[8px] text-ink-500">
+                            <span className="mr-auto text-[8px] text-fg-tertiary">
                               {formatTime(message.createdAt)}
                             </span>
                           </div>
@@ -556,14 +569,14 @@ export function UnifiedChat({
                 })}
 
                 {/* Typing Indicator */}
-                {typingAgentRef.current && (
+                {typingAgentId && (
                   <div className="flex justify-start">
                     {(() => {
-                      const agent = agents.find(a => a.id === typingAgentRef.current);
+                      const agent = agents.find(a => a.id === typingAgentId);
                       return agent ? (
                         <div className="flex gap-2">
                           <Avatar size="sm" fallback={agent.name.charAt(0)} className="flex-shrink-0 mt-0.5" style={{ backgroundColor: agent.color + "20" }} />
-                          <div className="rounded-2xl bg-ink-900 border border-ink-700 rounded-tl-none px-3 py-2" style={{ borderColor: `${agent.color}55` }}>
+                          <div className="rounded-2xl bg-bg-secondary border border-border-primary rounded-tl-none px-3 py-2" style={{ borderColor: `${agent.color}55` }}>
                             <div className="flex items-center gap-1">
                               <span className="text-[9px] font-black" style={{ color: agent.color }}>
                                 {agent.name}
@@ -584,7 +597,7 @@ export function UnifiedChat({
 
           {/* Search Results Navigation */}
           {searchQuery.trim() && filteredMessages.length > 0 && (
-            <div className="border-t border-ink-800 px-3 py-1.5 bg-ink-950/50 flex items-center gap-2 text-[10px] text-ink-400">
+            <div className="border-t border-border-primary px-3 py-1.5 bg-bg-primary/50 flex items-center gap-2 text-[10px] text-fg-secondary">
               <span>نتيجة {filteredMessages.findIndex(m => m.content.toLowerCase().includes(searchQuery.toLowerCase())) + 1} من {filteredMessages.length}</span>
               <Button variant="ghost" size="xs" onClick={() => {
                 // Scroll to next match
@@ -603,8 +616,8 @@ export function UnifiedChat({
           )}
 
           {/* Input Area */}
-          <div className="border-t-2 border-ink-700 p-2 bg-ink-950/50">
-            <div className="flex gap-1.5">
+          <div className="shrink-0 border-t-2 border-border-primary p-2 bg-bg-primary/50">
+            <div className="flex w-full min-w-0 flex-col sm:flex-row items-stretch sm:items-end gap-2">
               <textarea
                 value={text}
                 onChange={(event) => setText(event.target.value)}
@@ -616,7 +629,7 @@ export function UnifiedChat({
                 }}
                 rows={2}
                 placeholder={activeDiscussionId === "team" ? "اكتب للفريق... (Enter للإرسال)" : `اكتب لـ ${agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "الموظف"}... (Enter للإرسال)`}
-                className="pixel-input min-h-[42px] flex-1 resize-none !text-[10px] !leading-5"
+                className="pixel-input min-h-[44px] min-w-0 w-full flex-1 resize-y sm:resize-none !text-sm sm:!text-[10px] !leading-5"
                 dir="auto"
                 disabled={sending}
               />
@@ -626,12 +639,12 @@ export function UnifiedChat({
                 disabled={sending || !text.trim()}
                 variant="primary"
                 size="sm"
-                className="!px-3"
+                className="!px-3 shrink-0 w-full sm:w-auto min-h-[42px] sm:min-w-[72px]"
               >
                 {sending ? "جاري..." : "إرسال"}
               </Button>
             </div>
-            <p className="text-[8px] text-ink-500 mt-1 text-left">Enter للإرسال • Shift+Enter لسطر جديد</p>
+            <p className="text-[8px] text-fg-tertiary mt-1 text-left">Enter للإرسال • Shift+Enter لسطر جديد</p>
           </div>
         </div>
       </div>

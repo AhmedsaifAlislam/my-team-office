@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import Link from "next/link";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -103,6 +104,17 @@ export function DockedChatWindow({
     setSending(true);
     setText("");
     setIsTyping(true);
+    const optimisticId = "local-" + Date.now();
+    const optimisticMessage: DiscussionMessage = {
+      id: optimisticId,
+      discussionId,
+      agentId: "saif-user",
+      role: "user",
+      content: message,
+      seq: 0,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((prev) => [...prev, optimisticMessage]);
 
     try {
       const controller = new AbortController();
@@ -123,27 +135,27 @@ export function DockedChatWindow({
 
         const result = await res.json();
 
-        // Update local messages
-        setMessages(prev => {
-          const newMsgs = [];
-          if (result.human) {
-            newMsgs.push(result.human);
-          }
-          if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId,
-              agentId: agent.id,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
-              seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agent.name,
-              agentColor: agent.color,
-              agentRoleCode: agent.role,
-            });
-          }
-          return [...prev, ...newMsgs];
+        // Replace the optimistic user message with its persisted server version.
+        setMessages((prev) => {
+          const confirmedHuman = result.human
+            ? { ...result.human, role: "user" }
+            : optimisticMessage;
+          const withoutOptimistic = prev.map((item) =>
+            item.id === optimisticId ? confirmedHuman : item
+          );
+          const assistant = result.agent ?? {
+            id: "msg-a-" + Date.now(),
+            discussionId,
+            agentId: agent.id,
+            role: "assistant",
+            content: result.reply ?? "",
+            seq: 0,
+            createdAt: new Date().toISOString(),
+            agentName: agent.name,
+            agentColor: agent.color,
+            agentRoleCode: agent.role,
+          };
+          return [...withoutOptimistic, assistant];
         });
 
         setError(null);
@@ -151,6 +163,7 @@ export function DockedChatWindow({
         clearTimeout(timeoutId);
       }
     } catch (err) {
+      setMessages((prev) => prev.filter((item) => item.id !== optimisticId));
       if (err instanceof Error && err.name === "AbortError") {
         setError("انتهت مهلة الانتظار — لم يستجب الخادم خلال 90 ثانية");
       } else {
@@ -167,19 +180,19 @@ export function DockedChatWindow({
     return (
       <div
         onClick={handleClick}
-        className="w-72 bg-bg-secondary border border-border-primary rounded-t-xl shadow-xl backdrop-blur-md"
+        className="w-72 max-w-[calc(100vw-2rem)] bg-bg-secondary border border-border-primary rounded-t-xl shadow-xl backdrop-blur-md"
         style={{ zIndex }}
       >
         <div className="flex items-center gap-2 px-3 py-2 bg-bg-tertiary border-b border-border-primary rounded-t-xl cursor-pointer">
           <Avatar size="sm" fallback={agent.name.charAt(0)} className="ring-2" style={{ boxShadow: `0 0 0 2px ${agent.color}` }} />
           <div className="flex-1 min-w-0 text-right">
-            <p className="font-bold text-[11px] truncate" style={{ color: agent.color }}>{agent.name}</p>
-            <p className="text-[9px] text-ink-400 truncate">انقر للفتح</p>
+            <Link href={`/agent/${agent.id}`} className="font-bold text-[11px] truncate hover:underline" style={{ color: agent.color }}>{agent.name}</Link>
+            <Link href={`/agent/${agent.id}`} className="text-[9px] text-fg-secondary truncate hover:underline">انقر للفتح • الملف</Link>
           </div>
           <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
           <button
             onClick={(e) => { e.stopPropagation(); onClose(); }}
-            className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"
+            className="w-6 h-6 rounded-full hover:bg-bg-tertiary flex items-center justify-center text-fg-secondary hover:text-fg-primary"
             aria-label="إغلاق"
           >
             <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -194,7 +207,7 @@ export function DockedChatWindow({
   return (
     <div
       onClick={handleClick}
-      className="w-80 max-h-[500px] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
+      className="w-80 max-w-[calc(100vw-2rem)] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
       style={{ zIndex }}
     >
       {/* Header */}
@@ -202,12 +215,13 @@ export function DockedChatWindow({
         <Avatar size="sm" fallback={agent.name.charAt(0)} className="ring-2" style={{ boxShadow: `0 0 0 2px ${agent.color}` }} />
         <div className="flex-1 min-w-0 text-right">
           <p className="font-bold text-[11px] truncate" style={{ color: agent.color }}>{agent.name}</p>
-          <p className="text-[9px] text-ink-400 truncate">{agent.roleTitle}</p>
+          <p className="text-[9px] text-fg-secondary truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
+        <Link href={`/chat?agent=${agent.id}`} className="shrink-0 rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover">فتح الدردشة</Link>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
-          className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"
+          className="w-6 h-6 rounded-full hover:bg-bg-tertiary flex items-center justify-center text-fg-secondary hover:text-fg-primary"
           aria-label="تصغير"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -216,7 +230,7 @@ export function DockedChatWindow({
         </button>
         <button
           onClick={(e) => { e.stopPropagation(); onClose(); }}
-          className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"
+          className="w-6 h-6 rounded-full hover:bg-bg-tertiary flex items-center justify-center text-fg-secondary hover:text-fg-primary"
           aria-label="إغلاق"
         >
           <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -228,9 +242,9 @@ export function DockedChatWindow({
       {/* Messages Area */}
       <div ref={scrollRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto px-3 py-3">
         {loading ? (
-          <p className="py-6 text-center text-[10px] text-ink-500">جارٍ التحميل...</p>
+          <p className="py-6 text-center text-[10px] text-fg-tertiary">جارٍ التحميل...</p>
         ) : messages.length === 0 ? (
-          <p className="py-6 text-center text-[10px] text-ink-500">لا توجد رسائل بعد. ابدأ المحادثة!</p>
+          <p className="py-6 text-center text-[10px] text-fg-tertiary">لا توجد رسائل بعد. ابدأ المحادثة!</p>
         ) : (
           <>
             {messages.map((message, idx) => {
@@ -240,7 +254,7 @@ export function DockedChatWindow({
               if (isSystem) {
                 return (
                   <div key={message.id} className="flex justify-center">
-                    <p className="max-w-[92%] rounded-md border border-ink-700 bg-ink-950/70 px-2 py-1 text-center text-[9px] leading-4 text-ink-400">
+                    <p className="max-w-[92%] rounded-md border border-border-primary bg-bg-primary/70 px-2 py-1 text-center text-[9px] leading-4 text-fg-secondary">
                       {cleanMarkdownArtifacts(message.content)}
                     </p>
                   </div>
@@ -256,7 +270,7 @@ export function DockedChatWindow({
               return (
                 <div
                   key={message.id}
-                  className={`flex gap-2 ${isHuman ? "justify-end" : "justify-start"}`}
+                  className={`flex gap-2 ${isHuman ? "justify-start" : "justify-end"}`}
                 >
                   {!isSameSender && !isHuman && (
                     <Avatar
@@ -270,7 +284,7 @@ export function DockedChatWindow({
                     className={`max-w-[80%] rounded-2xl px-3 py-2 ${
                       isHuman
                         ? "bg-brand-primary/90 text-fg-inverse rounded-tr-none"
-                        : "bg-ink-900 border border-ink-700 rounded-tl-none"
+                        : "bg-bg-secondary border border-border-primary rounded-tl-none"
                     }`}
                     style={
                       !isHuman
@@ -286,7 +300,7 @@ export function DockedChatWindow({
                         >
                           {isHuman ? "أنت" : agent.name}
                         </span>
-                        <span className="ml-auto text-[8px] text-ink-500">
+                        <span className="ml-auto text-[8px] text-fg-tertiary">
                           {formatTime(message.createdAt)}
                         </span>
                       </div>
@@ -312,7 +326,7 @@ export function DockedChatWindow({
               <div className="flex justify-start">
                 <div className="flex gap-2">
                   <Avatar size="xs" fallback={agent.name.charAt(0)} className="flex-shrink-0 mt-0.5" style={{ backgroundColor: agent.color + "20" }} />
-                  <div className="rounded-2xl bg-ink-900 border border-ink-700 rounded-tl-none px-3 py-2" style={{ borderColor: `${agent.color}55` }}>
+                  <div className="rounded-2xl bg-bg-secondary border border-border-primary rounded-tl-none px-3 py-2" style={{ borderColor: `${agent.color}55` }}>
                     <div className="flex items-center gap-1">
                       <span className="text-[9px] font-black" style={{ color: agent.color }}>
                         {agent.name}
@@ -331,13 +345,13 @@ export function DockedChatWindow({
 
       {/* Error Display */}
       {error && (
-        <div className="border-t border-ink-700/50 px-3 py-2 bg-rose-900/20 text-rose-300 text-[10px]">
+        <div className="border-t border-border-primary/50 px-3 py-2 bg-status-error-bg text-status-error-fg text-[10px]">
           {error}
         </div>
       )}
 
       {/* Input Area */}
-      <div className="border-t-2 border-ink-700 p-2 bg-ink-950/50 rounded-b-xl">
+      <div className="border-t-2 border-border-primary p-2 bg-bg-primary/50 rounded-b-xl">
         <div className="flex gap-1.5">
           <textarea
             value={text}

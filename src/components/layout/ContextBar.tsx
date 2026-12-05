@@ -2,14 +2,8 @@
 
 import { useEffect, useState } from 'react';
 import { usePathname } from 'next/navigation';
+import { getRouteInfo } from '@/lib/navigation';
 
-const ZONE_LABELS: Record<string, { label: string; icon: string }> = {
-  '/': { label: 'خارطة المكتب', icon: '🏠' },
-  '/boardroom': { label: 'قاعة الاجتماعات', icon: '🤝' },
-  '/agents': { label: 'الموظفون', icon: '👥' },
-  '/analytics': { label: 'الأداء والتقارير', icon: '📊' },
-  '/agent': { label: 'مساحة العمل', icon: '💼' },
-};
 
 interface AgentContextInfo {
   name: string;
@@ -33,16 +27,7 @@ export function ContextBar() {
     return () => clearInterval(timer);
   }, []);
 
-  // Find matching zone
-  let currentZone = '/';
-  for (const [path, info] of Object.entries(ZONE_LABELS)) {
-    if (pathname === path || (path !== '/' && pathname.startsWith(path))) {
-      currentZone = path;
-      break;
-    }
-  }
-
-  const zoneInfo = ZONE_LABELS[currentZone] || { label: 'غير معروف', icon: '❓' };
+  const zoneInfo = getRouteInfo(pathname);
 
   // On an agent page (/agent/<agentId>), load that agent's live stats
   const agentId = pathname.match(/^\/agent\/([^/]+)/)?.[1] ?? null;
@@ -81,8 +66,8 @@ export function ContextBar() {
   }, [agentId]);
 
   return (
-    <div className="w-full h-[32px] border-b border-border-primary bg-bg-tertiary/50 px-4 flex items-center gap-3 text-[10px]">
-      <div className="flex items-center gap-1.5 font-medium text-fg-tertiary min-w-0">
+    <div className="w-full h-8 min-h-8 border-b border-border-primary bg-bg-tertiary/50 px-2 sm:px-4 flex items-center gap-2 sm:gap-3 text-[10px] overflow-hidden">
+      <div className="flex items-center gap-1.5 font-medium text-fg-tertiary min-w-0 flex-1 overflow-x-auto whitespace-nowrap">
         <span className="uppercase tracking-wider flex-shrink-0">المنطقة الحالية:</span>
         <span className="flex items-center gap-1 text-fg-secondary bg-bg-secondary px-2 py-0.5 rounded flex-shrink-0">
           {zoneInfo.icon} {zoneInfo.label}
@@ -91,7 +76,7 @@ export function ContextBar() {
         {agentId && agentInfo && (
           <>
             <span className="h-3 w-px bg-border-primary mx-1 flex-shrink-0" />
-            <span className="text-fg-secondary font-medium truncate flex-shrink-0">
+            <span className="text-fg-secondary font-medium truncate flex-shrink-0 max-w-[96px]">
               👤 {agentInfo.name}
             </span>
             <span className="flex items-center gap-1 text-fg-tertiary flex-shrink-0">
@@ -104,7 +89,7 @@ export function ContextBar() {
             </span>
             <span className="flex items-center gap-1 text-fg-tertiary flex-shrink-0">
               <span>🤖 موديل:</span>
-              <span className="text-fg-secondary">{agentInfo.modelId}</span>
+              <span className="text-fg-secondary truncate max-w-[100px]">{agentInfo.modelId}</span>
             </span>
           </>
         )}

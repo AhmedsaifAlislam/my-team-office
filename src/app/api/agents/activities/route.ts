@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { agentActivitiesV2 } from "@/db/schema/activities";
+import { activityEvents } from "@/db/schema/events";
 
 export async function GET(req: NextRequest) {
   const agentId = req.nextUrl.searchParams.get("agentId");
@@ -9,31 +9,17 @@ export async function GET(req: NextRequest) {
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 25;
 
   try {
-    const baseQuery = db
+    const events = await db
       .select()
-      .from(agentActivitiesV2)
-      .orderBy(desc(agentActivitiesV2.createdAt))
+      .from(activityEvents)
+      .where(agentId ? eq(activityEvents.agentId, agentId) : undefined)
+      .orderBy(desc(activityEvents.createdAt))
       .limit(limit);
 
-    const rows = agentId
-      ? await baseQuery.where(eq(agentActivitiesV2.agentId, agentId))
-      : await baseQuery;
-
-    const events = rows.map((row) => ({
-      id: row.id,
-      agentId: row.agentId,
-      eventType: row.kind,
-      kind: row.kind,
-      zone: row.zone,
-      summary: row.summary,
-      riskLevel: row.riskLevel,
-      payloadJson: JSON.stringify({ riskLevel: row.riskLevel }),
-      createdAt: row.createdAt,
-    }));
 
     return NextResponse.json({
       ok: true,
-      activities: rows,
+      activities: events,
       events,
     });
   } catch (error) {

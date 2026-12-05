@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useChatDock } from "@/context/ChatDockContext";
 import { DockedChatWindow } from "./DockedChatWindow";
 import type { ChatAgent } from "./UnifiedChat";
@@ -9,8 +9,22 @@ interface ChatDockProps {
   agents: ChatAgent[];
 }
 
-export function ChatDock({ agents }: ChatDockProps) {
+export function ChatDock({ agents: initialAgents }: ChatDockProps) {
+  const [agents, setAgents] = useState<ChatAgent[]>(initialAgents);
   const { openWindows, closeChat, toggleMinimize, bringToFront, openChat } = useChatDock();
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/agents", { cache: "no-store" })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error("team unavailable")))
+      .then((data) => {
+        if (active && Array.isArray(data.agents)) {
+          setAgents(data.agents.map((agent: ChatAgent) => ({ ...agent, role: agent.roleTitle ?? agent.role, title: agent.roleTitle ?? agent.title })));
+        }
+      })
+      .catch(() => undefined);
+    return () => { active = false; };
+  }, []);
 
   // Listen for open-chat-dock events from Sidebar or other components
   useEffect(() => {
@@ -27,7 +41,7 @@ export function ChatDock({ agents }: ChatDockProps) {
   const sortedWindows = [...openWindows].sort((a, b) => a.zIndex - b.zIndex);
 
   return (
-    <div className="fixed bottom-16 left-4 z-50 flex flex-row-reverse gap-2 pointer-events-none">
+    <div className="fixed bottom-10 left-4 right-4 z-50 flex flex-row-reverse items-end gap-2 pointer-events-none overflow-x-auto">
       {sortedWindows.map((window) => {
         const agent = agents.find(a => a.id === window.agentId);
         if (!agent) return null;

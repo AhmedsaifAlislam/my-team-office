@@ -21,20 +21,20 @@ export function StatusBar() {
     : '--:--:--';
 
   return (
-    <footer className="h-[32px] border-t border-border-primary bg-bg-secondary px-4 flex items-center justify-between z-40 fixed bottom-0 left-0 right-0">
-      <div className="flex items-center gap-4 text-[10px] uppercase tracking-wider font-medium">
+    <footer className="h-8 min-h-8 shrink-0 border-t border-border-primary bg-bg-secondary px-2 sm:px-4 flex items-center justify-between gap-2 z-40 overflow-hidden">
+      <div className="flex min-w-0 items-center gap-2 sm:gap-4 text-[9px] sm:text-[10px] uppercase tracking-wider font-medium whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span className="w-1.5 h-1.5 rounded-full bg-success" />
           <span className="text-fg-secondary">خوادم AI: مستقرة</span>
         </div>
-        <div className="h-3 w-px bg-border-primary" />
-        <div className="flex items-center gap-1.5">
+        <div className="hidden md:block h-3 w-px bg-border-primary" />
+        <div className="hidden md:flex items-center gap-1.5">
           <span className="text-fg-tertiary">الموظفون النشطون:</span>
           <span className="text-brand-primary">4</span>
         </div>
       </div>
 
-      <div className="flex items-center gap-4 text-[10px] font-medium text-fg-tertiary">
+      <div className="hidden sm:flex min-w-0 items-center gap-2 sm:gap-4 text-[9px] sm:text-[10px] font-medium text-fg-tertiary whitespace-nowrap">
         <div className="flex items-center gap-1.5">
           <span>قاعدة البيانات:</span>
           <span className="text-fg-secondary">SQLite v3.x</span>

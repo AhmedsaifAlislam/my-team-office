@@ -8,6 +8,13 @@
       "when": 1796120322658,
       "tag": "0000_light_the_call",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796320322658,
+      "tag": "0001_agent_window_preferences",
+      "breakpoints": true
     }
   ]
 }
