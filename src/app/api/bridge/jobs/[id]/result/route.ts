@@ -24,6 +24,9 @@ async function postBridgeJobResult(
   if (!job) {
     return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
   }
+  if (job.status !== "claimed") {
+    return NextResponse.json({ ok: false, error: "BRIDGE_JOB_NOT_CLAIMED", status: job.status }, { status: 409 });
+  }
 
   const body = (await req.json().catch(() => ({}))) as {
     result?: Record<string, unknown>;
@@ -32,7 +35,10 @@ async function postBridgeJobResult(
   const result = body.result ?? {};
   const error = body.error ?? null;
 
-  await completeBridgeJob(id, result, error);
+  const completed = await completeBridgeJob(id, result, error);
+  if (!completed) {
+    return NextResponse.json({ ok: false, error: "BRIDGE_JOB_RESULT_ALREADY_ACCEPTED" }, { status: 409 });
+  }
 
   if (job.type === "erp_inject") {
     await handleInjectionResult(id, result as Parameters<typeof handleInjectionResult>[1]);
