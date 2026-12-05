@@ -560,6 +560,49 @@ async function claimRuntimeEvents(limit = 5) {
   });
 }
 
+async function blockTaskAfterExecutionExhaustion(
+  row: typeof runtimeEventsV2.$inferSelect,
+  reason: string,
+): Promise<void> {
+  if (row.eventType !== 'task_assigned') return;
+  let payload: Record<string, unknown>;
+  try { payload = JSON.parse(row.payloadJson || '{}') as Record<string, unknown>; }
+  catch { return; }
+
+  const taskId = typeof payload.taskId === 'string' ? payload.taskId : '';
+  const assigneeId = typeof payload.assigneeId === 'string' ? payload.assigneeId : '';
+  const assignmentVersion = Number(payload.assignmentVersion);
+  if (!taskId || !assigneeId || !Number.isInteger(assignmentVersion)) return;
+
+  const now = new Date().toISOString();
+  await db.transaction(async (tx) => {
+    const [task] = await tx.update(tasksV2).set({
+      status: 'BLOCKED',
+      nextAction: 'توقفت المحاولة الآلية بعد استنفاد المحاولات؛ راجع سبب الفشل ثم أعد فتح المهمة أو أعد إسنادها',
+      updatedAt: now,
+    }).where(and(
+      eq(tasksV2.id, taskId),
+      eq(tasksV2.assigneeId, assigneeId),
+      eq(tasksV2.assignmentVersion, assignmentVersion),
+      inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+    )).returning();
+    if (!task) return;
+
+    await tx.insert(activityEvents).values({
+      id: `evt-${row.id}-task-dead`,
+      agentId: assigneeId,
+      eventType: 'task_execution_dead_lettered',
+      zone: 'tasks',
+      kind: 'task_execution',
+      summary: `توقفت المهمة بعد فشل التنفيذ الآلي: ${task.title}`,
+      payloadJson: JSON.stringify({ taskId, assigneeId, assignmentVersion, runtimeEventId: row.id, reason }),
+      riskLevel: 'high',
+      correlationId: row.id,
+      createdAt: now,
+    }).onConflictDoNothing();
+  });
+}
+
 async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Promise<void> {
   let leaseOwned = true;
   const renewLease = async () => {
@@ -615,6 +658,9 @@ async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Pr
     const exhausted = row.attempts >= MAX_EVENT_ATTEMPTS;
     const backoffMs = Math.min(15 * 60_000, 30_000 * (2 ** Math.max(0, row.attempts - 1)));
     const lastError = (error instanceof Error ? error.message : String(error)).slice(0, 1200);
+    if (leaseOwned && exhausted && row.eventType === 'task_assigned') {
+      await blockTaskAfterExecutionExhaustion(row, lastError);
+    }
     if (leaseOwned) {
       await db.update(runtimeEventsV2).set({
         status: exhausted ? 'dead' : 'pending',
