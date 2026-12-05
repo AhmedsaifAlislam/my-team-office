@@ -251,18 +251,31 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Keep external actions behind explicit capabilities and approval gates.
 
 **Known findings to resolve**
-- `eventBus.ts` and `autonomousWorker.ts` exist, but the worker still uses a four-minute scheduler and EventBus uses `setInterval`.
-- `executeAutonomousTick()` was reported to execute `ops` and `sultan` concurrently with `Promise.all`; concurrency and isolation must be explicit.
-- `/api/agents/tick` and server instrumentation need a single lifecycle owner.
-- In-memory event delivery is not durable across process restarts; the deployment model must determine whether a persistent queue is required.
+- The previous EventBus delivered only in process memory; a restart could lose events.
+- Multiple app instances could independently start four-minute schedulers and duplicate work.
+- Task, inbox, approval, and proposal mutations did not consistently enqueue durable runtime work.
+- The runtime lacked leases, retry/backoff, dead-letter visibility, and operator retry controls.
+- Serverless deployments need an external scheduling/worker path instead of relying on process timers.
+
+**Implemented in this batch**
+- Add migration 0010_durable_runtime_events.sql and the runtime_events_v2 outbox/queue table with status, attempts, availability, lease, dedupe, error, and completion fields.
+- Replace in-memory event emission as the source of truth with durable enqueueing and dedupe keys.
+- Add atomic claim transactions, 120-second execution leases, bounded batches of five, retry backoff, five-attempt dead-letter handling, and idempotent activity event IDs.
+- Enqueue task-created/task-updated/task-completed events in the same transaction as task changes; helper-created tasks also use the outbox.
+- Enqueue inbox, approval, and proposal lifecycle events transactionally with their source records.
+- Guard runtime initialization and signal handlers across module reloads; unsubscribe handlers on shutdown.
+- Add owner/system queue inspection and audited dead-letter retry endpoints.
+- Add one-shot worker endpoint and timing-safe external runtime token support; configurable internal/external scheduler and worker modes.
+- Keep the four-minute schedule as an intentional business trigger, but persist it as a deduplicated schedule_tick event rather than executing directly from the timer.
 
 **Acceptance evidence (deferred)**
-- Events are processed once logically, with observable retries and no unbounded concurrency.
-- Runtime survives restart/failure without losing or duplicating critical work.
-- Agent actions obey permissions, capability grants, approval requirements, and execution budgets.
+- A claimed event is leased to one worker at a time; expired leases become eligible for retry.
+- Handler side effects use deterministic IDs/on-conflict behavior to avoid duplicate notifications on replay.
+- Queue failures back off and eventually move to dead-letter state; owner/system can inspect and retry them.
+- External deployments can disable internal timers and use authenticated cron calls to enqueue ticks and process queue batches.
+- Exactly-once external side effects are not claimed; handlers must remain idempotent and external adapters need their own idempotency keys.
 
-**Current status:** `ANALYSIS` (partial runtime foundation exists).
-
+**Current status:** IMPLEMENTED (durable outbox/queue, atomic event producers, bounded leased processing, retries/dead-letter, idempotent handlers, runtime lifecycle guards, and external worker controls implemented; deployment-specific configuration and final validation deferred).
 ---
 
 ### Stage 8 — Permissions, approvals, capabilities, and governance
@@ -394,7 +407,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-040 | Memory API was read-only and the schema lacked provenance, expiry, revision, and deletion semantics | 6 | Added memory governance migration, scoped CRUD, audit records, revision snapshots, expiry, and soft deletion |
 | F-041 | Standalone Supabase/pgvector retrieval prototypes were not integrated with the active libSQL runtime | 6 | Added bounded local keyword retrieval; vector/hybrid retrieval remains deferred until deployment capabilities are verified |
 | F-042 | Retrieved memory content could be interpreted as executable prompt instructions | 6, 8 | Memory context is labeled untrusted reference data in direct chat, group discussions, and autonomous ticks |
-| F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |
+| F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |\n| F-044 | Autonomous EventBus was process-memory-only and lost queued work on restart | 7 | Added persistent runtime_events_v2 outbox/queue and restart-safe lease recovery |\n| F-045 | Multi-instance schedulers and worker initialization could duplicate autonomous execution | 7 | Added deduplicated schedule ticks, global initialization guards, bounded atomic claims, and leases |\n| F-046 | Task/inbox/approval/proposal mutations were not consistently connected to runtime handlers | 4, 7 | Added transactional outbox events for those source mutations |\n| F-047 | Runtime failures had no retry/backoff/dead-letter inspection or operator retry path | 7, 10 | Added bounded retry policy, dead-letter state, owner/system inspection, and audited retry endpoint |\n| F-048 | Runtime timers were not configurable for serverless deployment topology | 7 | Added external scheduler/worker modes, one-shot endpoint, and timing-safe runtime token |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
