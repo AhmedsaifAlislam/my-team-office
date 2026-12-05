@@ -3,7 +3,7 @@ import { db, getChannelById, getMessagesByChannel } from "@/db";
 import { activityEvents, channelsV2, messagesV2 } from "@/db/schema";
 import { eq, max } from "drizzle-orm";
 import { generateId } from "@/lib/utils";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
 
 export const dynamic = "force-dynamic";
@@ -62,7 +62,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
 
   try {
