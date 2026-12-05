@@ -319,19 +319,59 @@ export async function createTask(
 }
 
 export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
+  const current = await getTaskById(id);
+  if (!current) return null;
   const now = new Date().toISOString();
-  await db.update(schema.tasksV2).set({ ...data, updatedAt: now }).where(eq(schema.tasksV2.id, id));
-  return getTaskById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.tasksV2)
+      .set({ ...data, updatedAt: now })
+      .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
+      .returning();
+    if (!row) return null;
+    const eventType = row.status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-change-${id}-${now}`,
+      eventType,
+      payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, previousStatus: current.status, status: row.status }),
+      correlationId: id,
+      dedupeKey: `task-helper-change:${id}:${now}`,
+      status: 'pending', attempts: 0, availableAt: now,
+      leaseOwner: null, leaseExpiresAt: null, lastError: null,
+      createdAt: now, updatedAt: now, processedAt: null,
+    }).onConflictDoNothing();
+    return row;
+  });
+  return updated ?? getTaskById(id);
 }
 
 export async function updateTaskStatus(id: string, status: string) {
+  const current = await getTaskById(id);
+  if (!current) return null;
   const now = new Date().toISOString();
   const patch: Record<string, unknown> = { status, updatedAt: now };
-  if (status === 'DONE' || status === 'COMPLETED') {
-    patch.completedAt = now;
-  }
-  await db.update(schema.tasksV2).set(patch).where(eq(schema.tasksV2.id, id));
-  return getTaskById(id);
+  if (status === 'DONE' || status === 'COMPLETED') patch.completedAt = now;
+  else if (current.status === 'DONE' || current.status === 'COMPLETED') patch.completedAt = null;
+
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.tasksV2)
+      .set(patch)
+      .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
+      .returning();
+    if (!row) return null;
+    const eventType = row.status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-task-status-${id}-${now}`,
+      eventType,
+      payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, previousStatus: current.status, status: row.status }),
+      correlationId: id,
+      dedupeKey: `task-helper-status:${id}:${now}`,
+      status: 'pending', attempts: 0, availableAt: now,
+      leaseOwner: null, leaseExpiresAt: null, lastError: null,
+      createdAt: now, updatedAt: now, processedAt: null,
+    }).onConflictDoNothing();
+    return row;
+  });
+  return updated ?? getTaskById(id);
 }
 
 export async function deleteTask(id: string) {
