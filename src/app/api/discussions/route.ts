@@ -21,27 +21,43 @@ export async function GET(req: Request) {
 
   try {
     const allDiscussions = await db.select().from(discussions).orderBy(desc(discussions.createdAt));
-    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
+    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt), asc(messages.seq), asc(messages.id));
     const session = auth.session!;
+    const visibleDiscussionIds = new Set<string>();
 
     if (session.userType === 'owner' || session.userType === 'system') {
-      return NextResponse.json({ discussions: allDiscussions, messages: allMessages });
+      for (const discussion of allDiscussions) visibleDiscussionIds.add(discussion.id);
+    } else {
+      if (session.userType !== 'agent') {
+        return NextResponse.json({ ok: false, error: 'DISCUSSION_ACCESS_FORBIDDEN' }, { status: 403 });
+      }
+      const canonicalAgentId = await requireCanonicalAgentId(session.userId);
+      for (const discussion of allDiscussions) {
+        if (discussion.initiatorId === canonicalAgentId) visibleDiscussionIds.add(discussion.id);
+      }
+      for (const message of allMessages) {
+        if (message.agentId === canonicalAgentId) visibleDiscussionIds.add(message.discussionId);
+      }
     }
 
-    const canonicalAgentId = await requireCanonicalAgentId(session.userId);
-    const visibleDiscussionIds = new Set(
-      allDiscussions
-        .filter((discussion) => discussion.initiatorId === canonicalAgentId)
-        .map((discussion) => discussion.id),
-    );
-    for (const message of allMessages) {
-      if (message.agentId === canonicalAgentId) visibleDiscussionIds.add(message.discussionId);
-    }
+    const visibleMessages = allMessages.filter((message) => visibleDiscussionIds.has(message.discussionId));
+    const visibleDiscussions = allDiscussions
+      .filter((discussion) => visibleDiscussionIds.has(discussion.id))
+      .map((discussion) => {
+        const threadMessages = visibleMessages.filter((message) => message.discussionId === discussion.id);
+        const participantIds = new Set<string>([discussion.initiatorId]);
+        for (const message of threadMessages) {
+          if (message.agentId) participantIds.add(message.agentId);
+        }
+        return {
+          ...discussion,
+          title: discussion.title || discussion.topic,
+          participants: [...participantIds].join(','),
+          messageCount: threadMessages.length,
+        };
+      });
 
-    return NextResponse.json({
-      discussions: allDiscussions.filter((discussion) => visibleDiscussionIds.has(discussion.id)),
-      messages: allMessages.filter((message) => visibleDiscussionIds.has(message.discussionId)),
-    });
+    return NextResponse.json({ discussions: visibleDiscussions, messages: visibleMessages });
   } catch (error) {
     return NextResponse.json({ error: 'فشل جلب النقاشات', details: String(error) }, { status: 500 });
   }
@@ -53,18 +69,29 @@ export async function POST(req: Request) {
 
   try {
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
-    const topic = normalizeUserInput(body.topic, 500);
-    if (!topic) return NextResponse.json({ error: 'موضوع النقاش مطلوب' }, { status: 400 });
+    const title = normalizeUserInput(body.title ?? body.topic, 160);
+    const topic = normalizeUserInput(body.topic ?? body.title, 500);
+    if (!title || !topic) return NextResponse.json({ error: 'عنوان وموضوع النقاش مطلوبان' }, { status: 400 });
 
-    const participantIds = Array.isArray(body.participantIds)
-      ? body.participantIds.filter((value): value is string => typeof value === 'string')
-      : [];
+    const rawParticipants = Array.isArray(body.participants)
+      ? body.participants
+      : Array.isArray(body.participantIds)
+        ? body.participantIds
+        : [];
+    const requestedIds = [...new Set(rawParticipants
+      .filter((value): value is string => typeof value === 'string' && value.trim())
+      .map((value) => value.trim()))];
+    if (requestedIds.length > 6) {
+      return NextResponse.json({ error: 'الحد الأقصى للمشاركين ستة موظفين' }, { status: 400 });
+    }
+
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
-    let selectedAgents = (
-      participantIds.length > 0
-        ? team.filter((agent) => participantIds.includes(agent.id))
-        : team
-    ).slice(0, 6);
+    let selectedAgents = requestedIds.length
+      ? requestedIds.map((id) => team.find((agent) => agent.id === id)).filter((agent): agent is (typeof team)[number] => Boolean(agent))
+      : team.slice(0, 6);
+    if (selectedAgents.length !== requestedIds.length && requestedIds.length) {
+      return NextResponse.json({ error: 'أحد المشاركين المحددين غير موجود' }, { status: 422 });
+    }
 
     const session = auth.session!;
     const requesterAgentId = session.userType === 'agent'
@@ -74,8 +101,7 @@ export async function POST(req: Request) {
       const requester = team.find((agent) => agent.id === requesterAgentId);
       if (requester) selectedAgents = [requester, ...selectedAgents].slice(0, 6);
     }
-
-    if (selectedAgents.length === 0) {
+    if (!selectedAgents.length) {
       return NextResponse.json({ error: 'لا يوجد موظفون مشاركون' }, { status: 400 });
     }
 
@@ -86,45 +112,32 @@ export async function POST(req: Request) {
       ? body.locationZone
       : 'boardroom';
     const actorRole = session.userType === 'agent' ? 'agent' : session.userType === 'system' ? 'system' : 'user';
-    const actorAgentId = requesterAgentId;
     const initiatorId = requesterAgentId ?? selectedAgents[0].id;
     const userMessageId = generateId('msg');
-
-    await db.transaction(async (tx) => {
-      await tx.insert(discussions).values({
-        id: discussionId,
-        topic,
-        contextSource: typeof body.contextSource === 'string' ? body.contextSource : 'saif_prompt',
-        locationZone: zone,
-        status: 'open',
-        currentPhase: 'proposal',
-        initiatorId,
-        createdAt: now,
-        updatedAt: now,
-      });
-      await tx.insert(messages).values({
-        id: userMessageId,
-        discussionId,
-        agentId: actorAgentId,
-        role: actorRole,
-        replyToMessageId: null,
-        phase: 'proposal',
-        stance: 'proposal',
-        content: topic,
-        risksFound: '[]',
-        seq: 0,
-        createdAt: now,
-      });
-    });
+    const userMessage = {
+      id: userMessageId,
+      discussionId,
+      agentId: requesterAgentId,
+      role: actorRole,
+      replyToMessageId: null,
+      phase: 'proposal',
+      stance: 'proposal',
+      content: topic,
+      risksFound: '[]',
+      seq: 0,
+      createdAt: now,
+    };
 
     const threadLog: Array<{ speaker: string; role: string; text: string }> = [];
+    const pendingMessages: Array<typeof messages.$inferInsert> = [];
     let previousMessageId: string | null = userMessageId;
-    let seq = 0;
+    let sequence = 0;
 
     for (const member of selectedAgents) {
       const priorContext = threadLog.length === 0
-        ? `الموضوع المطروح للنقاش النقدي: "${topic}". قدم تقييمك من زاوية دورك، اذكر الثغرات أو المخاطر الواقعية، ثم اقترح خطوة عملية.`
+        ? `عنوان النقاش: "${title}"\nالموضوع المطروح للنقاش النقدي: "${topic}". قدم تقييمك من زاوية دورك، اذكر الثغرات أو المخاطر الواقعية، ثم اقترح خطوة عملية.`
         : [
+            `عنوان النقاش: "${title}"`,
             `الموضوع: "${topic}"`,
             'آراء الزملاء السابقة في الجلسة:',
             ...threadLog.map((item) => `- ${item.speaker} (${item.role}): ${item.text}`),
@@ -133,11 +146,14 @@ export async function POST(req: Request) {
 
       let replyText = '';
       let degraded = false;
-
       let memoryContext = '';
       try {
         const projectIds = await getAgentProjectIds(member.id);
-        memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, projectIds }, topic)).context;
+        memoryContext = (await retrieveAgentMemories(
+          { agentId: member.id, isOwner: false, projectIds },
+          priorContext,
+          { limit: 6, maxChars: 2400 },
+        )).context;
       } catch (memoryError) {
         console.warn(`[discussions] memory retrieval degraded for ${member.id}`, memoryError);
       }
@@ -159,11 +175,9 @@ export async function POST(req: Request) {
       }
 
       const msgId = generateId('msg');
-      seq += 1;
+      sequence += 1;
       const stance = threadLog.length === 0 ? 'proposal' : 'critique';
-      const createdAt = new Date().toISOString();
-
-      await db.insert(messages).values({
+      pendingMessages.push({
         id: msgId,
         discussionId,
         agentId: member.id,
@@ -173,8 +187,8 @@ export async function POST(req: Request) {
         stance,
         content: replyText,
         risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
-        seq,
-        createdAt,
+        seq: sequence,
+        createdAt: new Date().toISOString(),
       });
 
       previousMessageId = msgId;
@@ -182,22 +196,41 @@ export async function POST(req: Request) {
     }
 
     const completedAt = new Date().toISOString();
+    const discussionRow = {
+      id: discussionId,
+      title,
+      topic,
+      contextSource: typeof body.contextSource === 'string' ? body.contextSource.slice(0, 120) : 'saif_prompt',
+      locationZone: zone,
+      status: 'open',
+      currentPhase: 'proposal',
+      initiatorId,
+      createdAt: now,
+      updatedAt: completedAt,
+    };
+
     await db.transaction(async (tx) => {
-      await tx.update(discussions).set({ updatedAt: completedAt }).where(eq(discussions.id, discussionId));
+      await tx.insert(discussions).values(discussionRow);
+      await tx.insert(messages).values([userMessage, ...pendingMessages]);
       await tx.insert(activityEvents).values({
         id: generateId('evt'),
         agentId: requesterAgentId,
         eventType: 'discussion_created',
         zone,
-        summary: `جلسة نقاش حول "${topic}" بمشاركة ${selectedAgents.length} موظفين`,
-        payloadJson: JSON.stringify({ discussionId, participants: selectedAgents.map((agent) => agent.id) }),
+        summary: `جلسة نقاش "${title}" بمشاركة ${selectedAgents.length} موظفين`,
+        payloadJson: JSON.stringify({ discussionId, title, participants: selectedAgents.map((agent) => agent.id) }),
         createdAt: completedAt,
       });
     });
 
-    return NextResponse.json({ discussionId, messages: threadLog }, { status: 201 });
+    const discussion = {
+      ...discussionRow,
+      participants: selectedAgents.map((agent) => agent.id).join(','),
+      messageCount: 1 + threadLog.length,
+    };
+    return NextResponse.json({ ok: true, discussion, discussionId, messages: threadLog }, { status: 201 });
   } catch (error) {
     console.error('[discussions] create failed', error);
-    return NextResponse.json({ error: 'فشل تشغيل جلسة النقاش', details: String(error) }, { status: 500 });
+    return NextResponse.json({ ok: false, error: 'فشل تشغيل جلسة النقاش', details: String(error) }, { status: 500 });
   }
 }
