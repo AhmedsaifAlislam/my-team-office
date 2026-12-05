@@ -1,9 +1,25 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { lt } from 'drizzle-orm';
 import { db } from '@/db';
 import { requestMetricsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 
 type ApiHandler = (request: NextRequest, ...args: any[]) => Promise<NextResponse>;
+
+const globalForMetrics = globalThis as typeof globalThis & { __requestMetricsPrunedAt?: number };
+const METRIC_RETENTION_DAYS = 30;
+
+async function pruneOldMetrics() {
+  const now = Date.now();
+  if (now - (globalForMetrics.__requestMetricsPrunedAt ?? 0) < 6 * 60 * 60 * 1000) return;
+  globalForMetrics.__requestMetricsPrunedAt = now;
+  const cutoff = new Date(now - METRIC_RETENTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  try {
+    await db.delete(requestMetricsV2).where(lt(requestMetricsV2.createdAt, cutoff));
+  } catch {
+    console.error(JSON.stringify({ level: 'warn', event: 'request_metric_retention_failed' }));
+  }
+}
 
 function normalizeRoute(pathname: string): string {
   const parts = pathname.split('/');
@@ -32,6 +48,7 @@ async function persistMetric(input: {
       ...input,
       createdAt: new Date().toISOString(),
     });
+    await pruneOldMetrics();
   } catch {
     // Telemetry must never turn a successful application response into a failure.
     console.error(JSON.stringify({
