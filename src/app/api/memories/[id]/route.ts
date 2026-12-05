@@ -3,7 +3,7 @@ import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { getMemoryById, parseTags, updateMemoryRecord, MEMORY_KINDS } from '@/lib/memory/service';
 import { canWriteMemory, resolveMemoryActorContext } from '@/lib/memory/access';
 
-function parseTags(value: unknown): string[] | null {
+function parseTagsInput(value: unknown): string[] | null {
   const values = Array.isArray(value)
     ? value
     : typeof value === 'string'
@@ -53,7 +53,7 @@ export async function PATCH(
 
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const patch: {
-      kind?: typeof MEMORY_KINDS[number];
+      kind?: (typeof MEMORY_KINDS)[number];
       content?: string;
       importance?: number;
       tags?: string[];
@@ -62,10 +62,10 @@ export async function PATCH(
     } = {};
 
     if (body.kind !== undefined) {
-      if (typeof body.kind !== 'string' || !MEMORY_KINDS.includes(body.kind as typeof MEMORY_KINDS[number])) {
+      if (typeof body.kind !== 'string' || !MEMORY_KINDS.includes(body.kind as (typeof MEMORY_KINDS)[number])) {
         return NextResponse.json({ ok: false, error: 'INVALID_MEMORY_KIND' }, { status: 400 });
       }
-      patch.kind = body.kind as typeof MEMORY_KINDS[number];
+      patch.kind = body.kind as (typeof MEMORY_KINDS)[number];
     }
     if (body.content !== undefined) {
       if (typeof body.content !== 'string' || !body.content.trim() || body.content.length > 5000 || containsCredentialLikeText(body.content)) {
@@ -81,7 +81,7 @@ export async function PATCH(
       patch.importance = importance;
     }
     if (body.tags !== undefined) {
-      const tags = parseTags(body.tags);
+      const tags = parseTagsInput(body.tags);
       if (!tags) return NextResponse.json({ ok: false, error: 'INVALID_MEMORY_TAGS' }, { status: 400 });
       patch.tags = tags;
     }
