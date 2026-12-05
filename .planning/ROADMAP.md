@@ -80,6 +80,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - One database access layer and one configured database target; eliminate runtime use of the legacy `better-sqlite3` layer only after all callers and data are safely migrated.
 - One canonical activity/event data model; reconcile `activity_events_v2` and `agent_activities_v2`, including producer/consumer consistency, event kind, risk, and correlation metadata.
 - Canonical schemas and migrations for tasks, windows, discussions/messages, memories, inbox/orders/approvals, audit, usage, settings, and bridge jobs as required by actual code usage.
+- Align human/agent/system discussion actor representation with foreign keys; never create synthetic human agent IDs to satisfy schema constraints.
 - Standardize repository/service boundaries, API response shapes, validation, error handling, pagination, and timestamps.
 - Make migrations ordered, idempotent where possible, environment-aware, and reversible or recoverable.
 - Audit every remaining import and API caller before removing compatibility adapters.
@@ -89,6 +90,8 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - P1 reports a canonical Drizzle/libSQL layer and compatibility helpers, but the migration/copy path is not yet proven safe for separate legacy and canonical database files.
 - P1 added new tables and migrations; schema/migration alignment and the migration journal need source review.
 - `discussion_messages_v2` Drizzle schema included `role` and `seq` while the initial SQL migration did not; migration `0005` now adds both columns.
+- Human chat messages were written with synthetic `agent_id='saif-user'` despite the agent foreign key; migration `0006` makes the actor nullable and converts old synthetic IDs to role-based human actors.
+- Discussion, private channel, and agent-memory read paths did not consistently enforce participant/owner scope; scope checks are now applied at the API boundary.
 - Canonical and legacy activity history must be copied after canonical agents exist; migration `0001` no longer assumes the legacy activity table exists in the target database.
 - Window upsert code targeted `(id, user_id)` even though only `id` is unique; bridge/window mutation handlers also relied on a better-sqlite3-style `changes` result instead of libSQL `RETURNING` rows.
 - Some bridge job API handlers returned unresolved promises instead of awaited data.
@@ -99,7 +102,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - All data models and migrations agree; old data is accounted for.
 - All API callers use canonical contracts; compatibility shims are explicitly documented and have removal criteria.
 
-**Current status:** `IMPLEMENTED` (DB/schema and bridge/window contract corrections are in this batch; further service-boundary and consumer reconciliation remains; validation deferred).
+**Current status:** `IMPLEMENTED` (migration and API contract corrections are in this batch; service-boundary and consumer reconciliation remains; validation deferred).
 
 ---
 
@@ -182,7 +185,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Direct/group chat works from all entry points with consistent persisted history.
 - No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
 
-**Current status:** `ANALYSIS` (partial implementation exists).
+**Current status:** `IMPLEMENTED` (human actor schema and chat persistence/rendering corrections are in place; full chat regression and cross-entry-point validation deferred).
 
 ---
 
@@ -209,7 +212,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `NOT STARTED` (full integration and governance not yet inventoried).
+**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
 
 ---
 
@@ -267,7 +270,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `ANALYSIS` (P0 implementation reported; capability/runtime integration outstanding).
+**Current status:** `IMPLEMENTED` (owner login hardening and discussion/channel/memory authorization corrections are in place; full permission matrix and capability/runtime integration remain outstanding; validation deferred).
 
 ---
 
@@ -357,6 +360,9 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-022 | Bridge claim and window PATCH/DELETE checked `.changes`, not the libSQL/Drizzle returned rows | 2, 7, 9 | Switched mutation detection to `RETURNING` results |
 | F-023 | `discussion_messages_v2` runtime schema had `role` and `seq` columns missing from initial SQL migration | 2, 5 | Added migration `0005_discussion_message_contract.sql` |
 | F-024 | Owner login used the predictable default password `sultan` and direct string comparison | 1, 8 | Removed fallback credential, added timing-safe comparison and production secret configuration guard |
+| F-025 | Human chat messages used synthetic `saif-user` agent IDs despite a mandatory agent foreign key | 2, 5 | Added nullable actor identity, explicit role, and a forward rebuild migration preserving historical rows |
+| F-026 | Discussion APIs exposed all threads/messages to any session with generic state-read permission | 5, 8 | Lists, reads, and writes are scoped to owner/system or actual discussion participants |
+| F-027 | Channel message and agent-memory reads lacked consistent participant/private-memory isolation | 5, 6, 8 | Added channel membership and per-agent memory scope enforcement |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -437,3 +443,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 1 implementation batch: separated legacy SQLite source reads from canonical `DATABASE_URL` writes; made the copy resumable and non-destructive; normalized legacy role aliases; changed unknown-role resolution to zero permissions; added local target backups, remote-backup acknowledgement, and a production migration opt-in. No migrations or tests were run.
 - **2026-12-05:** Stage 2 implementation batch: expanded migration copy coverage to canonical workforce, desks, discussions, discussion messages, proposals, window preferences, windows, and both activity streams; aligned discussion-message SQL schema; fixed invalid window conflict targets and ownership-safe upserts; made bridge claims atomic with `RETURNING`; awaited bridge API reads/claims. Validation remains deferred.
 - **2026-12-05:** Additional security correction: removed the hardcoded owner login password, introduced timing-safe password comparison, and required a strong explicit session secret in Production. Validation remains deferred.
+- **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
