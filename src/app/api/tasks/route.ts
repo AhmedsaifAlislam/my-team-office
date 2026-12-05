@@ -3,7 +3,7 @@ import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
@@ -14,7 +14,7 @@ function nowIso(): string {
 function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    session.permissions.includes(Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
 }
 
 async function actorContext(session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -106,8 +106,10 @@ export async function POST(req: NextRequest) {
     const priority = body.priority === undefined ? 'medium' : body.priority;
     if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
 
-    const dueAt = normalizeDueAt(body.dueAt);
-    if (dueAt === undefined) return NextResponse.json({ ok: false, error: 'INVALID_DUE_DATE' }, { status: 400 });
+    const dueAt = body.dueAt === undefined ? null : normalizeDueAt(body.dueAt);
+    if (body.dueAt !== undefined && dueAt === undefined) {
+      return NextResponse.json({ ok: false, error: 'INVALID_DUE_DATE' }, { status: 400 });
+    }
     for (const field of ['description', 'project', 'evidence', 'nextAction'] as const) {
       if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
         return NextResponse.json({ ok: false, error: `INVALID_${field.toUpperCase()}` }, { status: 400 });
