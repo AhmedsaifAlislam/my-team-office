@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, inArray, type SQL } from 'drizzle-orm';
+import { and, desc, eq, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { agentJobsV2 } from '@/db/schema';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
