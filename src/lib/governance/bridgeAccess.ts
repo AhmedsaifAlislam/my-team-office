@@ -13,7 +13,7 @@ export async function authorizeBridgeJobAccess(
   jobType: string,
 ): Promise<NextResponse | null> {
   const bridge = await verifyBridgeTokenHeader(req);
-  let agentId: string | null = null;
+  let agentId: string;
   let actor = 'bridge:ops';
 
   if (bridge.valid) {
