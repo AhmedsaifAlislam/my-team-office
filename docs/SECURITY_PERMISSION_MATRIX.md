@@ -71,7 +71,7 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | `/api/runtime/events` | GET | Fresh `CAN_TRIGGER_AUTONOMOUS` + owner/system | — | Runtime queue inspection |
 | `/api/runtime/events/[id]/retry` | POST | Fresh `CAN_TRIGGER_AUTONOMOUS` + owner/system | — | Dead-letter retry audited |
 | `/api/events` | GET | Fresh `CAN_READ_STATE` + own activity scope | Fresh `CAN_MANAGE_AGENTS` for cross-agent reads | |
-| `/api/settings` | GET | Fresh `CAN_MANAGE_SETTINGS` | — | |
+| `/api/settings` | GET | Fresh `CAN_MANAGE_SETTINGS` + owner/system | — | Returns Bridge token; owner/system-only |
 | `/api/settings` | POST | Fresh `CAN_MANAGE_SETTINGS` | `settings.manage` / `settings/*` | |
 | `/api/state` | GET | Fresh `CAN_READ_STATE` | — | |
 | `/api/windows` | GET | Fresh `CAN_READ_STATE` | `windows.read` / `windows/*` | User namespace is canonical |
