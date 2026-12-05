@@ -52,7 +52,7 @@ export async function enqueueAgentJob(input: EnqueueAgentJobInput): Promise<Agen
   const [existing] = await db.select().from(agentJobsV2)
     .where(eq(agentJobsV2.idempotencyKey, idempotencyKey)).limit(1);
   if (!existing) throw new Error('JOB_IDEMPOTENCY_LOOKUP_FAILED');
-  if (existing.kind !== input.kind || existing.taskId !== (input.taskId ?? null) || existing.agentId !== (input.agentId ?? null)) {
+  if (existing.kind !== input.kind || existing.eventType !== (input.eventType ?? null) || existing.taskId !== (input.taskId ?? null) || existing.agentId !== (input.agentId ?? null)) {
     throw new Error('JOB_IDEMPOTENCY_KEY_CONFLICT');
   }
   return existing;
