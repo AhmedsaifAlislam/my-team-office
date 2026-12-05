@@ -15,7 +15,12 @@ const globalForDb = globalThis as unknown as {
 
 function createDrizzleClient() {
   const url = process.env.DATABASE_URL || 'file:./data/office.db';
-  const client = createClient({ url });
+  const authToken = process.env.DATABASE_AUTH_TOKEN?.trim();
+  const isRemote = !url.startsWith('file:') && url !== ':memory:';
+  if (isRemote && process.env.NODE_ENV === 'production' && !authToken) {
+    throw new Error('DATABASE_AUTH_TOKEN is required for a remote production DATABASE_URL.');
+  }
+  const client = createClient({ url, ...(authToken ? { authToken } : {}) });
   return drizzle(client, { schema });
 }
 
