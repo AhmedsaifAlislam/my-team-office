@@ -124,7 +124,7 @@ The migration command also runs the legacy data-copy step. The example DATABASE_
 - [ ] order_review requires orders.approve for the exact order ID.
 - [ ] erp_injection is at least high risk; low/medium under-classification is rejected or escalated at creation.
 - [ ] Unknown approval types and missing order IDs are denied.
-- [ ] Verify risk TTLs: low 7 days, medium 72 hours, high 24 hours, critical 4 hours.
+- [ ] Apply migration 0015_approval_expiry; confirm existing rows and legacy approvals copied after migrations receive minimum risk and expiry.\n- [ ] Verify risk TTLs: low 7 days, medium 72 hours, high 24 hours, critical 4 hours.
 - [ ] Verify explicit expiry cannot exceed the maximum TTL for its risk class.
 - [ ] Expired approvals transition to expired and enqueue one deduplicated runtime event.
 - [ ] Concurrent approve/reject requests produce exactly one successful pending-to-decision transition.
