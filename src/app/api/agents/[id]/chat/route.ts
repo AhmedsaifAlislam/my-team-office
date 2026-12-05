@@ -214,7 +214,7 @@ export async function POST(
         initiatorId: agent.id,
         createdAt: now,
         updatedAt: now,
-      });
+      }).onConflictDoNothing();
     } else if (existingDiscussion[0].initiatorId !== agent.id) {
       return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
