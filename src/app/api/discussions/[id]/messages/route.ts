@@ -2,11 +2,15 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, desc, max } from 'drizzle-orm';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const { id } = await params;
     const body = await req.json();

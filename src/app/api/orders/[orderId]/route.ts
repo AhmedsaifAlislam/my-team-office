@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getOrder, updateOrder } from "@/lib/db";
-import { Order } from "@/lib/types";
+import { getOrderById, updateOrder } from "@/db";
+import { OrderV2 } from "@/db/schema/orders";
+import { requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -8,22 +9,25 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
-  const { orderId } = await params;
-  const body = (await req.json().catch(() => ({}))) as Partial<Order>;
+  const auth = requirePermission(req as any, Permission.CAN_INJECT);
+  if (!auth.authorized) return auth.response!;
 
-  const order = getOrder(orderId);
+  const { orderId } = await params;
+  const body = (await req.json().catch(() => ({}))) as Partial<OrderV2>;
+
+  const order = await getOrderById(orderId);
   if (!order) {
     return NextResponse.json({ ok: false, error: "Order not found" }, { status: 404 });
   }
 
   // Only allow updating specific fields
-  const patch: Partial<Order> = {
+  const patch: Partial<OrderV2> = {
     autoApprove: typeof body.autoApprove === "boolean" ? body.autoApprove : order.autoApprove,
     // Add other allowed fields here if needed
   };
 
-  updateOrder(orderId, patch);
-  const updated = getOrder(orderId);
+  await updateOrder(orderId, patch);
+  const updated = await getOrderById(orderId);
 
   return NextResponse.json({ ok: true, order: updated });
 }

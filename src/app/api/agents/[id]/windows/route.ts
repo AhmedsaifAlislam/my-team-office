@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -10,7 +11,10 @@ type WindowPreferenceInput = {
   collapsed: boolean;
 };
 
-export async function GET(_req: Request, context: { params: Promise<{ id: string }> }) {
+export async function GET(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const { id: agentId } = await context.params;
     const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
@@ -28,6 +32,9 @@ export async function GET(_req: Request, context: { params: Promise<{ id: string
 }
 
 export async function PUT(req: Request, context: { params: Promise<{ id: string }> }) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const { id: agentId } = await context.params;
     const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);

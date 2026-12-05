@@ -29,7 +29,7 @@ for (const order of orders) {
   console.log("CAS:", order.erpOrderId);
   console.log("phone:", order.phone);
   console.log("score:", scoreOrder(order));
-  console.log("conflicts:", detectConflicts(order));
+  console.log("conflicts:", await detectConflicts(order));
 }
 
 const phoneSample = `رقم البلاغ: CAS1234567890

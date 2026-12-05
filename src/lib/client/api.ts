@@ -97,12 +97,15 @@ export const api = {
       body: JSON.stringify({ orderId }),
     }),
 
-  chat: (input: { agentId: string; channelId: string; message: string }, signal?: AbortSignal) =>
-    request<{ ok: true; human: Message; agent: Message }>("/api/chat", {
-      method: "POST",
-      body: JSON.stringify(input),
-      signal,
-    }),
+  chat: (input: { agentId: string; channelId?: string; message: string }, signal?: AbortSignal) =>
+    request<{ ok: true; human: Message; agent: Message }>(
+      `/api/agents/${encodeURIComponent(input.agentId)}/chat`,
+      {
+        method: "POST",
+        body: JSON.stringify({ message: input.message, channelId: input.channelId }),
+        signal,
+      },
+    ),
 
   messages: (channelId: string) =>
     request<{ ok: true; messages: Message[] }>(

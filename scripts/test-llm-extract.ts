@@ -64,7 +64,7 @@ async function main() {
 
   const score = scoreOrder(order);
   console.log("score:", score);
-  console.log("conflicts:", detectConflicts(order));
+  console.log("conflicts:", await detectConflicts(order));
   assert(score.confidence >= 0.85, `الثقة عالية (${score.confidence})`);
 }
 

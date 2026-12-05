@@ -3,8 +3,12 @@ import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { proposals } from '@/db/schema';
 import crypto from 'node:crypto';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const rows = await db.select().from(proposals).orderBy(desc(proposals.createdAt));
     return NextResponse.json({ ok: true, proposals: rows });
@@ -17,6 +21,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const body = (await req.json()) as {
       discussionId?: string;
@@ -64,6 +71,9 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const body = (await req.json()) as {
       id?: string;

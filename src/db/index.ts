@@ -2,6 +2,12 @@ import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import { eq, desc, asc, and, or, sql } from 'drizzle-orm';
+import crypto from 'node:crypto';
+import type {
+  MaintenanceResult,
+  Order as OrderShape,
+  OrderStatus,
+} from '../lib/types';
 
 const globalForDb = globalThis as unknown as {
   __drizzleClient?: ReturnType<typeof drizzle>;
@@ -46,9 +52,13 @@ export async function createAgent(data: schema.NewAgent) {
   return agent;
 }
 
-export async function updateAgent(id: string, data: Partial<schema.NewAgent>) {
+export async function updateAgent(
+  id: string,
+  data: Partial<schema.NewAgent> & { currentTask?: string | null }
+) {
   const now = new Date().toISOString();
-  await db.update(schema.agents).set({ ...data, updatedAt: now }).where(eq(schema.agents.id, id));
+  const { currentTask: _currentTask, ...patch } = data;
+  await db.update(schema.agents).set({ ...patch, updatedAt: now }).where(eq(schema.agents.id, id));
   return getAgentById(id);
 }
 
@@ -161,7 +171,7 @@ export async function getMessagesByDiscussionId(discussionId: string) {
     .orderBy(asc(schema.discussionMessages.createdAt));
 }
 
-export async function createMessage(data: schema.NewDiscussionMessage) {
+export async function createDiscussionMessage(data: schema.NewDiscussionMessage) {
   const now = new Date().toISOString();
   const message = { ...data, createdAt: now };
   await db.insert(schema.discussionMessages).values(message);
@@ -237,8 +247,742 @@ export async function createEvent(data: schema.NewActivityEvent) {
 // Migration runner
 // ============================================
 
-export async function runMigrations() {
-  // This will be called from a script
-  const { migrate } = await import('drizzle-orm/libsql/migrator');
-  await migrate(db, { migrationsFolder: './drizzle' });
+// ============================================
+// Tasks Helpers
+// ============================================
+
+export async function getAllTasks() {
+  return db.select().from(schema.tasksV2).orderBy(desc(schema.tasksV2.createdAt));
+}
+
+export async function getTaskById(id: string) {
+  const result = await db.select().from(schema.tasksV2).where(eq(schema.tasksV2.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function getTasksByAssignee(assigneeId: string) {
+  return db
+    .select()
+    .from(schema.tasksV2)
+    .where(eq(schema.tasksV2.assigneeId, assigneeId))
+    .orderBy(desc(schema.tasksV2.createdAt));
+}
+
+export async function getTasksByStatus(status: string) {
+  return db
+    .select()
+    .from(schema.tasksV2)
+    .where(eq(schema.tasksV2.status, status))
+    .orderBy(desc(schema.tasksV2.createdAt));
+}
+
+export async function createTask(
+  data: Omit<schema.NewTaskV2, 'id' | 'createdAt' | 'updatedAt' | 'completedAt'> & { id?: string }
+) {
+  const now = new Date().toISOString();
+  const task = {
+    id: data.id ?? `task_${crypto.randomUUID()}`,
+    ...data,
+    createdAt: now,
+    updatedAt: now,
+    completedAt: null,
+  };
+  await db.insert(schema.tasksV2).values(task);
+  return task;
+}
+
+export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
+  const now = new Date().toISOString();
+  await db.update(schema.tasksV2).set({ ...data, updatedAt: now }).where(eq(schema.tasksV2.id, id));
+  return getTaskById(id);
+}
+
+export async function updateTaskStatus(id: string, status: string) {
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = { status, updatedAt: now };
+  if (status === 'DONE' || status === 'COMPLETED') {
+    patch.completedAt = now;
+  }
+  await db.update(schema.tasksV2).set(patch).where(eq(schema.tasksV2.id, id));
+  return getTaskById(id);
+}
+
+export async function deleteTask(id: string) {
+  await db.delete(schema.tasksV2).where(eq(schema.tasksV2.id, id));
+}
+
+// ============================================
+// Channels & Messages Helpers
+// ============================================
+
+export async function getAllChannels() {
+  return db.select().from(schema.channelsV2).orderBy(asc(schema.channelsV2.createdAt));
+}
+
+export async function getChannelById(id: string) {
+  const result = await db.select().from(schema.channelsV2).where(eq(schema.channelsV2.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function createChannel(data: schema.NewChannelV2) {
+  const now = new Date().toISOString();
+  const channel = { ...data, createdAt: now };
+  await db.insert(schema.channelsV2).values(channel);
+  return channel;
+}
+
+export async function getMessagesByChannel(channelId: string, limit = 60) {
+  return db
+    .select()
+    .from(schema.messagesV2)
+    .where(eq(schema.messagesV2.channelId, channelId))
+    .orderBy(desc(schema.messagesV2.createdAt))
+    .limit(limit);
+}
+
+export async function createMessage(data: schema.NewMessageV2) {
+  const now = new Date().toISOString();
+  const message = { ...data, createdAt: now };
+  await db.insert(schema.messagesV2).values(message);
+  return message;
+}
+
+// ============================================
+// Inbox Helpers
+// ============================================
+
+export async function getInboxItems(limit = 60) {
+  return db
+    .select()
+    .from(schema.inboxItemsV2)
+    .orderBy(desc(schema.inboxItemsV2.createdAt))
+    .limit(limit);
+}
+
+export async function getInboxItemById(id: string) {
+  const result = await db.select().from(schema.inboxItemsV2).where(eq(schema.inboxItemsV2.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function createInboxItem(data: schema.NewInboxItemV2) {
+  const now = new Date().toISOString();
+  const item = { ...data, createdAt: now };
+  await db.insert(schema.inboxItemsV2).values(item);
+  return item;
+}
+
+export async function addInboxItem(data: {
+  source: string;
+  rawText?: string | null;
+  attachments?: unknown;
+  structured?: unknown;
+  bestSerialImage?: unknown;
+  id?: string;
+}) {
+  const now = new Date().toISOString();
+  const id = data.id || `inbox_${crypto.randomUUID()}`;
+  const item = {
+    id,
+    source: data.source,
+    rawText: data.rawText ?? null,
+    attachments: typeof data.attachments === 'string' ? data.attachments : JSON.stringify(data.attachments ?? []),
+    structured: typeof data.structured === 'string' ? data.structured : JSON.stringify(data.structured ?? []),
+    bestSerialImage:
+      data.bestSerialImage == null
+        ? null
+        : typeof data.bestSerialImage === 'string'
+          ? data.bestSerialImage
+          : JSON.stringify(data.bestSerialImage),
+    status: 'new',
+    error: null,
+    createdAt: now,
+    processedAt: null,
+  };
+  await db.insert(schema.inboxItemsV2).values(item);
+  return item;
+}
+
+export async function updateInboxItem(id: string, data: Partial<schema.NewInboxItemV2>) {
+  await db.update(schema.inboxItemsV2).set(data).where(eq(schema.inboxItemsV2.id, id));
+  return getInboxItemById(id);
+}
+
+// ============================================
+// Orders Helpers
+// ============================================
+
+type OrderRow = typeof schema.ordersV2.$inferSelect;
+
+function parseJsonValue<T>(value: string | null, fallback: T): T {
+  if (!value) return fallback;
+  try {
+    return JSON.parse(value) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+function mapOrderRow(row: OrderRow): OrderShape {
+  return {
+    ...row,
+    status: row.status as OrderStatus,
+    missingFields: parseJsonValue<string[]>(row.missingFields, []),
+    conflicts: parseJsonValue<string[]>(row.conflicts, []),
+    maintenanceResult: parseJsonValue<MaintenanceResult | null>(row.maintenanceResult, null),
+    erpPayload: parseJsonValue<Record<string, unknown> | null>(row.erpPayload, null),
+    injectionResult: parseJsonValue<Record<string, unknown> | null>(row.injectionResult, null),
+  };
+}
+
+export async function getAllOrders(limit = 100) {
+  const rows = await db
+    .select()
+    .from(schema.ordersV2)
+    .orderBy(desc(schema.ordersV2.createdAt))
+    .limit(limit);
+  return rows.map(mapOrderRow);
+}
+
+export async function getOrderById(id: string) {
+  const result = await db.select().from(schema.ordersV2).where(eq(schema.ordersV2.id, id)).limit(1);
+  return result[0] ? mapOrderRow(result[0]) : null;
+}
+
+export async function getOrderBySerial(serial: string) {
+  const result = await db
+    .select()
+    .from(schema.ordersV2)
+    .where(eq(schema.ordersV2.serial, serial))
+    .orderBy(desc(schema.ordersV2.createdAt))
+    .limit(1);
+  return result[0] ? mapOrderRow(result[0]) : null;
+}
+
+function toJsonText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+}
+
+type OrderInput = Omit<
+  Partial<schema.NewOrderV2>,
+  'missingFields' | 'conflicts' | 'erpPayload' | 'injectionResult' | 'maintenanceResult'
+> & {
+  missingFields?: unknown;
+  conflicts?: unknown;
+  erpPayload?: unknown;
+  injectionResult?: unknown;
+  maintenanceResult?: unknown;
+};
+
+export async function createOrder(data: OrderInput) {
+  const now = new Date().toISOString();
+  const order = {
+    ...data,
+    id: data.id ?? `ord_${crypto.randomUUID()}`,
+    missingFields: toJsonText(data.missingFields) ?? '[]',
+    conflicts: toJsonText(data.conflicts) ?? '[]',
+    erpPayload: toJsonText(data.erpPayload),
+    injectionResult: toJsonText(data.injectionResult),
+    maintenanceResult: toJsonText(data.maintenanceResult),
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.insert(schema.ordersV2).values(order);
+  return order;
+}
+
+export async function updateOrder(id: string, data: OrderInput) {
+  const now = new Date().toISOString();
+  const patch: Record<string, unknown> = {
+    ...data,
+    missingFields:
+      data.missingFields !== undefined ? toJsonText(data.missingFields) ?? '[]' : undefined,
+    conflicts: data.conflicts !== undefined ? toJsonText(data.conflicts) ?? '[]' : undefined,
+    erpPayload: data.erpPayload !== undefined ? toJsonText(data.erpPayload) : undefined,
+    injectionResult:
+      data.injectionResult !== undefined ? toJsonText(data.injectionResult) : undefined,
+    maintenanceResult:
+      data.maintenanceResult !== undefined ? toJsonText(data.maintenanceResult) : undefined,
+    updatedAt: now,
+  };
+  for (const key of Object.keys(patch)) {
+    if (patch[key] === undefined) delete patch[key];
+  }
+  await db.update(schema.ordersV2).set(patch).where(eq(schema.ordersV2.id, id));
+  return getOrderById(id);
+}
+
+// ============================================
+// Approvals Helpers
+// ============================================
+
+export async function getApprovals(status?: string) {
+  if (status) {
+    return db
+      .select()
+      .from(schema.approvalsV2)
+      .where(eq(schema.approvalsV2.status, status))
+      .orderBy(desc(schema.approvalsV2.createdAt));
+  }
+  return db.select().from(schema.approvalsV2).orderBy(desc(schema.approvalsV2.createdAt)).limit(100);
+}
+
+export async function getApprovalById(id: string) {
+  const result = await db.select().from(schema.approvalsV2).where(eq(schema.approvalsV2.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function createApproval(
+  data: Omit<Partial<schema.NewApprovalV2>, 'payload'> & { payload?: unknown }
+) {
+  const now = new Date().toISOString();
+  const approval = {
+    ...data,
+    id: data.id ?? `apr_${crypto.randomUUID()}`,
+    payload: toJsonText(data.payload) ?? '{}',
+    createdAt: now,
+  };
+  await db.insert(schema.approvalsV2).values(approval as schema.NewApprovalV2);
+  return approval;
+}
+
+export async function updateApproval(id: string, data: Partial<schema.NewApprovalV2>) {
+  await db.update(schema.approvalsV2).set(data).where(eq(schema.approvalsV2.id, id));
+  return getApprovalById(id);
+}
+
+export async function decideApproval(id: string, decision: 'approved' | 'rejected', decidedBy: string, note?: string) {
+  const now = new Date().toISOString();
+  await db
+    .update(schema.approvalsV2)
+    .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
+    .where(eq(schema.approvalsV2.id, id));
+  return getApprovalById(id);
+}
+
+// ============================================
+// Memories Helpers
+// ============================================
+
+export async function getMemories(agentId: string, limit = 40) {
+  return db
+    .select()
+    .from(schema.memoriesV2)
+    .where(eq(schema.memoriesV2.agentId, agentId))
+    .orderBy(desc(schema.memoriesV2.createdAt))
+    .limit(limit);
+}
+
+export async function createMemory(data: schema.NewMemoryV2) {
+  const now = new Date().toISOString();
+  const memory = { ...data, createdAt: now };
+  await db.insert(schema.memoriesV2).values(memory);
+  return memory;
+}
+
+export async function updateMemoryAccess(id: string) {
+  const now = new Date().toISOString();
+  await db.update(schema.memoriesV2).set({ lastAccessedAt: now }).where(eq(schema.memoriesV2.id, id));
+}
+
+// ============================================
+// Audit Log Helpers
+// ============================================
+
+export async function addAuditLog(data: schema.NewAuditLogV2) {
+  const now = new Date().toISOString();
+  const entry = { ...data, createdAt: now };
+  await db.insert(schema.auditLogV2).values(entry);
+  return entry;
+}
+
+export async function getAuditLog(limit = 100) {
+  return db
+    .select()
+    .from(schema.auditLogV2)
+    .orderBy(desc(schema.auditLogV2.createdAt))
+    .limit(limit);
+}
+
+// ============================================
+// Usage Helpers
+// ============================================
+
+export async function addUsage(
+  data: Omit<schema.NewUsageV2, 'id' | 'createdAt' | 'promptTokens' | 'completionTokens' | 'costUsd'> & {
+    id?: string;
+    promptTokens?: number;
+    completionTokens?: number;
+    costUsd?: number;
+  }
+) {
+  const now = new Date().toISOString();
+  const usage = {
+    id: data.id ?? `usage_${crypto.randomUUID()}`,
+    agentId: data.agentId ?? null,
+    model: data.model,
+    promptTokens: data.promptTokens ?? 0,
+    completionTokens: data.completionTokens ?? 0,
+    costUsd: data.costUsd ?? 0,
+    createdAt: now,
+  };
+  await db.insert(schema.usageV2).values(usage);
+  return usage;
+}
+
+export async function getUsageToday() {
+  const today = new Date().toISOString().split('T')[0];
+  const result = await db
+    .select({
+      tokens: sql<number>`COALESCE(SUM(${schema.usageV2.promptTokens} + ${schema.usageV2.completionTokens}), 0)`,
+      cost: sql<number>`COALESCE(SUM(${schema.usageV2.costUsd}), 0)`,
+    })
+    .from(schema.usageV2)
+    .where(sql`substr(${schema.usageV2.createdAt}, 1, 10) = ${today}`);
+  return { tokens: Number(result[0]?.tokens ?? 0), cost: Number(result[0]?.cost ?? 0) };
+}
+
+// ============================================
+// Settings Helpers
+// ============================================
+
+export async function getSetting(key: string) {
+  const result = await db.select().from(schema.settingsV2).where(eq(schema.settingsV2.key, key)).limit(1);
+  return result[0]?.value ?? null;
+}
+
+export async function setSetting(key: string, value: string) {
+  await db
+    .insert(schema.settingsV2)
+    .values({ key, value })
+    .onConflictDoUpdate({ target: schema.settingsV2.key, set: { value } });
+}
+
+export async function getBridgeToken() {
+  const fromEnv = process.env.BRIDGE_TOKEN;
+  if (fromEnv && fromEnv.trim() && fromEnv !== 'change-me-to-a-long-random-string') {
+    return fromEnv.trim();
+  }
+  const existing = await getSetting('bridge_token');
+  if (existing) return existing;
+  const crypto = await import('node:crypto');
+  const token = crypto.randomBytes(24).toString('hex');
+  await setSetting('bridge_token', token);
+  return token;
+}
+
+// ============================================
+// Bridge Jobs Helpers
+// ============================================
+
+export async function getBridgeJobs(type?: string, limit = 50) {
+  if (type) {
+    return db
+      .select()
+      .from(schema.bridgeJobsV2)
+      .where(eq(schema.bridgeJobsV2.type, type))
+      .orderBy(desc(schema.bridgeJobsV2.createdAt))
+      .limit(limit);
+  }
+  return db.select().from(schema.bridgeJobsV2).orderBy(desc(schema.bridgeJobsV2.createdAt)).limit(limit);
+}
+
+export async function getPendingBridgeJobs(limit = 20) {
+  return db
+    .select()
+    .from(schema.bridgeJobsV2)
+    .where(sql`${schema.bridgeJobsV2.status} IN ('pending', 'claimed')`)
+    .orderBy(asc(schema.bridgeJobsV2.createdAt))
+    .limit(limit);
+}
+
+export async function getBridgeJobById(id: string) {
+  const result = await db.select().from(schema.bridgeJobsV2).where(eq(schema.bridgeJobsV2.id, id)).limit(1);
+  return result[0] ?? null;
+}
+
+export async function createBridgeJob(type: string, payload: Record<string, unknown>) {
+  const now = new Date().toISOString();
+  const job = {
+    id: `job_${crypto.randomUUID()}`,
+    type,
+    status: 'pending',
+    payload: JSON.stringify(payload),
+    result: null,
+    error: null,
+    createdAt: now,
+    updatedAt: now,
+  };
+  await db.insert(schema.bridgeJobsV2).values(job);
+  return job;
+}
+
+export async function claimBridgeJob(id: string) {
+  const now = new Date().toISOString();
+  const result = await db
+    .update(schema.bridgeJobsV2)
+    .set({ status: 'claimed', updatedAt: now })
+    .where(and(eq(schema.bridgeJobsV2.id, id), eq(schema.bridgeJobsV2.status, 'pending')));
+  if ((result as any).changes === 0) return null;
+  return getBridgeJobById(id);
+}
+
+export async function completeBridgeJob(id: string, resultData: Record<string, unknown> | null, error?: string | null) {
+  const now = new Date().toISOString();
+  await db
+    .update(schema.bridgeJobsV2)
+    .set({
+      status: error ? 'failed' : 'done',
+      result: resultData ? JSON.stringify(resultData) : null,
+      error: error ?? null,
+      updatedAt: now,
+    })
+    .where(eq(schema.bridgeJobsV2.id, id));
+  return getBridgeJobById(id);
+}
+
+// ============================================
+// State Helpers
+// ============================================
+
+export async function getState() {
+  const [agents, channels, orders, approvals, inbox, tasks, bridgeJobs, stats] = await Promise.all([
+    db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt)),
+    db.select().from(schema.channelsV2).orderBy(asc(schema.channelsV2.createdAt)),
+    db.select().from(schema.ordersV2).orderBy(desc(schema.ordersV2.createdAt)).limit(80),
+    db.select().from(schema.approvalsV2).orderBy(desc(schema.approvalsV2.createdAt)).limit(100),
+    db.select().from(schema.inboxItemsV2).orderBy(desc(schema.inboxItemsV2.createdAt)).limit(40),
+    db.select().from(schema.tasksV2).orderBy(desc(schema.tasksV2.createdAt)).limit(100),
+    db.select().from(schema.bridgeJobsV2).orderBy(desc(schema.bridgeJobsV2.createdAt)).limit(30),
+    getUsageToday(),
+  ]);
+
+  return {
+    agents,
+    channels,
+    orders,
+    approvals,
+    inbox,
+    tasks,
+    bridgeJobs,
+    stats: {
+      tokensToday: stats.tokens,
+      costToday: stats.cost,
+    },
+  };
+}
+
+// ============================================
+// Windows Helpers
+// ============================================
+
+export async function getWindowsByUser(userId: string) {
+  return db
+    .select()
+    .from(schema.windowsV2)
+    .where(eq(schema.windowsV2.userId, userId))
+    .orderBy(asc(schema.windowsV2.createdAt));
+}
+
+export async function getWindowById(id: string, userId: string) {
+  const result = await db
+    .select()
+    .from(schema.windowsV2)
+    .where(and(eq(schema.windowsV2.id, id), eq(schema.windowsV2.userId, userId)))
+    .limit(1);
+  return result[0] ?? null;
+}
+
+export async function upsertWindow(data: schema.NewWindowV2) {
+  const now = new Date().toISOString();
+  await db
+    .insert(schema.windowsV2)
+    .values({ ...data, createdAt: now, updatedAt: now })
+    .onConflictDoUpdate({
+      target: [schema.windowsV2.id, schema.windowsV2.userId],
+      set: { ...data, updatedAt: now },
+    });
+  return getWindowById(data.id, data.userId);
+}
+
+export async function updateWindow(id: string, userId: string, data: Partial<schema.NewWindowV2>) {
+  const now = new Date().toISOString();
+  await db
+    .update(schema.windowsV2)
+    .set({ ...data, updatedAt: now })
+    .where(and(eq(schema.windowsV2.id, id), eq(schema.windowsV2.userId, userId)));
+  return getWindowById(id, userId);
+}
+
+export async function closeWindow(id: string, userId: string) {
+  return updateWindow(id, userId, { state: 'closed' });
+}
+
+// ============================================
+// Legacy-compatible compatibility helpers (async)
+// These names mirror the previous synchronous data layer so callers can
+// migrate with a simple import swap + await, without behavioural changes.
+// ============================================
+
+export function nowIso(): string {
+  return new Date().toISOString();
+}
+
+export async function getAgents() {
+  return getAllAgents();
+}
+
+export async function getAgent(id: string) {
+  return getAgentById(id);
+}
+
+export async function getChannels() {
+  return getAllChannels();
+}
+
+export async function getMessages(channelId: string, limit = 60) {
+  const rows = await getMessagesByChannel(channelId, limit);
+  return [...rows].reverse();
+}
+
+export async function addMessage(
+  channelId: string,
+  senderType: string,
+  senderId: string | null,
+  content: string,
+  meta: Record<string, unknown> | null = null
+) {
+  const now = nowIso();
+  const message = {
+    id: `msg_${crypto.randomUUID()}`,
+    channelId,
+    senderType,
+    senderId,
+    content,
+    meta: meta ? JSON.stringify(meta) : null,
+    createdAt: now,
+  };
+  await db.insert(schema.messagesV2).values(message);
+  return { ...message, meta };
+}
+
+export async function getTasks() {
+  return getAllTasks();
+}
+
+export async function getOrders(limit = 100) {
+  return getAllOrders(limit);
+}
+
+export async function getOrder(id: string) {
+  return getOrderById(id);
+}
+
+export async function getInboxItem(id: string) {
+  return getInboxItemById(id);
+}
+
+export async function addMemory(input: {
+  agentId: string;
+  kind: string;
+  content: string;
+  importance?: number;
+  orderId?: string | null;
+  embedding?: number[] | null;
+}) {
+  const now = nowIso();
+  const memory = {
+    id: `mem_${crypto.randomUUID()}`,
+    agentId: input.agentId,
+    kind: input.kind,
+    content: input.content,
+    importance: Math.max(1, Math.min(10, Math.round(input.importance ?? 5))),
+    embedding: input.embedding ? JSON.stringify(input.embedding) : null,
+    orderId: input.orderId ?? null,
+    createdAt: now,
+    lastAccessedAt: null,
+  };
+  await db.insert(schema.memoriesV2).values(memory);
+  return memory;
+}
+
+export async function retrieveMemories(agentId: string, query: string, limit = 6) {
+  const rows = await getMemories(agentId, 500);
+  if (!rows.length) return [];
+  const tokenize = (text: string) =>
+    text
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+      .split(/\s+/)
+      .filter((t) => t.length > 1);
+  const queryTokens = new Set(tokenize(query));
+  const now = Date.now();
+  const scored = rows.map((memory) => {
+    const memTokens = tokenize(memory.content);
+    let overlap = 0;
+    for (const token of memTokens) if (queryTokens.has(token)) overlap++;
+    const relevance = memTokens.length
+      ? overlap / Math.sqrt(memTokens.length * Math.max(1, queryTokens.size))
+      : 0;
+    const hours = Math.max(0, (now - new Date(memory.createdAt).getTime()) / 36e5);
+    const recency = Math.pow(0.995, hours);
+    const importance = memory.importance / 10;
+    return { memory, score: 0.5 * recency + 0.3 * importance + 0.2 * relevance };
+  });
+  scored.sort((a, b) => b.score - a.score);
+  const top = scored.slice(0, limit).map((s) => s.memory);
+  const nowValue = nowIso();
+  for (const memory of top) {
+    await db
+      .update(schema.memoriesV2)
+      .set({ lastAccessedAt: nowValue })
+      .where(eq(schema.memoriesV2.id, memory.id));
+  }
+  return top;
+}
+
+export async function addAudit(
+  actor: string | null,
+  action: string,
+  target: string | null,
+  details: Record<string, unknown> | null = null
+) {
+  const now = nowIso();
+  await db.insert(schema.auditLogV2).values({
+    id: `aud_${crypto.randomUUID()}`,
+    actor,
+    action,
+    target,
+    details: details ? JSON.stringify(details) : null,
+    createdAt: now,
+  });
+}
+
+export async function getStats() {
+  const today = nowIso().split('T')[0];
+  const count = async (query: ReturnType<typeof sql>) => {
+    const result = await db.select({ c: sql<number>`COUNT(*)` }).from(schema.ordersV2).where(query);
+    return Number(result[0]?.c ?? 0);
+  };
+  const usage = await getUsageToday();
+  const ordersToday = await count(sql`substr(${schema.ordersV2.createdAt}, 1, 10) = ${today}`);
+  const injectedToday = await count(
+    sql`${schema.ordersV2.status} IN ('injected','verified') AND substr(${schema.ordersV2.updatedAt}, 1, 10) = ${today}`
+  );
+  const failedToday = await count(
+    sql`${schema.ordersV2.status} = 'failed' AND substr(${schema.ordersV2.updatedAt}, 1, 10) = ${today}`
+  );
+  const pending = await db
+    .select({ c: sql<number>`COUNT(*)` })
+    .from(schema.approvalsV2)
+    .where(eq(schema.approvalsV2.status, 'pending'));
+  return {
+    ordersToday,
+    pendingApprovals: Number(pending[0]?.c ?? 0),
+    injectedToday,
+    failedToday,
+    tokensToday: usage.tokens,
+    costToday: usage.cost,
+  };
 }

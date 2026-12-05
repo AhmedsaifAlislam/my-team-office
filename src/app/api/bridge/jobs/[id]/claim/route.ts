@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { claimBridgeJob, getBridgeToken } from "@/lib/db";
+import { claimBridgeJob, getBridgeToken } from "@/db";
+import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
+import { requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -7,9 +9,12 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const token = req.headers.get("x-bridge-token");
-  if (!token || token !== getBridgeToken()) {
-    return NextResponse.json({ ok: false, error: "UNAUTHORIZED" }, { status: 401 });
+  // Bridge token authentication
+  const bridgeResult = await verifyBridgeTokenHeader(req);
+  if (!bridgeResult.valid) {
+    // Also allow authenticated agents with bridge permissions
+    const auth = requirePermission(req as any, Permission.CAN_MANAGE_BRIDGE);
+    if (!auth.authorized) return auth.response!;
   }
 
   const { id } = await params;

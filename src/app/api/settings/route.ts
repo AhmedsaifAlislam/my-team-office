@@ -1,18 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBridgeToken, getSetting, setSetting } from "@/lib/db";
+import { getBridgeToken, getSetting, setSetting } from "@/db";
+import { requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_SETTINGS);
+  if (!auth.authorized) return auth.response!;
+
+  const extensionId = (await getSetting("elaraby_extension_id")) ?? "";
+  const bridgeToken = await getBridgeToken();
+
   return NextResponse.json({
     ok: true,
-    elarabyExtensionId: getSetting("elaraby_extension_id") ?? "",
-    bridgeToken: getBridgeToken(),
+    elarabyExtensionId: extensionId,
+    bridgeToken,
     officeUrl: process.env.OFFICE_URL || "http://localhost:3000",
   });
 }
 
 export async function POST(req: NextRequest) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_SETTINGS);
+  if (!auth.authorized) return auth.response!;
+
   const body = (await req.json().catch(() => ({}))) as { elarabyExtensionId?: string };
   const id = typeof body.elarabyExtensionId === "string" ? body.elarabyExtensionId.trim() : "";
 
@@ -23,6 +33,6 @@ export async function POST(req: NextRequest) {
     );
   }
 
-  setSetting("elaraby_extension_id", id);
+  await setSetting("elaraby_extension_id", id);
   return NextResponse.json({ ok: true });
 }

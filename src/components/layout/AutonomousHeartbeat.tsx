@@ -1,34 +1,19 @@
 'use client';
 
-import { useEffect, useRef } from 'react';
+import { useEffect } from 'react';
 
-const INTERVAL_MS = 4 * 60 * 1000; // 4 دقائق
-
+/**
+ * @deprecated This component is deprecated. The autonomous runtime is now event-driven
+ * and runs on the server via autonomousEventBus. This component is kept for
+ * backward compatibility but does nothing.
+ */
 export function AutonomousHeartbeat() {
-  const runningRef = useRef(false);
-
   useEffect(() => {
-    const triggerTick = async () => {
-      if (runningRef.current) return;
-      if (typeof document !== 'undefined' && document.hidden) return;
-
-      runningRef.current = true;
-      try {
-        await fetch('/api/agents/tick', { method: 'POST' });
-      } catch {
-        // Ignore network errors during heartbeat
-      } finally {
-        runningRef.current = false;
-      }
-    };
-
-    const initialTimer = setTimeout(triggerTick, 10_000);
-    const intervalTimer = setInterval(triggerTick, INTERVAL_MS);
-
-    return () => {
-      clearTimeout(initialTimer);
-      clearInterval(intervalTimer);
-    };
+    console.warn(
+      '[AutonomousHeartbeat] This component is deprecated. ' +
+      'Autonomous runtime is now event-driven on the server. ' +
+      'No client-side polling is needed.'
+    );
   }, []);
 
   return null;

@@ -2,8 +2,12 @@ import { NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents } from '@/db/schema';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const url = new URL(req.url);
     const agentId = url.searchParams.get('agentId');

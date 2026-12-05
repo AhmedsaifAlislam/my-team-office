@@ -1,8 +1,14 @@
-import { runMigrations } from '../src/db';
+import { runMigrations } from '../src/db/migrator';
+import { copyLegacyData } from './copy-legacy';
 
 runMigrations()
-  .then(() => {
+  .then(async () => {
     console.info('[db:migrate] Migrations applied successfully.');
+    const copied = await copyLegacyData();
+    const summary = Object.entries(copied)
+      .map(([table, rows]) => `${table}+${rows}`)
+      .join(', ');
+    console.info(`[db:migrate] Legacy data copy complete: ${summary || 'no legacy tables found'}`);
     process.exit(0);
   })
   .catch((error) => {

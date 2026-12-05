@@ -3,8 +3,12 @@ import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { generateId } from '@/lib/utils';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function PATCH(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const body = (await req.json()) as {
       agentId?: string;
@@ -59,7 +63,10 @@ export async function PATCH(req: Request) {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const allAgents = await db.select().from(agents);
     const allDesks = await db.select().from(desks);

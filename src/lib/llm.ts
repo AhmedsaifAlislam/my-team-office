@@ -1,4 +1,4 @@
-import { addUsage } from "./db";
+import { addUsage } from "@/db";
 
 export interface LLMMessage {
   role: "user" | "assistant";
@@ -155,7 +155,7 @@ async function callFreeLLM(opts: LLMOptions): Promise<LLMResult> {
   const costUsd = typeof data.usage?.cost === "number" ? data.usage.cost : 0;
   const routedModel = data.model || model;
 
-  addUsage({
+  await addUsage({
     agentId: opts.agentId ?? null,
     model: `freellm:${routedModel}`,
     promptTokens,
@@ -224,7 +224,7 @@ async function callGemini(opts: LLMOptions): Promise<LLMResult> {
   const completionTokens = data.usageMetadata?.candidatesTokenCount ?? 0;
   const costUsd = promptTokens * GEMINI_INPUT_COST + completionTokens * GEMINI_OUTPUT_COST;
 
-  addUsage({
+  await addUsage({
     agentId: opts.agentId ?? null,
     model: `gemini:${model}`,
     promptTokens,
@@ -272,7 +272,7 @@ async function callOllama(opts: LLMOptions): Promise<LLMResult> {
   const promptTokens = data.prompt_eval_count ?? 0;
   const completionTokens = data.eval_count ?? 0;
 
-  addUsage({
+  await addUsage({
     agentId: opts.agentId ?? null,
     model: `ollama:${model}`,
     promptTokens,

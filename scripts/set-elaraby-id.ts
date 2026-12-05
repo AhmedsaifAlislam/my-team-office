@@ -1,4 +1,4 @@
-import { setSetting } from "../src/lib/db";
+import { setSetting } from "../src/db";
 
 (async () => {
   await setSetting("elaraby_extension_id", "jdpinnemnegniohkbkgplcnedhaiiklf");

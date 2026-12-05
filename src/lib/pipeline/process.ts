@@ -15,8 +15,8 @@ import {
   updateAgent,
   updateInboxItem,
   updateOrder,
-} from "../db";
-import { nowIso } from "../db";
+} from "@/db";
+import { nowIso } from "@/db";
 import { OPS_AGENT_ID, SULTAN_AGENT_ID } from "../agents/personas";
 import { callLLM } from "../llm";
 import {
@@ -27,6 +27,16 @@ import {
   type ParsedOrder,
 } from "./extract";
 import type { MaintenanceResult, Order, AttachmentRef } from "../types";
+
+function safeJson(value: unknown): unknown {
+  if (value == null) return null;
+  if (typeof value !== "string") return value;
+  try {
+    return JSON.parse(value);
+  } catch {
+    return null;
+  }
+}
 
 function threshold(): number {
   const raw = Number(process.env.AUTO_APPROVE_CONFIDENCE ?? "0.85");
@@ -39,13 +49,14 @@ function missingCritical(missing: string[]): boolean {
   );
 }
 
-function hasPendingApproval(orderId: string): boolean {
-  return getApprovals("pending").some((a) => a.orderId === orderId);
+async function hasPendingApproval(orderId: string): Promise<boolean> {
+  const approvals = await getApprovals("pending");
+  return approvals.some((a) => a.orderId === orderId);
 }
 
-function ensureReviewApproval(order: Order, reason: string): void {
-  if (hasPendingApproval(order.id)) return;
-  createApproval({
+async function ensureReviewApproval(order: Order, reason: string): Promise<void> {
+  if (await hasPendingApproval(order.id)) return;
+  await createApproval({
     type: "order_review",
     orderId: order.id,
     agentId: SULTAN_AGENT_ID,
@@ -218,32 +229,44 @@ export async function processInboxItem(itemId: string): Promise<{
   orders: Order[];
   error?: string;
 }> {
-  const item = getInboxItem(itemId);
+  const item = await getInboxItem(itemId);
   if (!item) return { orders: [], error: "Inbox item not found" };
   if (item.status !== "new") return { orders: [], error: "Item already processed" };
 
+  const rawAttachments: unknown = item.attachments;
+  const attachments: AttachmentRef[] = Array.isArray(rawAttachments)
+    ? (rawAttachments as AttachmentRef[])
+    : (() => {
+        try {
+          const parsed = JSON.parse((rawAttachments as string) ?? "[]");
+          return Array.isArray(parsed) ? (parsed as AttachmentRef[]) : [];
+        } catch {
+          return [];
+        }
+      })();
+
   // Daily isolation: only process today's messages
   if (!isToday(item)) {
-    updateInboxItem(itemId, { status: "failed", error: "Old message (not today), skipped", processedAt: nowIso() });
+    await updateInboxItem(itemId, { status: "failed", error: "Old message (not today), skipped", processedAt: nowIso() });
     return { orders: [], error: "Old message (not today), skipped" };
   }
 
-  updateInboxItem(itemId, { status: "processing", error: null });
-  updateAgent(SULTAN_AGENT_ID, {
+  await updateInboxItem(itemId, { status: "processing", error: null });
+  await updateAgent(SULTAN_AGENT_ID, {
     status: "working",
     currentTask: "استخراج بيانات من رسائل الـ Inbox",
   });
 
   try {
     const raw = item.rawText?.trim() ?? "";
-    if (!raw && item.attachments.length === 0) {
+    if (!raw && attachments.length === 0) {
       throw new Error("الرسالة فاضية. الصق نصًا أو ارفع صورة ملصق.");
     }
 
     let parsed = raw ? await extractOrders(raw, { agentId: SULTAN_AGENT_ID }) : [];
 
     // صورة فقط: ننشئ بطاقة مبدئية ونرسلها لتطبيق الصيانة لاستخراج البيانات.
-    if (!parsed.length && item.attachments.length > 0) {
+    if (!parsed.length && attachments.length > 0) {
       parsed = [
         {
           erpOrderId: null,
@@ -274,9 +297,9 @@ export async function processInboxItem(itemId: string): Promise<{
 
     for (const orderData of parsed) {
       const score = scoreOrder(orderData);
-      const conflicts = detectConflicts(orderData);
+      const conflicts = await detectConflicts(orderData);
 
-      const order = createOrder({
+      const order = await createOrder({
         inboxId: item.id,
         erpOrderId: orderData.erpOrderId,
         customerName: orderData.customerName,
@@ -300,7 +323,7 @@ export async function processInboxItem(itemId: string): Promise<{
         rawText: orderData.rawText,
       });
 
-      addMemory({
+      await addMemory({
         agentId: SULTAN_AGENT_ID,
         kind: "case",
         importance: Math.max(3, Math.round(score.confidence * 10)),
@@ -319,7 +342,7 @@ export async function processInboxItem(itemId: string): Promise<{
           .join(" | "),
       });
 
-      addAudit("agent:sultan", "order_created", order.id, {
+      await addAudit("agent:sultan", "order_created", order.id, {
         inboxId: item.id,
         confidence: score.confidence,
         conflicts,
@@ -331,11 +354,11 @@ export async function processInboxItem(itemId: string): Promise<{
       let maintenanceResult: MaintenanceResult | null = null;
       const webhookResults: Array<{ attachment: AttachmentRef; result: MaintenanceResult | null; success: boolean }> = [];
 
-      if (item.attachments.length > 0) {
+      if (attachments.length > 0) {
         hasAttachments = true;
         
         // Send ALL images to Maintenance Assistant - let it choose the best
-        for (const attachment of item.attachments) {
+        for (const attachment of attachments) {
           let imageBase64: string | null = null;
           let imageMimeType = "image/jpeg";
 
@@ -379,7 +402,7 @@ export async function processInboxItem(itemId: string): Promise<{
                 maintenanceResult = result;
                 
                 // Update order with webhook results
-                updateOrder(order.id, {
+                await updateOrder(order.id, {
                   serial: result.serialNumber ?? order.serial,
                   brand: result.brand ?? order.brand,
                   model: result.model ?? order.model,
@@ -388,7 +411,7 @@ export async function processInboxItem(itemId: string): Promise<{
                   maintenanceResult: result,
                 });
                 
-                addAudit("agent:sultan", "maintenance_webhook_result", order.id, {
+                await addAudit("agent:sultan", "maintenance_webhook_result", order.id, {
                   orderId: order.id,
                   result,
                   allResults: webhookResults.map(r => ({
@@ -405,19 +428,19 @@ export async function processInboxItem(itemId: string): Promise<{
       }
 
       // Refresh order after webhook processing
-      const refreshedOrder = getOrder(order.id);
+      const refreshedOrder = await getOrder(order.id);
       if (!refreshedOrder) continue;
 
       const finalScore = scoreOrder(parsedFromOrder(refreshedOrder));
-      const finalConflicts = detectConflicts(parsedFromOrder(refreshedOrder));
+      const finalConflicts = await detectConflicts(parsedFromOrder(refreshedOrder));
       
-      updateOrder(order.id, {
+      await updateOrder(order.id, {
         confidence: finalScore.confidence,
         missingFields: finalScore.missing,
         conflicts: finalConflicts,
       });
 
-      const finalOrder = getOrder(order.id);
+      const finalOrder = await getOrder(order.id);
       if (!finalOrder) continue;
 
       // Determine if auto-approve should trigger
@@ -432,8 +455,8 @@ export async function processInboxItem(itemId: string): Promise<{
         finalOrder.erpOrderId;
 
       if (shouldAutoApprove) {
-        updateOrder(order.id, { status: "approved" });
-        addMemory({
+        await updateOrder(order.id, { status: "approved" });
+        await addMemory({
           agentId: SULTAN_AGENT_ID,
           kind: "case",
           importance: 7,
@@ -442,18 +465,18 @@ export async function processInboxItem(itemId: string): Promise<{
         });
         
         // AUTOMATION: Trigger injection immediately
-        createInjectionJob(order.id, "system");
+        await createInjectionJob(order.id, "system");
       } else if (hasAttachments && webhookSuccess) {
         // Has webhook result but needs review
-        updateOrder(order.id, { status: "needs_review" });
-        ensureReviewApproval(
+        await updateOrder(order.id, { status: "needs_review" });
+        await ensureReviewApproval(
           finalOrder,
           "نتيجة تطبيق الصيانة مستلمة — تحتاج مراجعة قبل الاعتماد.",
         );
       } else if (hasAttachments) {
         // Has attachments but webhook failed or no result
-        updateOrder(order.id, { status: "needs_review" });
-        ensureReviewApproval(
+        await updateOrder(order.id, { status: "needs_review" });
+        await ensureReviewApproval(
           finalOrder,
           "تم إنشاء مهمة تحليل صورة في تطبيق الصيانة — بانتظار النتيجة والمراجعة.",
         );
@@ -466,8 +489,8 @@ export async function processInboxItem(itemId: string): Promise<{
           !orderData.serial;
 
         if (needsReview) {
-          updateOrder(order.id, { status: "needs_review" });
-          ensureReviewApproval(
+          await updateOrder(order.id, { status: "needs_review" });
+          await ensureReviewApproval(
             finalOrder,
             finalConflicts.length
               ? "يوجد تعارض في البيانات."
@@ -476,21 +499,21 @@ export async function processInboxItem(itemId: string): Promise<{
                 : "نسبة الثقة أقل من الحد المطلوب.",
           );
         } else {
-          updateOrder(order.id, { status: "approved" });
+          await updateOrder(order.id, { status: "approved" });
           
           // AUTOMATION: Trigger injection immediately
-          createInjectionJob(order.id, "system");
+          await createInjectionJob(order.id, "system");
         }
       }
 
-      const processedOrder = getOrder(order.id);
+      const processedOrder = await getOrder(order.id);
       if (processedOrder) created.push(processedOrder);
     }
 
     const approved = created.filter((o) => o.status === "approved").length;
     const review = created.filter((o) => o.status === "needs_review").length;
 
-    addMessage(
+    await addMessage(
       "team",
       "agent",
       SULTAN_AGENT_ID,
@@ -499,24 +522,24 @@ export async function processInboxItem(itemId: string): Promise<{
       { kind: "inbox_processed", inboxId: item.id, orderIds: created.map((o) => o.id) },
     );
 
-    updateInboxItem(itemId, { status: "processed", processedAt: nowIso() });
+    await updateInboxItem(itemId, { status: "processed", processedAt: nowIso() });
     return { orders: created };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    updateInboxItem(itemId, { status: "failed", error: message, processedAt: nowIso() });
-    addMessage("team", "system", null, `تعذر معالجة رسالة من الـ Inbox: ${message}`, {
+    await updateInboxItem(itemId, { status: "failed", error: message, processedAt: nowIso() });
+    await addMessage("team", "system", null, `تعذر معالجة رسالة من الـ Inbox: ${message}`, {
       kind: "inbox_failed",
       inboxId: itemId,
     });
-    addAudit("agent:sultan", "inbox_failed", itemId, { error: message });
+    await addAudit("agent:sultan", "inbox_failed", itemId, { error: message });
     return { orders: [], error: message };
   } finally {
-    updateAgent(SULTAN_AGENT_ID, { status: "idle", currentTask: null });
+    await updateAgent(SULTAN_AGENT_ID, { status: "idle", currentTask: null });
   }
 }
 
 export async function processAllNewInbox(): Promise<number> {
-  const items = getInboxItems(30).filter((i) => i.status === "new" && isToday(i));
+  const items = (await getInboxItems(30)).filter((i) => i.status === "new" && isToday(i));
   let processed = 0;
   for (const item of items) {
     const result = await processInboxItem(item.id);
@@ -525,14 +548,14 @@ export async function processAllNewInbox(): Promise<number> {
   return processed;
 }
 
-export function handleMaintenanceResult(
+export async function handleMaintenanceResult(
   jobId: string,
   result: MaintenanceResult,
-): Order | null {
+): Promise<Order | null> {
   const orderId = (result as { orderId?: string }).orderId;
   if (!orderId) return null;
 
-  const order = getOrder(orderId);
+  const order = await getOrder(orderId);
   if (!order) return null;
 
   const nextSerial = result.serialNumber ?? order.serial;
@@ -541,7 +564,7 @@ export function handleMaintenanceResult(
   const nextProduction = result.productionDate ?? order.productionDate;
   const nextWarranty = result.warrantyStatus ?? order.warrantyStatus;
 
-  updateOrder(order.id, {
+  await updateOrder(order.id, {
     serial: nextSerial,
     brand: nextBrand,
     model: nextModel,
@@ -550,34 +573,34 @@ export function handleMaintenanceResult(
     maintenanceResult: result,
   });
 
-  const refreshed = getOrder(order.id);
+  const refreshed = await getOrder(order.id);
   if (!refreshed) return null;
 
   const score = scoreOrder(parsedFromOrder(refreshed));
-  const conflicts = detectConflicts(parsedFromOrder(refreshed));
-  updateOrder(order.id, {
+  const conflicts = await detectConflicts(parsedFromOrder(refreshed));
+  await updateOrder(order.id, {
     confidence: score.confidence,
     missingFields: score.missing,
     conflicts,
   });
 
-  const finalOrder = getOrder(order.id);
+  const finalOrder = await getOrder(order.id);
   if (!finalOrder) return null;
 
   const needsReview =
     conflicts.length > 0 || missingCritical(score.missing) || score.confidence < threshold();
 
   if (needsReview) {
-    updateOrder(order.id, { status: "needs_review" });
-    ensureReviewApproval(finalOrder, "نتيجة تطبيق الصيانة لم ترفع الثقة للحد المطلوب.");
+    await updateOrder(order.id, { status: "needs_review" });
+    await ensureReviewApproval(finalOrder, "نتيجة تطبيق الصيانة لم ترفع الثقة للحد المطلوب.");
   } else {
-    updateOrder(order.id, { status: "approved" });
+    await updateOrder(order.id, { status: "approved" });
     
     // AUTOMATION: Trigger injection immediately
-    createInjectionJob(order.id, "system");
+    await createInjectionJob(order.id, "system");
   }
 
-  addMemory({
+  await addMemory({
     agentId: SULTAN_AGENT_ID,
     kind: "case",
     importance: 7,
@@ -588,12 +611,12 @@ export function handleMaintenanceResult(
       `موديل ${nextModel ?? "MISSING"} | ضمان ${nextWarranty ?? "MISSING"}`,
   });
 
-  addAudit("agent:sultan", "maintenance_result", jobId, {
+  await addAudit("agent:sultan", "maintenance_result", jobId, {
     orderId: order.id,
     result,
   });
 
-  addMessage(
+  await addMessage(
     "team",
     "agent",
     SULTAN_AGENT_ID,
@@ -606,18 +629,21 @@ export function handleMaintenanceResult(
   return getOrder(order.id);
 }
 
-export function createInjectionJob(orderId: string, actor = "human"): {
+export async function createInjectionJob(orderId: string, actor = "human"): Promise<{
   jobId?: string;
   error?: string;
-} {
-  const order = getOrder(orderId);
+}> {
+  const order = await getOrder(orderId);
   if (!order) return { error: "الطلب غير موجود" };
   if (order.status !== "approved" && order.status !== "injecting") {
     return { error: "الطلب لازم يكون معتمدًا قبل الحقن" };
   }
 
-  const activeJob = getBridgeJobs("erp_inject", 100).find(
-    (job) => String(job.payload.internalOrderId ?? "") === order.id,
+  const activeJob = (await getBridgeJobs("erp_inject", 100)).find(
+    (job) => {
+      const payload = typeof job.payload === "string" ? safeJson(job.payload) : job.payload;
+      return String((payload as Record<string, unknown>)?.internalOrderId ?? "") === order.id;
+    },
   );
   if (activeJob) {
     return { error: "يوجد مهمة حقن نشطة لهذا الطلب بالفعل" };
@@ -629,15 +655,15 @@ export function createInjectionJob(orderId: string, actor = "human"): {
   if (!order.model) return { error: "الموديل مطلوب قبل الحقن" };
 
   const payload = buildErpPayload(order);
-  const job = createBridgeJob("erp_inject", payload);
+  const job = await createBridgeJob("erp_inject", payload);
 
-  updateOrder(order.id, {
+  await updateOrder(order.id, {
     status: "injecting",
     erpPayload: payload,
   });
 
-  addAudit(actor, "erp_injection_queued", order.id, { jobId: job.id, payload });
-  addMessage(
+  await addAudit(actor, "erp_injection_queued", order.id, { jobId: job.id, payload });
+  await addMessage(
     "team",
     "system",
     null,
@@ -648,7 +674,7 @@ export function createInjectionJob(orderId: string, actor = "human"): {
   return { jobId: job.id };
 }
 
-export function handleInjectionResult(
+export async function handleInjectionResult(
   jobId: string,
   result: {
     success: boolean;
@@ -656,21 +682,21 @@ export function handleInjectionResult(
     error?: string;
     screenshot?: string;
   },
-): Order | null {
+): Promise<Order | null> {
   const orderId =
     (result.readback?.internalOrderId as string | undefined) ??
     (result as { orderId?: string }).orderId;
   if (!orderId) return null;
-  const order = getOrder(orderId);
+  const order = await getOrder(orderId);
   if (!order) return null;
 
   if (!result.success) {
-    updateOrder(order.id, {
+    await updateOrder(order.id, {
       status: "failed",
       injectionResult: { ...result, jobId },
     });
-    if (!hasPendingApproval(order.id)) {
-      createApproval({
+    if (!(await hasPendingApproval(order.id))) {
+      await createApproval({
         type: "erp_injection",
         orderId: order.id,
         agentId: SULTAN_AGENT_ID,
@@ -682,15 +708,15 @@ export function handleInjectionResult(
         },
       });
     }
-    addMemory({
+    await addMemory({
       agentId: SULTAN_AGENT_ID,
       kind: "correction",
       importance: 9,
       orderId: order.id,
       content: `فشل حقن الطلب ${order.id}: ${result.error ?? "خطأ غير معروف"}`,
     });
-    addAudit("extension", "erp_injection_failed", order.id, { jobId, result });
-    addMessage(
+    await addAudit("extension", "erp_injection_failed", order.id, { jobId, result });
+    await addMessage(
       "team",
       "system",
       null,
@@ -704,14 +730,14 @@ export function handleInjectionResult(
   const serialMatches = !readbackSerial || readbackSerial === (order.serial ?? "");
   const status = serialMatches ? "verified" : "injected";
 
-  updateOrder(order.id, {
+  await updateOrder(order.id, {
     status,
     injectionResult: { ...result, jobId },
   });
 
   // Memory injection on successful injection
   if (serialMatches) {
-    addMemory({
+    await addMemory({
       agentId: SULTAN_AGENT_ID,
       kind: "case",
       importance: 6,
@@ -719,7 +745,7 @@ export function handleInjectionResult(
       content: `تم حقن الطلب ${order.id} والتحقق من السيريال ${order.serial}`,
     });
   } else {
-    addMemory({
+    await addMemory({
       agentId: SULTAN_AGENT_ID,
       kind: "correction",
       importance: 9,
@@ -728,13 +754,13 @@ export function handleInjectionResult(
     });
   }
 
-  addAudit("extension", "erp_injection_result", order.id, {
+  await addAudit("extension", "erp_injection_result", order.id, {
     jobId,
     status,
     result,
   });
 
-  addMessage(
+  await addMessage(
     "team",
     "agent",
     SULTAN_AGENT_ID,
@@ -761,9 +787,9 @@ function isUsableSummary(text: string): boolean {
 }
 
 export async function generateDailyBrief(): Promise<string> {
-  const stats = getStats();
-  const orders = getOrders(40);
-  const pending = getApprovals("pending");
+  const stats = await getStats();
+  const orders = await getOrders(40);
+  const pending = await getApprovals("pending");
   const review = orders.filter((o) => o.status === "needs_review");
   const failed = orders.filter((o) => o.status === "failed");
   const approved = orders.filter((o) => o.status === "approved");
@@ -784,9 +810,12 @@ export async function generateDailyBrief(): Promise<string> {
   if (review.length) {
     lines.push("", "أهم الطلبات المحتاجة مراجعة:");
     for (const order of review.slice(0, 5)) {
+      const missing = Array.isArray(order.missingFields)
+        ? (order.missingFields as unknown[])
+        : (safeJson(order.missingFields) as unknown[] | null) ?? [];
       lines.push(
         `  - ${order.customerName ?? "بدون اسم"} — ${order.deviceType ?? "جهاز؟"} — ` +
-          `نواقص: ${order.missingFields.join("، ") || "لا يوجد"} — ثقة ${Math.round(order.confidence * 100)}%`,
+          `نواقص: ${missing.join("، ") || "لا يوجد"} — ثقة ${Math.round(order.confidence * 100)}%`,
       );
     }
   }
@@ -819,30 +848,35 @@ export async function generateDailyBrief(): Promise<string> {
     }
   }
 
-  addMessage("team", "agent", OPS_AGENT_ID, text, { kind: "daily_brief" });
-  addMemory({
+  await addMessage("team", "agent", OPS_AGENT_ID, text, { kind: "daily_brief" });
+  await addMemory({
     agentId: OPS_AGENT_ID,
     kind: "reflection",
     importance: 6,
     content: `ملخص يومي: ${stats.ordersToday} طلب، ${pending.length} موافقة معلقة، ${review.length} مراجعة، ${failed.length} فشل.`,
   });
-  addAudit("agent:ops", "daily_brief", null, { stats });
+  await addAudit("agent:ops", "daily_brief", null, { stats });
   return text;
 }
 
 export async function generateWeeklyReflection(): Promise<string> {
-  const orders = getOrders(200);
+  const orders = await getOrders(200);
   const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
   const recent = orders.filter((order) => {
     const created = new Date(order.createdAt).getTime();
     return Number.isFinite(created) && created >= weekAgo;
   });
 
+  const conflictsOf = (o: typeof recent[number]): unknown[] => {
+    const parsed = Array.isArray(o.conflicts) ? o.conflicts : safeJson(o.conflicts);
+    return Array.isArray(parsed) ? parsed : [];
+  };
+
   const verified = recent.filter((o) => o.status === "verified").length;
   const injected = recent.filter((o) => o.status === "injected").length;
   const failed = recent.filter((o) => o.status === "failed").length;
   const review = recent.filter((o) => o.status === "needs_review").length;
-  const conflicts = recent.filter((o) => o.conflicts.length > 0).length;
+  const conflicts = recent.filter((o) => conflictsOf(o).length > 0).length;
   const missingSerial = recent.filter((o) => !o.serial).length;
   const missingCas = recent.filter((o) => !o.erpOrderId).length;
 
@@ -873,7 +907,7 @@ export async function generateWeeklyReflection(): Promise<string> {
     `• إجمالي الطلبات: ${recent.length}`,
     `• متحقق: ${verified} | محقون: ${injected} | فشل: ${failed}`,
     `• تحتاج مراجعة الآن: ${review}`,
-    `• موافقات معلقة الآن: ${getApprovals("pending").length}`,
+    `• موافقات معلقة الآن: ${(await getApprovals("pending")).length}`,
     `• طلبات بها تعارض: ${conflicts}`,
     `• طلبات بلا سيريال: ${missingSerial}`,
     `• طلبات بلا رقم بلاغ: ${missingCas}`,
@@ -884,14 +918,14 @@ export async function generateWeeklyReflection(): Promise<string> {
 
   const text = lines.join("\n");
 
-  addMemory({
+  await addMemory({
     agentId: OPS_AGENT_ID,
     kind: "reflection",
     importance: 7,
     content: text.replace(/\n+/g, " | ").slice(0, 900),
   });
-  addMessage("team", "agent", OPS_AGENT_ID, text, { kind: "weekly_reflection" });
-  addAudit("agent:ops", "weekly_reflection", null, {
+  await addMessage("team", "agent", OPS_AGENT_ID, text, { kind: "weekly_reflection" });
+  await addAudit("agent:ops", "weekly_reflection", null, {
     recent: recent.length,
     verified,
     failed,

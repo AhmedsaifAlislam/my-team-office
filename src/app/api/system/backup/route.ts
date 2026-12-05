@@ -1,12 +1,19 @@
 import { NextResponse } from 'next/server';
-import Database from 'better-sqlite3';
+import { createClient } from '@libsql/client';
 import path from 'node:path';
 import fs from 'node:fs';
+import { requireOwner } from '@/lib/auth/permissions';
 
-const DB_PATH = process.env.DATABASE_PATH || path.join(process.cwd(), 'data', 'office.db');
 const BACKUP_DIR = path.join(process.cwd(), 'data', 'backups');
 
-export async function GET() {
+function databaseUrl(): string {
+  return process.env.DATABASE_URL || 'file:./data/office.db';
+}
+
+export async function GET(req: Request) {
+  const auth = requireOwner(req as any);
+  if (!auth.authorized) return auth.response!;
+
   try {
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
     const backups = fs.readdirSync(BACKUP_DIR)
@@ -32,7 +39,10 @@ export async function GET() {
   }
 }
 
-export async function POST() {
+export async function POST(req: Request) {
+  const auth = requireOwner(req as any);
+  if (!auth.authorized) return auth.response!;
+
   try {
     // Ensure backup directory exists
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
@@ -43,12 +53,13 @@ export async function POST() {
     const backupName = `office-backup-${timestamp}.db`;
     const backupPath = path.join(BACKUP_DIR, backupName);
 
-    // Open source database and perform VACUUM INTO for a clean, consistent backup
-    const sourceDb = new Database(DB_PATH, { readonly: true });
-    
-    // VACUUM INTO creates a clean copy without WAL/SHM dependencies
-    sourceDb.exec(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
-    sourceDb.close();
+    // Perform VACUUM INTO for a clean, consistent backup via libsql
+    const client = createClient({ url: databaseUrl() });
+    try {
+      await client.execute(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
+    } finally {
+      client.close();
+    }
 
     // Verify backup was created
     const stats = fs.statSync(backupPath);

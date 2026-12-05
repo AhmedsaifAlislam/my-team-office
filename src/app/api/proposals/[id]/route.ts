@@ -1,13 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { proposals } from '@/db/schema';
+import { proposals, activityEvents } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { addAgentActivity, createTask } from '@/lib/db';
+import { createTask } from '@/db';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const { id } = await params;
     const body = await req.json();
@@ -36,9 +40,9 @@ export async function PATCH(
     }
 
     // "Convert to task" must have a real, visible effect: create an actual task row.
-    let createdTask: ReturnType<typeof createTask> | null = null;
+    let createdTask: Awaited<ReturnType<typeof createTask>> | null = null;
     if (action === 'convert_to_task') {
-      createdTask = createTask({
+      createdTask = await createTask({
         title: current.title,
         description: current.summary,
         project: current.targetPath ?? null,
@@ -59,24 +63,19 @@ export async function PATCH(
 
     const [proposal] = await db.update(proposals).set(updateData).where(eq(proposals.id, id)).returning();
 
-    // Log activity
-    await addAgentActivity({
+    // Log activity to unified activity_events_v2
+    const now = new Date().toISOString();
+    await db.insert(activityEvents).values({
+      id: `evt-${Date.now()}-proposal-${id}`,
       agentId: 'owner',
-      type: 'proposal_decision',
-      title: `مقترح: ${proposal.title}`,
-      description:
-        action === 'convert_to_task'
-          ? `تم تحويل المقترح إلى مهمة (${createdTask?.id})`
-          : `تم ${
-              decisionStatus === 'approved'
-                ? 'الموافقة'
-                : decisionStatus === 'rejected'
-                  ? 'الرفض'
-                  : decisionStatus === 'needs_revision'
-                    ? 'طلب المراجعة'
-                    : 'تحديث'
-            } على المقترح`,
-      meta: { proposalId: id, decisionStatus, saifNote, taskId: createdTask?.id ?? null },
+      eventType: 'proposal_decision',
+      zone: 'boardroom',
+      kind: 'proposal',
+      summary: `مقترح: ${proposal.title} - ${action === 'convert_to_task' ? 'تحويل لمهمة' : decisionStatus}`,
+      payloadJson: JSON.stringify({ proposalId: id, decisionStatus, saifNote, taskId: createdTask?.id ?? null }),
+      riskLevel: 'low',
+      correlationId: id,
+      createdAt: now,
     });
 
     return NextResponse.json({ ok: true, proposal, task: createdTask });

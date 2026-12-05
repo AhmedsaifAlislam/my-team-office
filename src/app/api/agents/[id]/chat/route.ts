@@ -10,11 +10,15 @@ import {
   isDegenerateReply,
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function POST(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const { id: agentId } = await context.params;
     const body = (await req.json().catch(() => ({}))) as any;

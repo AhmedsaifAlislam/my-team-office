@@ -45,6 +45,13 @@ export interface AgentPermissions {
   canSendExternal: boolean;
   canApprove: boolean;
   canManageAgents: boolean;
+  canManageDiscussions: boolean;
+  canManageProposals: boolean;
+  canTriggerAutonomous: boolean;
+  canManageSettings: boolean;
+  canManageBridge: boolean;
+  canReadState: boolean;
+  canReadDebug: boolean;
 }
 
 export interface Agent {

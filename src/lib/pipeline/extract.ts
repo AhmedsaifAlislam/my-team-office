@@ -4,7 +4,7 @@
 // See src/lib/pipeline/process.ts for the webhook flow.
 
 import { cleanText, extractPhone, normalizeArabic, normalizeDigits } from "../arabic";
-import { getOrderBySerial } from "../db";
+import { getOrderBySerial } from "@/db";
 import { callLLM } from "../llm";
 
 export interface ParsedOrder {
@@ -378,7 +378,7 @@ export function scoreOrder(order: ParsedOrder): OrderScore {
   return { confidence: Math.round(score * 100) / 100, missing };
 }
 
-export function detectConflicts(order: ParsedOrder): string[] {
+export async function detectConflicts(order: ParsedOrder): Promise<string[]> {
   const conflicts: string[] = [];
   const text = order.rawText;
 
@@ -417,7 +417,7 @@ export function detectConflicts(order: ParsedOrder): string[] {
   }
 
   if (order.serial) {
-    const existing = getOrderBySerial(order.serial);
+    const existing = await getOrderBySerial(order.serial);
     if (existing) conflicts.push(`الرقم المسلسل مستخدم بالفعل في طلب ${existing.customerName ?? existing.id}`);
   }
 

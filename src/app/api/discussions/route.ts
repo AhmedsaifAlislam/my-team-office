@@ -10,8 +10,12 @@ import {
   isDegenerateReply,
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
+import { requirePermission, Permission } from '@/lib/auth/permissions';
 
-export async function GET() {
+export async function GET(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const allDiscussions = await db
       .select()
@@ -32,6 +36,9 @@ export async function GET() {
 }
 
 export async function POST(req: Request) {
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  if (!auth.authorized) return auth.response!;
+
   try {
     const body = (await req.json()) as {
       topic?: string;
