@@ -64,6 +64,27 @@
       "when": 1796600600000,
       "tag": "0008_memory_scopes_provenance",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796600700000,
+      "tag": "0009_agent_jobs_runtime_locks",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "6",
+      "when": 1796600800000,
+      "tag": "0010_task_assignment_version",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "6",
+      "when": 1796600800000,
+      "tag": "0011_discussion_title",
+      "breakpoints": true
     }
   ]
 }

@@ -229,24 +229,26 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Connect event producers to a controlled worker/queue with backpressure, bounded concurrency, and resource limits.
 - Support idempotency, deduplication, retry policies, timeout/cancellation, dead-letter handling, and execution leases.
 - Ensure a single logical task/event cannot trigger duplicate LLM actions across workers or server instances.
-- Replace client-driven polling where appropriate with server-side orchestration; retain scheduled ticks only where they are intentional business behavior and use a reliable scheduler.
-- Separate reactive triggers (new task, inbox item, approval, handoff) from periodic maintenance/schedule triggers.
-- Make runtime initialization safe for Next.js server lifecycle and deployment topology; avoid starting duplicate schedulers during hot reload or multi-instance deployment.
+- Replace volatile in-memory event delivery with a durable database-backed job/event queue; use conditional claims, leases, bounded retries, backoff, dead-letter state, and idempotency keys.
+- Execute assigned tasks through the queue, persist agent output as evidence, and hand off to REVIEW rather than marking work complete automatically.
+- Separate reactive triggers (task assignment, inbox item, approval, proposal, bridge result) from intentional four-minute maintenance ticks.
+- Make runtime initialization safe for Next.js Node instrumentation and multi-instance deployment with a process guard and a database-wide worker lease.
 - Integrate the handoff protocol, capability broker, and execution audit without granting agents implicit authority.
 - Keep external actions behind explicit capabilities and approval gates.
 
 **Known findings to resolve**
-- `eventBus.ts` and `autonomousWorker.ts` exist, but the worker still uses a four-minute scheduler and EventBus uses `setInterval`.
-- `executeAutonomousTick()` was reported to execute `ops` and `sultan` concurrently with `Promise.all`; concurrency and isolation must be explicit.
-- `/api/agents/tick` and server instrumentation need a single lifecycle owner.
-- In-memory event delivery is not durable across process restarts; the deployment model must determine whether a persistent queue is required.
+- The in-memory EventBus was replaced by a durable job adapter; the four-minute maintenance scheduler remains process-local, while an authenticated request-driven worker endpoint now supports serverless/external scheduling.
+- `executeAutonomousTick()` now enqueues idempotent jobs for eligible staff agents; it no longer performs parallel LLM execution inside the request.
+- Next.js Node instrumentation owns process startup with a global guard; a database-wide lease serializes workers across instances.
+- Event producers still commit business data before enqueueing events. A cursor-based reconciliation pass now reconstructs missing inbox, approval, proposal, and bridge events from durable business rows; task execution has its own assignment reconciliation.
+- The runtime still does not provide a general capability broker or per-agent resource-budget ledger; those remain in Stage 8/10 scope.
 
 **Acceptance evidence (deferred)**
 - Events are processed once logically, with observable retries and no unbounded concurrency.
 - Runtime survives restart/failure without losing or duplicating critical work.
 - Agent actions obey permissions, capability grants, approval requirements, and execution budgets.
 
-**Current status:** `ANALYSIS` (partial runtime foundation exists).
+**Current status:** `IMPLEMENTED` (partial): durable queue, global and per-job leases with heartbeat, conditional claims/writes, idempotency, retries/backoff/dead-letter, assignment-version task execution to REVIEW, stale-job guards, event-source reconciliation cursors, queue APIs, and request-driven worker endpoint are implemented. General capability brokering/resource budgets, persistent-host supervision configuration, and final validation remain open.
 
 ---
 
@@ -383,6 +385,14 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-041 | Agent chat did not retrieve persistent memory, and external memory prototypes targeted a different DB stack | 6, 7 | Added native libSQL lexical retrieval and prompt context for direct/team/group chat; external Supabase prototypes remain unused |
 | F-042 | Memory retrieval needed to prevent cross-agent/private-memory leakage | 6, 8 | Enforced private owner, team-shared, and assigned-project visibility; added retrieval audit and untrusted-context guardrails |
 | F-043 | No confirmed embedding provider exists for semantic/vector retrieval | 6, 10 | Deferred vector indexing; current retrieval uses lexical relevance, importance, recency, and metadata filters until provider is selected |
+| F-044 | Runtime events were volatile and EventBus depended on in-memory delivery/timers | 7 | Replaced with database-backed `agent_jobs_v2` queue and durable event adapter |
+| F-045 | Worker/scheduler could start more than once or compete across instances | 7 | Added process/global bootstrap guards and a database-wide worker lease |
+| F-046 | Task assignment did not trigger actual agent execution | 4, 7 | Assignment/reopen now enqueues an idempotent job; worker creates evidence and hands task to REVIEW |
+| F-047 | Runtime jobs lacked leases, bounded retries, backoff, dead-letter handling, and operator visibility | 7, 10 | Added job leases, retry/backoff/dead states, queue metrics API, scoped inspection, cancellation and retry controls |
+| F-048 | Reassignment/reopen could cause stale or duplicate task execution | 7 | Added task `assignment_version` and validates the version before and after agent execution |
+| F-049 | Inbox, approval, proposal, and ERP bridge lifecycle changes were not consistently entering runtime | 7 | Added durable event producers for these paths; event delivery is idempotent after enqueue |
+| F-050 | Durable queue processing still depends on a continuously running Node process; serverless worker supervision is not configured | 7, 10 | Deployment-specific persistent worker or external scheduler remains an explicit release dependency |
+| F-051 | Business writes and event-queue inserts are currently separate operations, so a process/database failure between them can leave a committed business change without its follow-up event | 7, 10 | Producers are durable after enqueue and errors are logged, but a transactional outbox/reconciliation pass is still required for atomic business-to-event handoff |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -467,4 +477,6 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 5 implementation batch: added persisted team-channel messaging and agent replies; corrected direct-chat request contracts; added retry idempotency keys for direct/team sends; ensured assistant messages and activity events are written atomically; canonicalized agent targets; persisted the initiating group-discussion prompt and ordered participant replies; retained participant-scoped discussion/channel access. Validation remains deferred.
+- **2026-12-05:** Stage 7 hardening batch: corrected global runtime-job visibility to require workforce-management authority; restored task self-assignment and scoped archive protections on the runtime branch; required assignees for executable task states; added per-job/global lease heartbeat and live-lease guards; protected task handoff/dead-letter updates with assignment-version conditions; added cursor-based event reconciliation for inbox, approvals, proposals, and ERP bridge jobs; added authenticated request-driven worker endpoint and runtime operations runbook. Also ported the boardroom title/create/list contract fix with migration `0011` and made discussion creation/messages atomic. No tests or migrations were run.
 - **2026-12-05:** Stage 6 implementation batch: added private/team-shared/project memory scopes; source/provenance/tags/retention/status/access metadata; forward migration and canonical/legacy memory copying; permission-aware memory CRUD and soft archive APIs; a memory/knowledge UI; lexical relevance + importance + recency retrieval with audit metadata; and scoped memory context injection into direct, team, and group agent prompts. Memory context is explicitly marked untrusted and delimiter characters are neutralized. Vector retrieval remains optional pending an embedding provider. Validation remains deferred.
+- **2026-12-05:** Stage 7 implementation batch: added `agent_jobs_v2` and runtime lease tables; durable event enqueue/claim/complete/retry/dead-letter operations; a database-wide worker lease and guarded Node bootstrap; assigned-task execution with assignment-version idempotency and stale-job rejection; evidence handoff to REVIEW; automatic BLOCKED state after exhausted retries; event producers for inbox, approvals, proposals and ERP bridge results; scheduled agent ticks; and permission-scoped runtime job APIs. Queue processing is serial and requires a continuously running Node process; deployment-specific worker supervision remains open. Validation remains deferred.

@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { enqueueTaskExecution } from '@/lib/runtime/queue';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -14,7 +15,7 @@ function nowIso(): string {
 function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function actorContext(session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -94,12 +95,19 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'TITLE_REQUIRED' }, { status: 400 });
     }
 
+    const session = auth.session!;
+    const manager = canManageAllTasks(session);
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim()) {
         return NextResponse.json({ ok: false, error: 'INVALID_ASSIGNEE_ID' }, { status: 400 });
       }
       assigneeId = body.assigneeId.trim();
+      if (!manager) {
+        if (session.userType !== 'agent') return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
+        const canonicalId = await requireCanonicalAgentId(session.userId);
+        if (assigneeId !== canonicalId) return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
+      }
       const [assignee] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
       if (!assignee) return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId }, { status: 422 });
     }
@@ -108,6 +116,9 @@ export async function POST(req: NextRequest) {
       ? (assigneeId ? 'ASSIGNED' : 'INBOX')
       : normalizeTaskStatus(body.status);
     if (!status) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+    if (['ASSIGNED', 'IN_PROGRESS'].includes(status) && !assigneeId) {
+      return NextResponse.json({ ok: false, error: 'EXECUTABLE_TASK_REQUIRES_ASSIGNEE' }, { status: 400 });
+    }
     const priority = body.priority === undefined ? 'medium' : body.priority;
     if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
 
@@ -121,7 +132,6 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const session = auth.session!;
     const actor = await actorContext(session);
     const now = nowIso();
     const task = {
@@ -139,6 +149,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
       updatedAt: now,
       completedAt: status === 'DONE' ? now : null,
+      assignmentVersion: assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(status) ? 1 : 0,
     };
 
     await db.transaction(async (tx) => {
@@ -154,7 +165,16 @@ export async function POST(req: NextRequest) {
       });
     });
 
-    return NextResponse.json({ ok: true, task }, { status: 201 });
+    let executionQueued = false;
+    if (task.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) {
+      try {
+        await enqueueTaskExecution(task);
+        executionQueued = true;
+      } catch (queueError) {
+        console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
+      }
+    }
+    return NextResponse.json({ ok: true, task, executionQueued }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });

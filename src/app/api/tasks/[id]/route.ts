@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { enqueueTaskExecution } from '@/lib/runtime/queue';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -14,7 +15,7 @@ function nowIso(): string {
 function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function getTaskForActor(id: string, session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -128,17 +129,21 @@ export async function PATCH(
       patch.dueAt = dueAt;
     }
 
-    let nextStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    let nextStatus = currentStatus;
     if (body.status !== undefined) {
       const requestedStatus = normalizeTaskStatus(body.status);
       if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
       nextStatus = requestedStatus;
     } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
       nextStatus = 'ASSIGNED';
-    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+    } else if (body.assigneeId !== undefined && !nextAssignee && ['ASSIGNED', 'IN_PROGRESS'].includes(currentStatus)) {
       nextStatus = 'INBOX';
     }
 
+    if (['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus) && !nextAssignee) {
+      return NextResponse.json({ ok: false, error: 'EXECUTABLE_TASK_REQUIRES_ASSIGNEE' }, { status: 400 });
+    }
     if (!canTransitionTask(normalizeTaskStatus(current.status) ?? 'INBOX', nextStatus)) {
       return NextResponse.json({
         ok: false,
@@ -151,6 +156,16 @@ export async function PATCH(
     if (body.status !== undefined || nextStatus !== current.status) patch.status = nextStatus;
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
     else if (current.status === 'DONE') patch.completedAt = null;
+
+    const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
+    const assignmentChanged = nextAssignee !== current.assigneeId;
+    const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
+    const shouldEnqueueExecution = Boolean(
+      nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable),
+    );
+    if (shouldEnqueueExecution) {
+      patch.assignmentVersion = (current.assignmentVersion ?? 0) + 1;
+    }
 
     const sessionAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
@@ -184,7 +199,16 @@ export async function PATCH(
     });
 
     if (!updated) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    return NextResponse.json({ ok: true, task: {
+    let executionQueued = false;
+    if (updated.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(updated.status) && shouldEnqueueExecution) {
+      try {
+        await enqueueTaskExecution(updated);
+        executionQueued = true;
+      } catch (queueError) {
+        console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
+      }
+    }
+    return NextResponse.json({ ok: true, executionQueued, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
       priority: normalizeTaskPriority(updated.priority),
@@ -204,11 +228,12 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const [current] = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
-    if (!current) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    if (current.status === 'ARCHIVED') return NextResponse.json({ ok: true, task: current, archived: true });
-
     const session = auth.session!;
+    const access = await getTaskForActor(id, session);
+    if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
+    if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    const current = access.task;
+    if (current.status === 'ARCHIVED') return NextResponse.json({ ok: true, task: current, archived: true });
     const actorAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
       : null;

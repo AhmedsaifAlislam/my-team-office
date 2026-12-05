@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decideApproval } from "@/db";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export const dynamic = "force-dynamic";
 
@@ -24,5 +25,6 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
   }
 
+  await emitAutonomousEvent('approval_decided', { approvalId: id, decision, decidedBy }, `approval:${id}:${decision}`).catch((error) => console.error('[approvals] event enqueue failed', error));
   return NextResponse.json({ ok: true, approval });
 }

@@ -23,8 +23,13 @@ const COPIES: CopySpec[] = [
   {
     target: 'discussions_v2',
     source: 'discussions_v2',
-    targetColumns: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
-    select: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+    targetColumns: ['id', 'title', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+    select: (columns) => [
+      'id',
+      columns.has('title') ? "COALESCE(title, topic)" : 'topic',
+      'topic', 'context_source', 'location_zone', 'status', 'current_phase',
+      'initiator_id', 'created_at', 'updated_at',
+    ],
   },
   {
     target: 'discussion_messages_v2',
@@ -58,8 +63,8 @@ const COPIES: CopySpec[] = [
   {
     target: 'tasks_v2',
     source: 'tasks_v2',
-    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],
-    select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
+    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at', 'assignment_version'],
+    select: (columns) => ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
       WHEN 'TODO' THEN 'INBOX'
       WHEN 'PENDING' THEN 'INBOX'
       WHEN 'NEW' THEN 'INBOX'
@@ -72,12 +77,12 @@ const COPIES: CopySpec[] = [
       WHEN 'normal' THEN 'medium'
       WHEN 'critical' THEN 'urgent'
       ELSE lower(COALESCE(priority, 'medium'))
-    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at'],
+    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at', columns.has('assignment_version') ? 'COALESCE(assignment_version, 0)' : '0'],
   },
   {
     target: 'tasks_v2',
     source: 'tasks',
-    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at'],
+    targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'assignment_version'],
     select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
       WHEN 'TODO' THEN 'INBOX'
       WHEN 'PENDING' THEN 'INBOX'
@@ -91,7 +96,7 @@ const COPIES: CopySpec[] = [
       WHEN 'normal' THEN 'medium'
       WHEN 'critical' THEN 'urgent'
       ELSE lower(COALESCE(priority, 'medium'))
-    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at'],
+    END`, 'due_at', "COALESCE(created_by, 'legacy')", 'evidence', 'next_action', 'created_at', 'updated_at', '0'],
   },
   {
     target: 'channels_v2',

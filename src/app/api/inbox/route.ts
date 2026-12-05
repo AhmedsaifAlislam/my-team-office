@@ -3,6 +3,7 @@ import { addInboxItem, getBridgeToken, getInboxItems } from "@/db";
 import type { InboxItem, StructuredMessage } from "@/lib/types";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export const dynamic = "force-dynamic";
 
@@ -48,5 +49,6 @@ export async function POST(req: NextRequest) {
     : "paste";
 
   const item = await addInboxItem({ source, rawText, attachments, structured, bestSerialImage });
+  await emitAutonomousEvent('inbox_item_new', { inboxId: item.id, source, attachmentCount: attachments.length }, `inbox:${item.id}`).catch((error) => console.error('[inbox] event enqueue failed', error));
   return NextResponse.json({ ok: true, item });
 }

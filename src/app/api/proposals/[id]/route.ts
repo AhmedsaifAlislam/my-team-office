@@ -4,6 +4,7 @@ import { proposals, activityEvents } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { createTask } from '@/db';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export async function PATCH(
   req: NextRequest,
@@ -78,6 +79,7 @@ export async function PATCH(
       createdAt: now,
     });
 
+    await emitAutonomousEvent('proposal_decided', { proposalId: id, decisionStatus, action, taskId: createdTask?.id ?? null }, `proposal:${id}:${decisionStatus}`).catch((eventError) => console.error('[proposals] event enqueue failed', eventError));
     return NextResponse.json({ ok: true, proposal, task: createdTask });
   } catch (error) {
     console.error('Update proposal error:', error);
