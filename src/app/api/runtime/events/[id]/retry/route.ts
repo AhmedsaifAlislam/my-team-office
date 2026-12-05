@@ -24,6 +24,9 @@ export async function POST(
     if (event.status !== 'dead') {
       return NextResponse.json({ ok: false, error: 'RUNTIME_EVENT_NOT_DEAD', status: event.status }, { status: 409 });
     }
+    if (event.eventType === 'task_assigned') {
+      return NextResponse.json({ ok: false, error: 'TASK_REOPEN_OR_REASSIGN_TO_REQUEUE', message: 'أُغلقت المهمة بسبب استنفاد المحاولات؛ أعد فتحها أو أعد إسنادها لإنشاء إصدار تنفيذ جديد.' }, { status: 409 });
+    }
 
     const now = new Date().toISOString();
     const retried = await db.transaction(async (tx) => {
