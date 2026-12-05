@@ -14,13 +14,7 @@ export const TEAM_MEMBERS: TeamMember[] = [
   { id: 'agent-momen', name: 'مؤمن', roleTitle: 'مدقق التطبيقات', roleCode: 'APP_AUDITOR', color: '#22c55e', status: 'idle' },
 ];
 
-/** Resolve profile URLs to canonical agent IDs when legacy slugs are present. */
+/** API records already carry the canonical database ID; never replace it by a name-based legacy slug. */
 export function getCanonicalAgentId(agent: { id: string; name: string }): string {
-  const normalizedName = agent.name.trim().toLocaleLowerCase();
-  const canonical = TEAM_MEMBERS.find(
-    (member) =>
-      member.id === agent.id ||
-      member.name.trim().toLocaleLowerCase() === normalizedName,
-  );
-  return canonical?.id ?? agent.id;
+  return agent.id;
 }

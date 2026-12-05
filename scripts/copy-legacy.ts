@@ -386,8 +386,8 @@ async function copyAgentsAndDesks(
 
       const hasLegacyX = legacy.desk_x != null || legacy.deskX != null;
       const hasLegacyY = legacy.desk_y != null || legacy.deskY != null;
-      const fallbackX = 180 + (index % 4) * 130;
-      const fallbackY = 210 + Math.floor(index / 4) * 100;
+      const fallbackX = 50 + (index % 3) * 70;
+      const fallbackY = 160 + Math.floor(index / 3) * 42;
       const x = numberValue(legacy.desk_x ?? legacy.deskX, fallbackX);
       const y = numberValue(legacy.desk_y ?? legacy.deskY, fallbackY);
       const deskId = `legacy-desk-${id}`;

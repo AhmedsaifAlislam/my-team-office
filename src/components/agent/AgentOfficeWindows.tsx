@@ -132,6 +132,8 @@ function StatCard({ label, value, color, icon }: { label: string; value: string;
 export function AgentOfficeWindows({ agent }: { agent: OfficeAgentItem }) {
   const [windowStates, setWindowStates] = useState<Record<string, WindowState>>({});
   const [initialized, setInitialized] = useState(false);
+  const [draggedWindowId, setDraggedWindowId] = useState<string | null>(null);
+  const [dragOverWindowId, setDragOverWindowId] = useState<string | null>(null);
 
   const windows = useMemo(() => getAgentWindows(agent), [agent.id, agent.name, agent.roleTitle, agent.energy, agent.morale, agent.status, agent.zone, agent.modelId, agent.color]);
   const windowDefinitions = useMemo(() => getAgentWindowRegistry(), []);
@@ -234,6 +236,35 @@ export function AgentOfficeWindows({ agent }: { agent: OfficeAgentItem }) {
       return next;
     });
   }, []);
+  const handleWindowDrop = useCallback((targetWindowId: string) => {
+    const sourceWindowId = draggedWindowId;
+    setDraggedWindowId(null);
+    setDragOverWindowId(null);
+    if (!sourceWindowId || sourceWindowId === targetWindowId) return;
+
+    setWindowStates((prev) => {
+      const source = prev[sourceWindowId];
+      const target = prev[targetWindowId];
+      if (!source || !target) return prev;
+
+      const sourceOrder = source.order;
+      const targetOrder = target.order;
+      const next = { ...prev };
+
+      for (const [id, state] of Object.entries(prev)) {
+        if (id === sourceWindowId || id === targetWindowId) continue;
+        if (sourceOrder < targetOrder && state.order > sourceOrder && state.order <= targetOrder) {
+          next[id] = { ...state, order: state.order - 1 };
+        } else if (sourceOrder > targetOrder && state.order >= targetOrder && state.order < sourceOrder) {
+          next[id] = { ...state, order: state.order + 1 };
+        }
+      }
+
+      next[sourceWindowId] = { ...source, order: targetOrder };
+      return next;
+    });
+  }, [draggedWindowId]);
+
 
   const resetToDefaults = useCallback(() => {
     const defaults: Record<string, WindowState> = {};
@@ -273,6 +304,7 @@ export function AgentOfficeWindows({ agent }: { agent: OfficeAgentItem }) {
       <div className="flex items-center justify-between gap-2 p-3 rounded-lg border border-border-primary bg-bg-tertiary/50">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium text-fg-secondary">نوافذ المكتب</span>
+          <span className="text-[10px] text-fg-tertiary">اسحب المقبض لترتيب النوافذ</span>
           <Badge variant="office" size="sm">{visibleWindows.length} مرئية</Badge>
         </div>
         <div className="flex items-center gap-1.5">
@@ -295,12 +327,29 @@ export function AgentOfficeWindows({ agent }: { agent: OfficeAgentItem }) {
             return (
               <div
                 key={window.id}
-                className="relative"
+                className={`relative rounded-xl transition-colors ${dragOverWindowId === window.id ? 'ring-2 ring-brand-primary/60' : ''} ${draggedWindowId === window.id ? 'opacity-50' : ''}`}
                 data-window-id={window.id}
+                onDragOver={(event) => { event.preventDefault(); setDragOverWindowId(window.id); }}
+                onDragLeave={() => setDragOverWindowId((current) => current === window.id ? null : current)}
+                onDrop={(event) => { event.preventDefault(); handleWindowDrop(window.id); }}
               >
                 <Card variant="outlined" className="overflow-hidden">
                   <CardHeader className="flex items-center justify-between p-3 bg-bg-tertiary/50 border-b border-border-primary">
                     <div className="flex items-center gap-2 min-w-0 flex-1">
+                      <span
+                        draggable
+                        onDragStart={(event) => {
+                          setDraggedWindowId(window.id);
+                          event.dataTransfer.effectAllowed = 'move';
+                          event.dataTransfer.setData('text/plain', window.id);
+                        }}
+                        onDragEnd={() => { setDraggedWindowId(null); setDragOverWindowId(null); }}
+                        className="cursor-grab active:cursor-grabbing select-none text-fg-tertiary px-1"
+                        title="اسحب لإعادة الترتيب"
+                        aria-label={`اسحب نافذة ${window.title} لإعادة ترتيبها`}
+                      >
+                        ⠿
+                      </span>
                       <span className="text-lg">{window.icon}</span>
                       <CardTitle className="text-sm truncate">{window.title}</CardTitle>
                     </div>
