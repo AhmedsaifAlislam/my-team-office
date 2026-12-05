@@ -8,21 +8,24 @@ export async function POST(req: Request) {
 
   try {
     const startedAt = Date.now();
-    const nowIso = new Date().toISOString();
-
-    // Execute the autonomous tick using the shared worker function
-    await executeAutonomousTick();
+    const tickedAt = new Date().toISOString();
+    const jobs = await executeAutonomousTick();
 
     return NextResponse.json({
       ok: true,
-      tickedAt: nowIso,
+      queued: true,
+      tickedAt,
       durationMs: Date.now() - startedAt,
-      message: 'Autonomous tick executed successfully',
-    });
+      jobsQueued: jobs.length,
+      jobIds: jobs.map((job) => job.id),
+      message: jobs.length
+        ? 'Autonomous tick jobs queued for the durable worker'
+        : 'No eligible staff agents found; no jobs were queued',
+    }, { status: 202 });
   } catch (error) {
     console.error('POST /api/agents/tick error:', error);
     return NextResponse.json(
-      { ok: false, error: 'Failed to execute autonomous agent tick', details: String(error) },
+      { ok: false, error: 'Failed to queue autonomous agent tick', details: String(error) },
       { status: 500 }
     );
   }
