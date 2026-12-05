@@ -1,7 +1,5 @@
-/**
- * In-memory Event Bus for Autonomous Runtime
- * Replaces polling-based AutonomousHeartbeat with event-driven architecture
- */
+import { enqueueAgentJob } from './queue';
+import { generateId } from '@/lib/utils';
 
 export type AutonomousEventType =
   | 'task_created'
@@ -22,93 +20,36 @@ export interface AutonomousEvent {
   correlationId?: string;
 }
 
-type EventHandler = (event: AutonomousEvent) => Promise<void>;
-
+/**
+ * Durable event adapter. Events are stored before acknowledgement and are
+ * consumed by the database-backed worker; no in-memory subscriber is authoritative.
+ */
 class EventBus {
-  private handlers: Map<string, EventHandler[]> = new Map();
-  private tickInterval?: NodeJS.Timeout;
-  private isRunning = false;
-
-  /**
-   * Subscribe to an event type
-   */
-  subscribe(eventType: AutonomousEventType, handler: EventHandler): () => void {
-    const handlers = this.handlers.get(eventType) || [];
-    handlers.push(handler);
-    this.handlers.set(eventType, handlers);
-
-    // Return unsubscribe function
-    return () => {
-      const currentHandlers = this.handlers.get(eventType) || [];
-      const index = currentHandlers.indexOf(handler);
-      if (index !== -1) {
-        currentHandlers.splice(index, 1);
-        this.handlers.set(eventType, currentHandlers);
-      }
-    };
-  }
-
-  /**
-   * Emit an event to all subscribers
-   */
-  async emit(event: AutonomousEvent): Promise<void> {
-    const handlers = this.handlers.get(event.type) || [];
-    const promises = handlers.map(handler =>
-      handler(event).catch(error => {
-        console.error(`[EventBus] Handler error for ${event.type}:`, error);
-      })
-    );
-    await Promise.allSettled(promises);
-  }
-
-  /**
-   * Start the scheduler (replaces AutonomousHeartbeat polling)
-   */
-  startScheduler(intervalMs = 4 * 60 * 1000): void {
-    if (this.isRunning) return;
-    this.isRunning = true;
-
-    this.tickInterval = setInterval(() => {
-      this.emit({
-        type: 'schedule_tick',
-        payload: {},
-        timestamp: new Date().toISOString(),
-      });
-    }, intervalMs);
-
-    console.log('[EventBus] Scheduler started:', intervalMs, 'ms interval');
-  }
-
-  /**
-   * Stop the scheduler
-   */
-  stopScheduler(): void {
-    if (this.tickInterval) {
-      clearInterval(this.tickInterval);
-      this.tickInterval = undefined;
-    }
-    this.isRunning = false;
-    console.log('[EventBus] Scheduler stopped');
-  }
-
-  /**
-   * Check if scheduler is running
-   */
-  get running(): boolean {
-    return this.isRunning;
+  async emit(event: AutonomousEvent) {
+    const correlationId = event.correlationId ?? generateId('corr');
+    return enqueueAgentJob({
+      kind: 'event_handler',
+      eventType: event.type,
+      payload: {
+        ...event.payload,
+        occurredAt: event.timestamp,
+        correlationId,
+      },
+      idempotencyKey: `event:${event.type}:${correlationId}`,
+      priority: event.type === 'task_created' || event.type === 'order_failed' ? 2 : 5,
+      maxAttempts: 4,
+    });
   }
 }
 
-// Singleton instance
 export const autonomousEventBus = new EventBus();
 
-// Helper function to emit events
 export async function emitAutonomousEvent(
   type: AutonomousEventType,
   payload: Record<string, unknown>,
-  correlationId?: string
-): Promise<void> {
-  await autonomousEventBus.emit({
+  correlationId?: string,
+) {
+  return autonomousEventBus.emit({
     type,
     payload,
     timestamp: new Date().toISOString(),
