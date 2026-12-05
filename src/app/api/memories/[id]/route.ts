@@ -180,6 +180,9 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.write', `memory/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getMemoryForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
     if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });
