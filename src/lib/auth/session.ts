@@ -21,6 +21,7 @@ import {
   AgentRole,
   Permission,
   ROLE_PERMISSIONS,
+  ALL_PERMISSIONS,
 } from './constants';
 
 // ============================================
@@ -46,6 +47,17 @@ export interface SessionVerificationResult {
 // ============================================
 // SECRET MANAGEMENT
 // ============================================
+
+function constantTimeEquals(left: string, right: string): boolean {
+  const a = new TextEncoder().encode(left);
+  const b = new TextEncoder().encode(right);
+  let difference = a.length ^ b.length;
+  const length = Math.max(a.length, b.length);
+  for (let index = 0; index < length; index += 1) {
+    difference |= (a[index] ?? 0) ^ (b[index] ?? 0);
+  }
+  return difference === 0;
+}
 
 function getSessionSecret(): Uint8Array {
   const secret = process.env.SESSION_SECRET;
@@ -75,7 +87,12 @@ export async function createSession(
   customPermissions?: Permission[],
   customRole?: AgentRole
 ): Promise<string> {
-  const role = customRole || (userType === 'owner' ? 'owner' : userType === 'bridge' ? 'bridge' : 'ops_manager');
+  const role = customRole || (
+    userType === 'owner' ? 'owner' :
+    userType === 'bridge' ? 'bridge' :
+    userType === 'system' ? 'system' :
+    'custom_agent'
+  );
   const permissions = customPermissions || ROLE_PERMISSIONS[role] || [];
 
   const now = Math.floor(Date.now() / 1000);
@@ -157,7 +174,7 @@ export async function verifySessionToken(token: string): Promise<SessionVerifica
  */
 export async function verifyBridgeToken(token: string): Promise<SessionVerificationResult> {
   const expectedEnvToken = process.env.BRIDGE_TOKEN;
-  if (expectedEnvToken && expectedEnvToken.trim() && token === expectedEnvToken.trim()) {
+  if (expectedEnvToken && expectedEnvToken.trim() && constantTimeEquals(token, expectedEnvToken.trim())) {
     const sessionToken = await createBridgeSession();
     const { valid, session, error } = await verifySessionToken(sessionToken);
     if (valid && session) {
@@ -216,7 +233,9 @@ export function getSessionFromHeaders(request: NextRequest): Session | null {
     const permissions = JSON.parse(permissionsHeader) as Permission[];
     
     // Verify permissions match
-    if (JSON.stringify(session.permissions) !== JSON.stringify(permissions)) {
+    if (!Array.isArray(session.permissions) || !Array.isArray(permissions) ||
+        session.permissions.some((permission) => !ALL_PERMISSIONS.includes(permission) && permission !== '*') ||
+        JSON.stringify(session.permissions) !== JSON.stringify(permissions)) {
       return null;
     }
 
