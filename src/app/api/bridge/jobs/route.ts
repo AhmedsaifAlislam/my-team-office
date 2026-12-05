@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getBridgeJobs, getBridgeToken, getPendingBridgeJobs } from "@/db";
+import { getBridgeJobs, getPendingBridgeJobs } from "@/db";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
 
@@ -15,10 +15,11 @@ export async function GET(req: NextRequest) {
   }
 
   const type = req.nextUrl.searchParams.get("type");
-  const jobs =
+  const jobs = await (
     type === "erp_inject" || type === "maintenance_analyze"
       ? getBridgeJobs(type, 20)
-      : getPendingBridgeJobs(20);
+      : getPendingBridgeJobs(20)
+  );
 
   return NextResponse.json({ ok: true, jobs });
 }
