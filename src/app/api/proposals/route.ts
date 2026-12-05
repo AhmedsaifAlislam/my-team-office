@@ -3,7 +3,7 @@ import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { proposals, runtimeEventsV2 } from '@/db/schema';
 import crypto from 'node:crypto';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -21,7 +21,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_PROPOSALS);
   if (!auth.authorized) return auth.response!;
 
   try {
