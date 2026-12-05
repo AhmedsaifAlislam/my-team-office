@@ -107,6 +107,8 @@ export function UnifiedChat({
     media.addEventListener("change", syncSidebar);
     return () => media.removeEventListener("change", syncSidebar);
   }, [initialAgentId, hideSidebarOnMobile]);
+  const agentsRef = useRef(agents);
+  useEffect(() => { agentsRef.current = agents; }, [agents]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [typingAgentId, setTypingAgentId] = useState<string | null>(null);
@@ -232,8 +234,8 @@ export function UnifiedChat({
             content: message.content,
             seq: message.seq ?? 0,
             createdAt: message.createdAt,
-            agentName: agents.find((agent) => agent.id === message.senderId)?.name,
-            agentColor: agents.find((agent) => agent.id === message.senderId)?.color,
+            agentName: agentsRef.current.find((agent) => agent.id === message.senderId)?.name,
+            agentColor: agentsRef.current.find((agent) => agent.id === message.senderId)?.color,
           }));
           setMessages(nextMessages);
           return;
@@ -259,7 +261,7 @@ export function UnifiedChat({
       alive = false;
       window.clearInterval(interval);
     };
-  }, [activeDiscussionId, agents]);
+  }, [activeDiscussionId]);
 
   // Auto-scroll to bottom when messages change
   useEffect(() => {
