@@ -77,7 +77,12 @@ export async function GET(req: NextRequest) {
       status: normalizeTaskStatus(task.status) ?? 'INBOX',
       priority: normalizeTaskPriority(task.priority),
     }));
-    return NextResponse.json({ ok: true, tasks: normalizedTasks, canManageTasks: manager });
+    return NextResponse.json({
+      ok: true,
+      tasks: normalizedTasks,
+      canManageTasks: manager,
+      canCreateTasks: sessionHasPermission(session, Permission.CAN_CREATE_TASKS),
+    });
   } catch (error) {
     console.error('GET /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to fetch tasks' }, { status: 500 });
