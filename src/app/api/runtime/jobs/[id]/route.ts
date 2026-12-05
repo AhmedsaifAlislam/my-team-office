@@ -15,7 +15,7 @@ async function authorizeJob(req: NextRequest, id: string, permission: Permission
 
   const session = auth.session!;
   const manager = session.userType === 'owner' || session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
   if (!manager) {
     if (session.userType !== 'agent') {
       return { response: NextResponse.json({ ok: false, error: 'JOB_ACCESS_FORBIDDEN' }, { status: 403 }) } as const;
