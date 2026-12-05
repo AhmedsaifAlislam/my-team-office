@@ -31,7 +31,7 @@ const GrantInput = z.object({
   agentId: z.string().trim().min(1).max(128),
   capability: z.string().refine(isAgentCapability, 'Unsupported capability'),
   resourceScope: z.string().trim().min(1).max(256)
-    .refine((value) => !/[\r\n\0]/.test(value), 'Invalid resource scope'),
+    .refine((value) => !/[\r\n\0]/.test(value) && (!value.includes('*') || (value.endsWith('*') && value.indexOf('*') === value.length - 1 && value.length > 1)), 'Use an exact scope or a single trailing prefix wildcard'),
   expiresAt: z.string().datetime(),
   reason: z.string().trim().min(8).max(500),
 });
