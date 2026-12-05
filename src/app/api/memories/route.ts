@@ -64,7 +64,9 @@ export async function GET(req: NextRequest) {
       const result = await retrieveAgentMemories({
         agentId: actor.agentId,
         isOwner: actor.isOwner,
+        canManageShared: actor.canManageShared,
         projectIds: actor.projectIds,
+        actorId: actor.actorId,
         requestedAgentId: requestedAgentId ? actor.agentId : null,
       }, query, { limit: Math.min(limit, 12), scope });
       return NextResponse.json({ ok: true, agentId: actor.agentId, isOwner: actor.isOwner, canManageShared: actor.canManageShared, projectIds: actor.projectIds, memories: result.memories, context: result.context });
