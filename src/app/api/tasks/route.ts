@@ -5,7 +5,7 @@ import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
-import { isTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -72,7 +72,12 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(tasksV2.createdAt))
       .limit(limit);
 
-    return NextResponse.json({ ok: true, tasks, canManageTasks: manager });
+    const normalizedTasks = tasks.map((task) => ({
+      ...task,
+      status: normalizeTaskStatus(task.status) ?? 'INBOX',
+      priority: normalizeTaskPriority(task.priority),
+    }));
+    return NextResponse.json({ ok: true, tasks: normalizedTasks, canManageTasks: manager });
   } catch (error) {
     console.error('GET /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to fetch tasks' }, { status: 500 });
