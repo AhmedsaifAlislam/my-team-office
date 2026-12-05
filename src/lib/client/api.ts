@@ -7,6 +7,22 @@ import type {
   Order,
 } from "@/lib/types";
 
+type ChatExchangeMessage = {
+  id: string;
+  discussionId?: string;
+  channelId?: string;
+  agentId?: string | null;
+  senderId?: string | null;
+  role?: string;
+  senderType?: "human" | "agent" | "system";
+  content: string;
+  seq?: number;
+  createdAt: string;
+  agentName?: string;
+  agentColor?: string;
+  agentRoleCode?: string;
+};
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     cache: "no-store",
@@ -98,7 +114,7 @@ export const api = {
     }),
 
   chat: (input: { agentId: string; channelId?: string; message: string }, signal?: AbortSignal) =>
-    request<{ ok: true; human: Message; agent: Message }>(
+    request<{ ok: true; discussionId?: string; channelId?: string; human: ChatExchangeMessage; agent: ChatExchangeMessage; reply?: string; modelUsed?: string; degraded?: boolean }>(
       `/api/agents/${encodeURIComponent(input.agentId)}/chat`,
       {
         method: "POST",
