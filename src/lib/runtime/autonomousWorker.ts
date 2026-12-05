@@ -1,16 +1,23 @@
-/**
- * Autonomous Worker - Event-driven replacement for polling-based tick
- * Handles all autonomous events and executes the agent logic
- */
-
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2 } from '@/db/schema';
-import { eq, desc, sql, and, inArray } from 'drizzle-orm';
-import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
-import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
-import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
+import { generateForAgent } from '@/lib/ai/router';
+import { clipText } from '@/lib/ai/guardrails';
+import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
+import { generateId } from '@/lib/utils';
+import {
+  acquireRuntimeLease,
+  claimNextAgentJob,
+  completeAgentJob,
+  enqueueAgentJob,
+  enqueueTaskExecution,
+  failAgentJob,
+  persistAgentJobResult,
+  releaseRuntimeLease,
+  cancelClaimedAgentJob,
+} from './queue';
+import type { AgentJobV2 } from '@/db/schema/runtime';
 
-// Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
 
 export interface LiveWorkspaceStats {
@@ -29,8 +36,9 @@ export interface AgentContextSnapshot {
   riskLevel: 'low' | 'medium' | 'high';
 }
 
-function createActivityId(): string {
-  return `act_${crypto.randomUUID().slice(0, 12)}`;
+function parseJson<T>(value: string | null | undefined, fallback: T): T {
+  if (!value) return fallback;
+  try { return JSON.parse(value) as T; } catch { return fallback; }
 }
 
 async function gatherWorkspaceStats(): Promise<LiveWorkspaceStats> {
@@ -40,44 +48,28 @@ async function gatherWorkspaceStats(): Promise<LiveWorkspaceStats> {
   let recentIdeasCount = 0;
 
   try {
-    const [tasksResult] = await db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(tasksV2)
-      .where(sql`${tasksV2.status} NOT IN ('DONE','ARCHIVED','COMPLETED','CANCELLED')`);
-    pendingTasks = Number(tasksResult?.cnt ?? 0);
-  } catch {
-    pendingTasks = 0;
-  }
+    const [row] = await db.select({ count: sql<number>`COUNT(*)` }).from(tasksV2)
+      .where(sql`${tasksV2.status} NOT IN ('DONE', 'ARCHIVED', 'COMPLETED', 'CANCELLED')`);
+    pendingTasks = Number(row?.count ?? 0);
+  } catch { pendingTasks = 0; }
 
   try {
-    const [proposalsResult] = await db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(proposals)
+    const [row] = await db.select({ count: sql<number>`COUNT(*)` }).from(proposals)
       .where(inArray(proposals.decisionStatus, ['pending_saif', 'needs_revision']));
-    pendingProposals = Number(proposalsResult?.cnt ?? 0);
-  } catch {
-    pendingProposals = 0;
-  }
+    pendingProposals = Number(row?.count ?? 0);
+  } catch { pendingProposals = 0; }
 
   try {
-    const [bridgeResult] = await db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(bridgeJobsV2)
+    const [row] = await db.select({ count: sql<number>`COUNT(*)` }).from(bridgeJobsV2)
       .where(inArray(bridgeJobsV2.status, ['failed', 'error']));
-    failedSyncs = Number(bridgeResult?.cnt ?? 0);
-  } catch {
-    failedSyncs = 0;
-  }
+    failedSyncs = Number(row?.count ?? 0);
+  } catch { failedSyncs = 0; }
 
   try {
-    const [inboxResult] = await db
-      .select({ cnt: sql<number>`COUNT(*)` })
-      .from(inboxItemsV2)
+    const [row] = await db.select({ count: sql<number>`COUNT(*)` }).from(inboxItemsV2)
       .where(eq(inboxItemsV2.status, 'new'));
-    recentIdeasCount = Number(inboxResult?.cnt ?? 0);
-  } catch {
-    recentIdeasCount = 0;
-  }
+    recentIdeasCount = Number(row?.count ?? 0);
+  } catch { recentIdeasCount = 0; }
 
   return {
     pendingCount: pendingTasks + pendingProposals,
@@ -87,10 +79,7 @@ async function gatherWorkspaceStats(): Promise<LiveWorkspaceStats> {
   };
 }
 
-function buildAgentContext(
-  agentId: string,
-  stats: LiveWorkspaceStats
-): AgentContextSnapshot {
+function buildAgentContext(agentId: string, stats: LiveWorkspaceStats): AgentContextSnapshot {
   switch (agentId) {
     case 'ops': {
       const hasIssue = stats.failedSyncs > 0;
@@ -105,7 +94,6 @@ function buildAgentContext(
         riskLevel: hasIssue ? 'medium' : 'low',
       };
     }
-
     case 'sultan': {
       const heavyQueue = stats.pendingCount >= 5;
       return {
@@ -119,8 +107,7 @@ function buildAgentContext(
         riskLevel: heavyQueue ? 'medium' : 'low',
       };
     }
-
-    default: {
+    default:
       return {
         agentId,
         zone: 'desk',
@@ -129,231 +116,428 @@ function buildAgentContext(
         proposedAction: 'مراقبة الحالة العامة.',
         riskLevel: 'low',
       };
-    }
   }
 }
 
-async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowIso: string) {
-  const snap = buildAgentContext(agentId, stats);
-  let note = snap.proposedAction;
+async function writeJobActivity(
+  id: string,
+  agentId: string | null,
+  eventType: string,
+  summary: string,
+  payload: Record<string, unknown>,
+  riskLevel: 'low' | 'medium' | 'high' = 'low',
+  zone: string | null = 'desk',
+) {
+  const now = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id,
+    agentId,
+    eventType,
+    zone,
+    kind: eventType,
+    summary,
+    payloadJson: JSON.stringify(payload),
+    riskLevel,
+    correlationId: typeof payload.correlationId === 'string' ? payload.correlationId : null,
+    createdAt: now,
+  }).onConflictDoNothing();
+}
 
-  try {
-    const result = await callFreeLlmWithFallback(
-      'auto',
-      undefined,
-      [
-        {
-          role: 'system',
-          content:
-            'أنت موظف في مكتب افتراضي. اكتب جملة عربية واحدة كاملة فقط (10-25 كلمة) توضح ما رصدته أو ما ستفعله الآن. بدون مقدمات وبدون نجوم أو Markdown أو JSON.',
-        },
-        {
-          role: 'user',
-          content: `الوكيل: ${agentId}\nالحالة: ${snap.summaryFact}\nالإجراء المقترح: ${snap.proposedAction}`,
-        },
-      ],
-      { temperature: 0.4, maxTokens: 200, timeoutMs: 8000 }
+async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<void> {
+  if (!job.taskId || !job.agentId) throw new Error('TASK_JOB_MISSING_TASK_OR_AGENT');
+
+  const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, job.taskId)).limit(1);
+  const [agent] = await db.select().from(agents).where(eq(agents.id, job.agentId)).limit(1);
+  if (!task || !agent) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Task or assignee no longer exists');
+    return;
+  }
+  if (task.assigneeId !== agent.id) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Task has been reassigned');
+    return;
+  }
+
+  const marker = `[agent-job:${job.id}]`;
+  if (task.status === 'REVIEW' && task.evidence?.includes(marker)) {
+    await completeAgentJob(job.id, workerId, parseJson(job.resultJson, { recovered: true }));
+    return;
+  }
+  if (!['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) {
+    await cancelClaimedAgentJob(job.id, workerId, `Task is no longer executable (status=${task.status})`);
+    return;
+  }
+
+  if (!job.resultJson) {
+    if (task.status === 'ASSIGNED') {
+      const now = new Date().toISOString();
+      const started = await db.transaction(async (tx) => {
+        const rows = await tx.update(tasksV2).set({ status: 'IN_PROGRESS', updatedAt: now })
+          .where(and(eq(tasksV2.id, task.id), eq(tasksV2.assigneeId, agent.id), eq(tasksV2.status, 'ASSIGNED')))
+          .returning({ id: tasksV2.id });
+        if (rows[0]) {
+          await tx.insert(activityEvents).values({
+            id: `job-start-${job.id}`,
+            agentId: agent.id,
+            eventType: 'agent_job_started',
+            zone: agent.zone,
+            kind: 'task_execution',
+            summary: `${agent.name} بدأ تنفيذ المهمة: ${task.title}`,
+            payloadJson: JSON.stringify({ taskId: task.id, jobId: job.id }),
+            riskLevel: 'low',
+            correlationId: job.id,
+            createdAt: now,
+          }).onConflictDoNothing();
+        }
+        return rows.length > 0;
+      });
+      if (!started) {
+        await cancelClaimedAgentJob(job.id, workerId, 'Task changed before execution started');
+        return;
+      }
+    }
+
+    let memoryContext = '';
+    try {
+      const projectIds = await getAgentProjectIds(agent.id);
+      memoryContext = (await retrieveAgentMemories(
+        { agentId: agent.id, isOwner: false, projectIds },
+        `${task.title}\n${task.description ?? ''}\n${task.project ?? ''}`,
+        { limit: 6, maxChars: 3200 },
+      )).context;
+    } catch (error) {
+      console.warn('[AutonomousWorker] Task memory retrieval degraded', error);
+    }
+
+    const prompt = [
+      'نفّذ المهمة التالية كمساعد داخل نظام MY TEAM.',
+      'قدّم مخرجات عملية قابلة للمراجعة، ولا تدّعِ تنفيذ أي إجراء خارجي أو تغيير في نظام آخر.',
+      'إذا كانت المعلومات غير كافية، وضّح النواقص والأسئلة المطلوبة بدل اختلاق إجابة.',
+      `عنوان المهمة: ${task.title}`,
+      task.description ? `الوصف: ${task.description}` : '',
+      task.project ? `المشروع: ${task.project}` : '',
+      task.nextAction ? `الخطوة التالية المسجلة: ${task.nextAction}` : '',
+    ].filter(Boolean).join('\n');
+
+    const generated = await generateForAgent(
+      { ...agent, memoryContext },
+      [{ role: 'user', content: clipText(prompt, 5000) }],
+      { maxTokens: 1100 },
     );
+    const result = {
+      content: clipText(generated.content, 4200),
+      modelUsed: generated.modelUsed,
+      usedFallback: generated.usedFallback,
+      degraded: Boolean(generated.degraded),
+      reason: generated.reason ?? null,
+      generatedAt: new Date().toISOString(),
+    };
+    await persistAgentJobResult(job.id, workerId, result);
+    job.resultJson = JSON.stringify(result);
+  }
 
-    const content = cleanReply(result.content, { maxChars: 180 });
-    const wordCount = content.split(/\s+/).filter(Boolean).length;
-    if (content && !isDegenerateReply(content, snap.summaryFact) && wordCount >= 5 && wordCount <= 40) {
-      note = content;
+  const result = parseJson<{ content: string; modelUsed?: string; degraded?: boolean; generatedAt?: string }>(job.resultJson, {
+    content: 'تعذر استرجاع مخرجات المهمة.',
+    degraded: true,
+  });
+  const [latestTask] = await db.select().from(tasksV2).where(eq(tasksV2.id, task.id)).limit(1);
+  if (!latestTask || latestTask.assigneeId !== agent.id) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Task was removed or reassigned after generation');
+    return;
+  }
+  if (latestTask.status === 'REVIEW' && latestTask.evidence?.includes(marker)) {
+    await completeAgentJob(job.id, workerId, result);
+    return;
+  }
+  if (!['ASSIGNED', 'IN_PROGRESS'].includes(latestTask.status)) {
+    await cancelClaimedAgentJob(job.id, workerId, `Task state changed during execution (status=${latestTask.status})`);
+    return;
+  }
+
+  const now = new Date().toISOString();
+  const evidenceBlock = `${marker}\nمخرجات ${agent.name} — ${result.modelUsed ?? 'unknown'}${result.degraded ? ' (تحتاج مراجعة إضافية)' : ''}\n${result.content}`;
+  const evidence = [latestTask.evidence?.trim(), evidenceBlock].filter(Boolean).join('\n\n').slice(0, 6000);
+  const updated = await db.transaction(async (tx) => {
+    const rows = await tx.update(tasksV2).set({
+      status: 'REVIEW',
+      evidence,
+      nextAction: 'مراجعة مخرجات الموظف واعتمادها أو طلب تعديل',
+      updatedAt: now,
+    }).where(and(
+      eq(tasksV2.id, latestTask.id),
+      eq(tasksV2.assigneeId, agent.id),
+      inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+    )).returning({ id: tasksV2.id });
+
+    if (rows[0]) {
+      await tx.insert(activityEvents).values({
+        id: `job-complete-${job.id}`,
+        agentId: agent.id,
+        eventType: 'agent_job_completed',
+        zone: agent.zone,
+        kind: 'task_execution',
+        summary: `${agent.name} أنهى مسودة المهمة: ${latestTask.title}`,
+        payloadJson: JSON.stringify({
+          taskId: latestTask.id,
+          jobId: job.id,
+          modelUsed: result.modelUsed,
+          degraded: result.degraded,
+        }),
+        riskLevel: result.degraded ? 'medium' : 'low',
+        correlationId: job.id,
+        createdAt: now,
+      }).onConflictDoNothing();
     }
-  } catch {
-    // Keep proposed action on model failure
-  }
-
-  const summaryText = `${snap.summaryFact} — ${note}`;
-
-  // Write to unified activity_events_v2
-  await db.insert(activityEvents).values({
-    id: `evt-tick-${Date.now()}-${agentId}`,
-    agentId,
-    eventType: 'autonomous_tick',
-    zone: snap.zone,
-    kind: 'autonomous_tick',
-    summary: summaryText,
-    payloadJson: JSON.stringify({ riskLevel: snap.riskLevel }),
-    riskLevel: snap.riskLevel,
-    createdAt: nowIso,
+    return rows.length > 0;
   });
 
-  // Update agent zone and status
-  try {
-    await db
-      .update(agents)
-      .set({
-        zone: snap.zone,
-        status: snap.statusLabel,
-        updatedAt: nowIso,
-      })
-      .where(eq(agents.id, agentId));
-  } catch {
-    // Ignore if columns differ
+  if (!updated) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Task changed before review handoff');
+    return;
   }
-
-  return {
-    id: createActivityId(),
-    agentId,
-    zone: snap.zone,
-    summary: summaryText,
-    riskLevel: snap.riskLevel,
-  };
+  await completeAgentJob(job.id, workerId, result);
 }
 
-/**
- * Execute autonomous tick for all staff agents
- * This replaces the polling-based /api/agents/tick endpoint logic
- */
-export async function executeAutonomousTick(): Promise<void> {
-  const nowIso = new Date().toISOString();
-  const stats = await gatherWorkspaceStats();
+async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise<void> {
+  if (!job.agentId) throw new Error('AUTONOMOUS_TICK_MISSING_AGENT');
+  const [agent] = await db.select().from(agents).where(eq(agents.id, job.agentId)).limit(1);
+  if (!agent) {
+    await cancelClaimedAgentJob(job.id, workerId, 'Tick agent no longer exists');
+    return;
+  }
 
-  console.log('[AutonomousWorker] Executing tick:', stats);
+  let result = parseJson<Record<string, unknown>>(job.resultJson, {});
+  if (!Object.keys(result).length) {
+    const stats = await gatherWorkspaceStats();
+    const snapshot = buildAgentContext(agent.id, stats);
+    let memoryContext = '';
+    try {
+      const projectIds = await getAgentProjectIds(agent.id);
+      memoryContext = (await retrieveAgentMemories(
+        { agentId: agent.id, isOwner: false, projectIds },
+        snapshot.summaryFact,
+        { limit: 4, maxChars: 1800 },
+      )).context;
+    } catch (error) {
+      console.warn('[AutonomousWorker] Tick memory retrieval degraded', error);
+    }
 
-  const results = await Promise.all(
-    STAFF_AGENT_IDS.map(agentId => executeAgentTick(agentId, stats, nowIso))
+    const generated = await generateForAgent(
+      { ...agent, memoryContext },
+      [{
+        role: 'user',
+        content: `راجع حالة العمل الحالية: ${snapshot.summaryFact}\nالإجراء المقترح: ${snapshot.proposedAction}\nاكتب ملاحظة تشغيلية قصيرة، ولا تنفذ أي إجراء خارجي.`,
+      }],
+      { maxTokens: 250 },
+    );
+    result = {
+      summary: clipText(generated.content, 400),
+      riskLevel: snapshot.riskLevel,
+      zone: snapshot.zone,
+      modelUsed: generated.modelUsed,
+      degraded: Boolean(generated.degraded),
+      stats,
+      generatedAt: new Date().toISOString(),
+    };
+    await persistAgentJobResult(job.id, workerId, result);
+  }
+
+  await writeJobActivity(
+    `job-tick-${job.id}`,
+    agent.id,
+    'autonomous_tick',
+    String(result.summary ?? `${agent.name} راجع حالة العمل`),
+    { ...result, jobId: job.id, correlationId: job.id },
+    result.degraded ? 'medium' : (result.riskLevel as 'low' | 'medium' | 'high') ?? 'low',
+    String(result.zone ?? agent.zone),
   );
-
-  console.log('[AutonomousWorker] Tick completed for:', results.map(r => r.agentId).join(', '));
+  await completeAgentJob(job.id, workerId, result);
 }
 
-/**
- * Handle task created event
- */
-async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
-  const { payload } = event;
-  console.log('[AutonomousWorker] Task created:', payload);
+async function processEventHandler(job: AgentJobV2, workerId: string): Promise<void> {
+  const payload = parseJson<Record<string, unknown>>(job.payloadJson, {});
+  const eventType = job.eventType ?? 'unknown';
 
-  // Notify assignee if exists
-  if (payload.assigneeId) {
-    const nowIso = new Date().toISOString();
-    await db.insert(activityEvents).values({
-      id: `evt-task-${Date.now()}-${payload.assigneeId}`,
-      agentId: payload.assigneeId as string,
-      eventType: 'task_assigned',
-      zone: 'boardroom',
-      kind: 'notification',
-      summary: `مهمة جديدة مُسندة: ${payload.title}`,
-      payloadJson: JSON.stringify(payload),
-      riskLevel: 'low',
-      correlationId: event.correlationId,
-      createdAt: nowIso,
+  if (eventType === 'schedule_tick') {
+    await enqueueAutonomousTick();
+  }
+
+  if (eventType === 'task_created' || eventType === 'task_updated') {
+    const taskId = typeof payload.taskId === 'string' ? payload.taskId : typeof payload.id === 'string' ? payload.id : null;
+    if (taskId) {
+      const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, taskId)).limit(1);
+      if (task?.status === 'ASSIGNED' && task.assigneeId) await enqueueTaskExecution(task);
+    }
+  }
+
+  const summaryByType: Record<string, string> = {
+    task_created: 'تم تسجيل حدث إنشاء مهمة',
+    task_updated: 'تم تسجيل تحديث مهمة',
+    task_completed: 'تم تسجيل اكتمال مهمة',
+    order_injected: 'تم تسجيل حقن طلب في ERP',
+    order_failed: 'تم تسجيل تعثر حقن طلب',
+    approval_decided: 'تم تسجيل قرار موافقة',
+    inbox_item_new: 'تم تسجيل عنصر وارد جديد',
+    proposal_created: 'تم تسجيل إنشاء مقترح',
+    proposal_decided: 'تم تسجيل قرار بشأن مقترح',
+    schedule_tick: 'تم تشغيل دورة المراجعة المجدولة',
+  };
+
+  await writeJobActivity(
+    `job-event-${job.id}`,
+    job.agentId,
+    eventType,
+    summaryByType[eventType] ?? `حدث تشغيلي: ${eventType}`,
+    { ...payload, jobId: job.id, correlationId: job.id },
+    eventType === 'order_failed' ? 'high' : 'low',
+    'boardroom',
+  );
+  await completeAgentJob(job.id, workerId, { handled: true, eventType });
+}
+
+async function processJob(job: AgentJobV2, workerId: string): Promise<void> {
+  switch (job.kind) {
+    case 'task_execution':
+      return processTaskExecution(job, workerId);
+    case 'autonomous_tick':
+      return processAutonomousTick(job, workerId);
+    case 'event_handler':
+      return processEventHandler(job, workerId);
+    default:
+      throw new Error(`UNKNOWN_AGENT_JOB_KIND:${job.kind}`);
+  }
+}
+
+async function enqueueAutonomousTick(): Promise<AgentJobV2[]> {
+  const bucket = Math.floor(Date.now() / (4 * 60 * 1000));
+  const jobs: AgentJobV2[] = [];
+  for (const agentId of STAFF_AGENT_IDS) {
+    const job = await enqueueAgentJob({
+      kind: 'autonomous_tick',
+      agentId,
+      payload: { scheduledBucket: bucket },
+      idempotencyKey: `autonomous-tick:${agentId}:${bucket}`,
+      priority: 8,
+      maxAttempts: 2,
     });
+    jobs.push(job);
+  }
+  return jobs;
+}
+
+/** Enqueue a tick; execution is always performed by the durable worker. */
+export async function executeAutonomousTick(): Promise<AgentJobV2[]> {
+  return enqueueAutonomousTick();
+}
+
+async function reconcileAssignedTasks(): Promise<void> {
+  const assigned = await db.select({
+    id: tasksV2.id,
+    assigneeId: tasksV2.assigneeId,
+    updatedAt: tasksV2.updatedAt,
+  }).from(tasksV2).where(eq(tasksV2.status, 'ASSIGNED')).limit(100);
+
+  for (const task of assigned) {
+    if (task.assigneeId) await enqueueTaskExecution(task);
+  }
+}
+
+async function handleDeadJob(job: AgentJobV2, error: unknown): Promise<void> {
+  if (job.kind !== 'task_execution' || !job.taskId) return;
+  const now = new Date().toISOString();
+  const message = String(error instanceof Error ? error.message : error).slice(0, 800);
+  const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, job.taskId)).limit(1);
+  if (!task || !['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) return;
+
+  await db.transaction(async (tx) => {
+    await tx.update(tasksV2).set({
+      status: 'BLOCKED',
+      nextAction: `توقفت المحاولة الآلية بعد استنفاد المحاولات: ${message}`,
+      updatedAt: now,
+    }).where(eq(tasksV2.id, task.id));
+    await tx.insert(activityEvents).values({
+      id: `job-dead-${job.id}`,
+      agentId: job.agentId,
+      eventType: 'agent_job_failed',
+      zone: 'boardroom',
+      kind: 'task_execution',
+      summary: `تعذر على الموظف إكمال المهمة: ${task.title}`,
+      payloadJson: JSON.stringify({ taskId: task.id, jobId: job.id, error: message }),
+      riskLevel: 'high',
+      correlationId: job.id,
+      createdAt: now,
+    }).onConflictDoNothing();
+  });
+}
+
+let initialized = false;
+let pumping = false;
+let pumpTimer: NodeJS.Timeout | undefined;
+let scheduleTimer: NodeJS.Timeout | undefined;
+let lastReconcileAt = 0;
+const workerId = generateId('worker');
+
+async function pumpQueueOnce(): Promise<void> {
+  if (pumping) return;
+  pumping = true;
+  let ownsLease = false;
+  let job: AgentJobV2 | null = null;
+
+  try {
+    ownsLease = await acquireRuntimeLease(workerId, 120_000);
+    if (!ownsLease) return;
+
+    if (Date.now() - lastReconcileAt > 30_000) {
+      await reconcileAssignedTasks();
+      lastReconcileAt = Date.now();
+    }
+
+    job = await claimNextAgentJob(workerId, 90_000);
+    if (!job) return;
+
+    try {
+      await processJob(job, workerId);
+    } catch (error) {
+      console.error('[AutonomousWorker] Job failed:', job.id, error);
+      const outcome = await failAgentJob(job.id, workerId, error);
+      if (outcome === 'dead') await handleDeadJob(job, error);
+    }
+  } catch (error) {
+    console.error('[AutonomousWorker] Queue pump error:', error);
+  } finally {
+    if (ownsLease) {
+      try { await releaseRuntimeLease(workerId); } catch (error) {
+        console.error('[AutonomousWorker] Lease release failed:', error);
+      }
+    }
+    pumping = false;
   }
 }
 
 /**
- * Handle order injected event
- */
-async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
-  console.log('[AutonomousWorker] Order injected:', event.payload);
-
-  const nowIso = new Date().toISOString();
-  await db.insert(activityEvents).values({
-    id: `evt-order-${Date.now()}`,
-    agentId: 'ops',
-    eventType: 'order_injected',
-    zone: 'desk',
-    kind: 'order',
-    summary: 'تم حقن طلب في ERP بنجاح',
-    payloadJson: JSON.stringify(event.payload),
-    riskLevel: 'low',
-    correlationId: event.correlationId,
-    createdAt: nowIso,
-  });
-}
-
-/**
- * Handle approval decided event
- */
-async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
-  console.log('[AutonomousWorker] Approval decided:', event.payload);
-
-  const nowIso = new Date().toISOString();
-  await db.insert(activityEvents).values({
-    id: `evt-approval-${Date.now()}`,
-    agentId: 'sultan',
-    eventType: 'approval_decided',
-    zone: 'boardroom',
-    kind: 'approval',
-    summary: `موافقة: ${event.payload.decisionStatus}`,
-    payloadJson: JSON.stringify(event.payload),
-    riskLevel: 'low',
-    correlationId: event.correlationId,
-    createdAt: nowIso,
-  });
-}
-
-/**
- * Handle inbox item new event
- */
-async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
-  console.log('[AutonomousWorker] New inbox item:', event.payload);
-
-  const nowIso = new Date().toISOString();
-  await db.insert(activityEvents).values({
-    id: `evt-inbox-${Date.now()}`,
-    agentId: 'ops',
-    eventType: 'inbox_item_new',
-    zone: 'desk',
-    kind: 'inbox',
-    summary: 'عنصر جديد في صندوق الوارد',
-    payloadJson: JSON.stringify(event.payload),
-    riskLevel: 'low',
-    correlationId: event.correlationId,
-    createdAt: nowIso,
-  });
-}
-
-/**
- * Handle proposal decided event
- */
-async function handleProposalDecided(event: AutonomousEvent): Promise<void> {
-  console.log('[AutonomousWorker] Proposal decided:', event.payload);
-
-  const nowIso = new Date().toISOString();
-  await db.insert(activityEvents).values({
-    id: `evt-proposal-${Date.now()}`,
-    agentId: 'sultan',
-    eventType: 'proposal_decided',
-    zone: 'boardroom',
-    kind: 'proposal',
-    summary: `مقترح: ${event.payload.decisionStatus}`,
-    payloadJson: JSON.stringify(event.payload),
-    riskLevel: 'low',
-    correlationId: event.correlationId,
-    createdAt: nowIso,
-  });
-}
-
-/**
- * Initialize event subscriptions
+ * Starts one process-local queue pump. A database lease serializes workers
+ * across Next.js instances; jobs remain durable when a process restarts.
  */
 export function initializeAutonomousWorker(): void {
-  // Schedule tick (replaces AutonomousHeartbeat)
-  autonomousEventBus.subscribe('schedule_tick', async () => {
-    await executeAutonomousTick();
-  });
+  if (initialized) return;
+  initialized = true;
 
-  // Reactive event handlers
-  autonomousEventBus.subscribe('task_created', handleTaskCreated);
-  autonomousEventBus.subscribe('order_injected', handleOrderInjected);
-  autonomousEventBus.subscribe('approval_decided', handleApprovalDecided);
-  autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew);
-  autonomousEventBus.subscribe('proposal_decided', handleProposalDecided);
+  void pumpQueueOnce();
+  void executeAutonomousTick().catch((error) => console.error('[AutonomousWorker] Initial tick enqueue failed:', error));
 
-  // Start the scheduler
-  autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
+  pumpTimer = setInterval(() => { void pumpQueueOnce(); }, 3_000);
+  scheduleTimer = setInterval(() => {
+    void executeAutonomousTick().catch((error) => console.error('[AutonomousWorker] Scheduled tick enqueue failed:', error));
+  }, 4 * 60 * 1000);
 
-  console.log('[AutonomousWorker] Initialized with event-driven architecture');
+  console.log('[AutonomousWorker] Durable queue worker initialized');
 }
 
-/**
- * Stop the autonomous worker
- */
 export function stopAutonomousWorker(): void {
-  autonomousEventBus.stopScheduler();
-  console.log('[AutonomousWorker] Stopped');
+  if (pumpTimer) clearInterval(pumpTimer);
+  if (scheduleTimer) clearInterval(scheduleTimer);
+  pumpTimer = undefined;
+  scheduleTimer = undefined;
+  initialized = false;
+  void releaseRuntimeLease(workerId);
+  console.log('[AutonomousWorker] Durable queue worker stopped');
 }
