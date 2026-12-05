@@ -440,8 +440,8 @@ async function reconcileAssignedTasks(): Promise<void> {
   const assigned = await db.select({
     id: tasksV2.id,
     assigneeId: tasksV2.assigneeId,
-    updatedAt: tasksV2.updatedAt,
-  }).from(tasksV2).where(eq(tasksV2.status, 'ASSIGNED')).limit(100);
+    assignmentVersion: tasksV2.assignmentVersion,
+  }).from(tasksV2).where(inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS'])).limit(100);
 
   for (const task of assigned) {
     if (task.assigneeId) await enqueueTaskExecution(task);
