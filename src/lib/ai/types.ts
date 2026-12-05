@@ -8,6 +8,7 @@ export interface AgentRuntimeProfile {
   modelId: string;
   fallbackModelId?: string | null;
   canMutateApps?: boolean;
+  memoryContext?: string;
 }
 
 export interface ChatTurnInput {
