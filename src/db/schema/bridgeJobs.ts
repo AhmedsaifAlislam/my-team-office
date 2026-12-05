@@ -7,6 +7,10 @@ export const bridgeJobsV2 = sqliteTable('bridge_jobs_v2', {
   payload: text('payload').notNull().default('{}'),
   result: text('result'),
   error: text('error'),
+  claimTokenHash: text('claim_token_hash'),
+  claimedAt: text('claimed_at'),
+  claimExpiresAt: text('claim_expires_at'),
+  claimedBy: text('claimed_by'),
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
 }, (table) => ({
