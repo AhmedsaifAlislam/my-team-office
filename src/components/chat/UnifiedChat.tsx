@@ -237,19 +237,20 @@ export function UnifiedChat({
 
       try {
         let result;
+        const clientMessageId = crypto.randomUUID();
         if (activeDiscussionId === "team") {
-          result = await api.chat(
-            { agentId: targetAgentId, channelId: "team", message },
+          result = await api.sendTeamMessage(
+            { agentId: targetAgentId, message, clientMessageId },
             controller.signal
           );
         } else {
           const res = await fetch(`/api/agents/${targetAgentId}/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, discussionId: activeDiscussionId }),
+            body: JSON.stringify({ message, discussionId: activeDiscussionId, clientMessageId }),
             signal: controller.signal,
           });
-          
+
           if (!res.ok) {
             const err = await res.json().catch(() => ({}));
             throw new Error(err?.error || 'فشل في الرد');
@@ -257,27 +258,28 @@ export function UnifiedChat({
           result = await res.json();
         }
 
-        // Update local messages immediately
-        setMessages(prev => {
-          const newMsgs = [];
-          if (activeDiscussionId !== "team" && result.human) {
-            newMsgs.push(result.human);
-          }
-          if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId: activeDiscussionId ?? "",
-              agentId: targetAgentId,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
+        // Replace optimistic/server messages with persisted rows from the canonical endpoint.
+        setMessages((previous) => {
+          const newMessages: DiscussionMessage[] = [];
+          if (activeDiscussionId === "team") {
+            const toTeamMessage = (message: Message): DiscussionMessage => ({
+              id: message.id,
+              discussionId: "team",
+              agentId: message.senderId ?? null,
+              role: message.senderType === "human" ? "user" : message.senderType === "system" ? "system" : "assistant",
+              content: message.content,
               seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agents.find(a => a.id === targetAgentId)?.name,
-              agentColor: agents.find(a => a.id === targetAgentId)?.color,
-              agentRoleCode: agents.find(a => a.id === targetAgentId)?.role,
+              createdAt: message.createdAt,
+              agentName: agents.find((agent) => agent.id === message.senderId)?.name,
+              agentColor: agents.find((agent) => agent.id === message.senderId)?.color,
             });
+            if (result.human) newMessages.push(toTeamMessage(result.human as Message));
+            if (result.agent) newMessages.push(toTeamMessage(result.agent as Message));
+          } else {
+            if (result.human) newMessages.push(result.human as DiscussionMessage);
+            if (result.agent) newMessages.push(result.agent as DiscussionMessage);
           }
-          return [...prev, ...newMsgs];
+          return [...previous, ...newMessages];
         });
 
         await onChanged();
