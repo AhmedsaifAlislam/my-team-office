@@ -38,9 +38,9 @@ export async function POST(
   });
 
   if (!result.ok) {
-    const status = result.reason === "UNSUPPORTED_APPROVAL_TARGET" ? 403
-      : result.reason === "APPROVAL_CAPABILITY_NOT_GRANTED" ? 403
-      : result.reason === "APPROVAL_ALREADY_DECIDED" ? 409
+    const status = result.reason === "APPROVAL_EXPIRED" ? 410
+      : result.reason === "APPROVAL_RISK_INVALID" ? 422
+      : result.reason === "UNSUPPORTED_APPROVAL_TARGET" || result.reason === "APPROVAL_CAPABILITY_NOT_GRANTED" || result.reason === "APPROVAL_RISK_UNDERCLASSIFIED" ? 403
       : 409;
     return NextResponse.json({ ok: false, error: result.reason }, { status });
   }
