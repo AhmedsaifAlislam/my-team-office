@@ -10,9 +10,11 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | `/api/auth/logout` | POST | Session logout | — | Idempotent session termination |
 | `/api/auth/verify` | GET | Token/session verification | — | Public verification endpoint; returns authentication state only |
 | `/api/health` | GET | Public | — | Health response only |
+| `/api/governance/capabilities` | GET, POST | Fresh `CAN_MANAGE_AGENTS` + owner/system | — | List and grant scoped capabilities |
+| `/api/governance/capabilities/[id]` | DELETE | Fresh `CAN_MANAGE_AGENTS` + owner/system | — | Revoke capability; audit event written |
 | `/api/debug-env` | GET | Owner-only | — | Returns environment presence/metadata, not secret values |
 | `/api/chat` | GET, POST | Deprecated endpoint | — | Always returns HTTP 410 |
-| `/api/bridge/config` | GET, POST | Fresh `CAN_MANAGE_SETTINGS` | — | Bridge token retrieval is owner/admin-controlled |
+| `/api/bridge/config` | GET, POST | Fresh `CAN_MANAGE_SETTINGS` + owner/system | — | Bridge token retrieval and configuration are owner/system-only |
 | `/api/bridge/jobs` | GET | Valid Bridge token OR fresh `CAN_MANAGE_BRIDGE` | `bridge.jobs.read` / `bridge.jobs/{type}` | Bridge token acts as canonical `ops` agent and still needs an active grant |
 | `/api/bridge/jobs/[id]/claim` | POST | Valid Bridge token OR fresh `CAN_MANAGE_BRIDGE` | `bridge.jobs.write` / `bridge.jobs/{type}` | Claim is conditional on pending state |
 | `/api/bridge/jobs/[id]/result` | POST | Valid Bridge token OR fresh `CAN_MANAGE_BRIDGE` | `bridge.jobs.write` / `bridge.jobs/{type}` | Requires claimed job; completion update is conditional |
@@ -24,7 +26,7 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | Route | Method | Role gate | Capability / scope | Notes |
 |---|---|---|---|---|
 | `/api/agents` | GET | Fresh `CAN_READ_STATE` | — | Directory read |
-| `/api/agents` | POST | Fresh `CAN_MANAGE_AGENTS` | — | Agent creation and desk allocation |
+| `/api/agents` | POST | Fresh `CAN_MANAGE_AGENTS` | `agents.manage` / `agents/*` | Agent creation and desk allocation |
 | `/api/agents/activities` | GET | `CAN_READ_STATE` + canonical activity scope | Fresh `CAN_MANAGE_AGENTS` for cross-agent reads | Agent defaults to own activity |
 | `/api/agents/[id]/chat` | POST | Fresh `CAN_MANAGE_DISCUSSIONS` | `chat.respond` / `agents/{id}` | Direct-chat actor/target identity is checked |
 | `/api/agents/[id]/windows` | GET | `CAN_READ_STATE` + own/manager scope | `windows.read` / `agents/{id}/windows` | Cross-agent reads require fresh manager permission |
@@ -32,7 +34,7 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | `/api/messages` | GET | Fresh `CAN_READ_STATE` + channel membership | `chat.read` / `channels/{id}` | Private channels remain participant-scoped |
 | `/api/messages` | POST | Fresh `CAN_MANAGE_DISCUSSIONS` + channel membership | `chat.respond` / `channels/{id}` | Sender identity is canonicalized |
 | `/api/discussions` | GET | Fresh `CAN_READ_STATE` | `discussions.read` / `discussions/*` | List access |
-| `/api/discussions` | POST | Fresh `CAN_MANAGE_DISCUSSIONS` | — | Discussion creation |
+| `/api/discussions` | POST | Fresh `CAN_MANAGE_DISCUSSIONS` | `discussions.manage` / `discussions/*` | Discussion creation |
 | `/api/discussions/[id]` | GET | Fresh `CAN_READ_STATE` + participant scope | `discussions.read` / `discussions/{id}` | Participant or owner/system |
 | `/api/discussions/[id]/messages` | POST | Fresh `CAN_MANAGE_DISCUSSIONS` + participant scope | `discussions.manage` / `discussions/{id}` | Message and activity writes are transactional |
 
@@ -69,14 +71,15 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | `/api/runtime/events` | GET | Fresh `CAN_TRIGGER_AUTONOMOUS` + owner/system | — | Runtime queue inspection |
 | `/api/runtime/events/[id]/retry` | POST | Fresh `CAN_TRIGGER_AUTONOMOUS` + owner/system | — | Dead-letter retry audited |
 | `/api/events` | GET | Fresh `CAN_READ_STATE` + own activity scope | Fresh `CAN_MANAGE_AGENTS` for cross-agent reads | |
-| `/api/settings` | GET, POST | Fresh `CAN_MANAGE_SETTINGS` | — | |
+| `/api/settings` | GET | Fresh `CAN_MANAGE_SETTINGS` | — | |
+| `/api/settings` | POST | Fresh `CAN_MANAGE_SETTINGS` | `settings.manage` / `settings/*` | |
 | `/api/state` | GET | Fresh `CAN_READ_STATE` | — | |
 | `/api/windows` | GET | Fresh `CAN_READ_STATE` | `windows.read` / `windows/*` | User namespace is canonical |
 | `/api/windows` | POST | Fresh `CAN_READ_STATE` | `windows.manage` / `windows/*` | User namespace is canonical |
 | `/api/windows/[id]` | GET | Fresh `CAN_READ_STATE` | `windows.read` / `windows/{id}` | Owner-scoped |
 | `/api/windows/[id]` | PATCH, DELETE | Fresh `CAN_READ_STATE` | `windows.manage` / `windows/{id}` | Owner-scoped |
 | `/api/zones` | GET | Fresh `CAN_READ_STATE` | — | |
-| `/api/zones` | PATCH | Fresh `CAN_MANAGE_AGENTS` | — | |
+| `/api/zones` | PATCH | Fresh `CAN_MANAGE_AGENTS` | `agents.manage` / `agents/zones` | |
 | `/api/system/backup` | GET, POST | Owner-only | — | Backup path and retention are server-controlled |
 
 ## Deployment and validation gates
