@@ -54,17 +54,19 @@ export async function POST(req: Request) {
     }
 
     const existingDesks = await db.select().from(desks);
-    const deskIndex = existingDesks.length;
+    const deskNumber = existingDesks.length + 1;
+    let slotIndex = 0;
+    let x = 50;
+    let y = 160;
+    while (existingDesks.some((desk) => Math.abs(desk.x - x) < 60 && Math.abs(desk.y - y) < 42)) {
+      slotIndex += 1;
+      x = 50 + (slotIndex % 3) * 70;
+      y = 160 + Math.floor(slotIndex / 3) * 42;
+    }
     const now = new Date().toISOString();
     const agentId = generateId('agent');
     const deskId = generateId('desk');
-    const deskLabel = `DESK-${String(deskIndex + 1).padStart(2, '0')}`;
-
-    // حساب إحداثيات المكتب الجديد تلقائياً في شبكة المكاتب
-    const col = deskIndex % 3;
-    const row = Math.floor(deskIndex / 3);
-    const x = 50 + col * 70;
-    const y = 160 + row * 42;
+    const deskLabel = `DESK-${String(deskNumber).padStart(2, '0')}`;
 
     const newAgent = {
       id: agentId,
