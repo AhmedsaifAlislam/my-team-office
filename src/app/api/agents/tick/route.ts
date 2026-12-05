@@ -3,11 +3,15 @@ import { requireFreshPermission, requirePermission, Permission } from '@/lib/aut
 import { hasRuntimeWorkerToken } from '@/lib/auth/runtime';
 import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { runRuntimeQueueOnce } from '@/lib/runtime/autonomousWorker';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function POST(req: Request) {
   const tokenAuthorized = hasRuntimeWorkerToken(req);
   const auth = tokenAuthorized ? null : await requireFreshPermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
   if (!tokenAuthorized && !auth?.authorized) return auth?.response ?? NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
+  if (!tokenAuthorized && auth?.session && !(await hasSessionCapability(auth.session, 'runtime.trigger', 'runtime/schedule-tick'))) {
+    return NextResponse.json({ ok: false, error: 'RUNTIME_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const startedAt = Date.now();
