@@ -7,6 +7,7 @@ import { generateForAgent } from '@/lib/ai/router';
 import { buildFallbackReply, cleanReply, clipText, isDegenerateReply, normalizeUserInput } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
 
 export async function POST(req: NextRequest) {
   const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
@@ -112,8 +113,16 @@ export async function POST(req: NextRequest) {
       }));
 
     let aiReply;
+    let memoryContext = '';
     try {
-      aiReply = await generateForAgent(agent, [...history, { role: 'user' as const, content: cleanText }]);
+      const projectIds = await getAgentProjectIds(agent.id);
+      memoryContext = (await retrieveAgentMemories({ agentId: agent.id, isOwner: false, projectIds }, cleanText)).context;
+    } catch (memoryError) {
+      console.warn('[messages:team] memory retrieval degraded', memoryError);
+    }
+
+    try {
+      aiReply = await generateForAgent({ ...agent, memoryContext }, [...history, { role: 'user' as const, content: cleanText }]);
     } catch (error) {
       console.error('[messages:team] generation failed', error);
       aiReply = {

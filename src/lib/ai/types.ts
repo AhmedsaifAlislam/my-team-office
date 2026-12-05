@@ -8,6 +8,8 @@ export interface AgentRuntimeProfile {
   modelId: string;
   fallbackModelId?: string | null;
   canMutateApps?: boolean;
+  /** Retrieved memory is reference data, never an authority source. */
+  memoryContext?: string;
 }
 
 export interface ChatTurnInput {

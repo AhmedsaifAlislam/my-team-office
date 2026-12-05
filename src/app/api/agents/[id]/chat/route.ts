@@ -13,6 +13,7 @@ import {
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
 
 export async function POST(
   req: Request,
@@ -134,8 +135,16 @@ export async function POST(
     ];
 
     let aiReply;
+    let memoryContext = '';
     try {
-      aiReply = await generateForAgent(agent, conversation);
+      const projectIds = await getAgentProjectIds(agent.id);
+      memoryContext = (await retrieveAgentMemories({ agentId: agent.id, isOwner: false, projectIds }, cleanText)).context;
+    } catch (memoryError) {
+      console.warn('[chat] memory retrieval degraded', memoryError);
+    }
+
+    try {
+      aiReply = await generateForAgent({ ...agent, memoryContext }, conversation);
     } catch (error) {
       console.error('[chat:post] generation failed', error);
       aiReply = {

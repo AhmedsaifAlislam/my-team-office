@@ -202,21 +202,21 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Implement memory CRUD, provenance/source, importance, freshness, retention, correction, and deletion/forgetting semantics.
 - Ensure retrieval uses the correct agent/user/project scope and never leaks private memory across agents.
 - Integrate retrieval into chat and autonomous execution with bounded context and transparent source references.
-- Build hybrid retrieval where appropriate (keyword + semantic/vector + metadata filters); do not require vector infrastructure until deployment capabilities are confirmed.
+- Implement permission-aware lexical retrieval with importance/recency ranking and metadata filters; keep vector/semantic retrieval optional until a supported embedding provider and deployment budget are confirmed.
 - Handle incremental updates, stale embeddings, deduplication, and memory conflict resolution.
 - Support approved SOPs, lessons learned, and structured operational knowledge.
 
 **Existing architecture assets to reconcile**
 - Current memory schema and APIs.
-- `context-retrieval.ts` and `shared-memory.ts`.
-- Architecture blueprint requirements for hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
+- Root-level `context-retrieval.ts` and `shared-memory.ts` are legacy research artifacts tied to an external Supabase/Postgres path; they are not imported into the current libSQL runtime.
+- Architecture blueprint requirements for optional hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
 
 **Acceptance evidence (deferred)**
 - Retrieval is scoped, relevant, attributable, and permission-aware.
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED` (private/team-shared/project scopes, provenance, retention, access audits, CRUD/soft archive, relevance retrieval, and direct/team/group chat context injection implemented; semantic/vector retrieval and final validation remain deferred).
 
 ---
 
@@ -379,6 +379,10 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-037 | Team chat sent messages to the per-agent discussion route while passing an ignored `channelId`, so the team stream was not persisted | 5 | Added `/api/messages/team`, persistent team messages, agent replies, and channel creation on demand |
 | F-038 | Direct/team chat retries could duplicate human messages and model responses | 5, 7 | Added client message IDs, deterministic persisted message IDs, duplicate response lookup, and atomic reply/event writes |
 | F-039 | Group discussions omitted the initiating prompt from message history and did not assign ordered sequence values | 5 | Persisted the prompt as a human/agent actor message and assigned ordered reply sequence values |
+| F-040 | Memory model lacked private/shared/project scopes, provenance, retention, and access history | 6 | Added scoped schema fields, migration `0008`, source-aware copy, CRUD, soft archive, and audit metadata |
+| F-041 | Agent chat did not retrieve persistent memory, and external memory prototypes targeted a different DB stack | 6, 7 | Added native libSQL lexical retrieval and prompt context for direct/team/group chat; external Supabase prototypes remain unused |
+| F-042 | Memory retrieval needed to prevent cross-agent/private-memory leakage | 6, 8 | Enforced private owner, team-shared, and assigned-project visibility; added retrieval audit and untrusted-context guardrails |
+| F-043 | No confirmed embedding provider exists for semantic/vector retrieval | 6, 10 | Deferred vector indexing; current retrieval uses lexical relevance, importance, recency, and metadata filters until provider is selected |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -463,3 +467,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 5 implementation batch: added persisted team-channel messaging and agent replies; corrected direct-chat request contracts; added retry idempotency keys for direct/team sends; ensured assistant messages and activity events are written atomically; canonicalized agent targets; persisted the initiating group-discussion prompt and ordered participant replies; retained participant-scoped discussion/channel access. Validation remains deferred.
+- **2026-12-05:** Stage 6 implementation batch: added private/team-shared/project memory scopes; source/provenance/tags/retention/status/access metadata; forward migration and canonical/legacy memory copying; permission-aware memory CRUD and soft archive APIs; a memory/knowledge UI; lexical relevance + importance + recency retrieval with audit metadata; and scoped memory context injection into direct, team, and group agent prompts. Memory context is explicitly marked untrusted and delimiter characters are neutralized. Vector retrieval remains optional pending an embedding provider. Validation remains deferred.
