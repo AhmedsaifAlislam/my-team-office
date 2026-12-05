@@ -1,43 +1,35 @@
 import { NextRequest, NextResponse } from "next/server";
-import { completeBridgeJob, getBridgeJobById, getBridgeToken } from "@/db";
+import { completeBridgeJob, getBridgeJobById } from "@/db";
 import { handleInjectionResult, handleMaintenanceResult } from "@/lib/pipeline/process";
-import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
-import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
+import { authorizeBridgeJobAccess } from "@/lib/governance/bridgeAccess";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(
-  req: NextRequest,
-  { params }: { params: Promise<{ id: string }> },
-) {
-  // Bridge token authentication
-  const bridgeResult = await verifyBridgeTokenHeader(req);
-  if (!bridgeResult.valid) {
-    // Also allow authenticated agents with bridge permissions
-    const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_BRIDGE);
-    if (!auth.authorized) return auth.response!;
-  }
-
+export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const job = await getBridgeJobById(id);
-  if (!job) {
-    return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+  if (!job) return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+  const denied = await authorizeBridgeJobAccess(req, "write", job.type);
+  if (denied) return denied;
+  if (job.status !== "claimed") return NextResponse.json({ ok: false, error: "BRIDGE_JOB_NOT_CLAIMED" }, { status: 409 });
+
+  const body = await req.json().catch(() => null) as { result?: Record<string, unknown>; error?: string | null } | null;
+  if (!body || (body.result !== undefined && (typeof body.result !== "object" || body.result === null || Array.isArray(body.result)))) {
+    return NextResponse.json({ ok: false, error: "INVALID_BRIDGE_RESULT" }, { status: 400 });
+  }
+  if (body.error !== undefined && body.error !== null && typeof body.error !== "string") {
+    return NextResponse.json({ ok: false, error: "INVALID_BRIDGE_ERROR" }, { status: 400 });
   }
 
-  const body = (await req.json().catch(() => ({}))) as {
-    result?: Record<string, unknown>;
-    error?: string | null;
-  };
   const result = body.result ?? {};
   const error = body.error ?? null;
-
-  await completeBridgeJob(id, result, error);
+  const completed = await completeBridgeJob(id, result, error);
+  if (!completed) return NextResponse.json({ ok: false, error: "BRIDGE_JOB_ALREADY_COMPLETED" }, { status: 409 });
 
   if (job.type === "erp_inject") {
     await handleInjectionResult(id, result as Parameters<typeof handleInjectionResult>[1]);
   } else if (job.type === "maintenance_analyze") {
     await handleMaintenanceResult(id, result as Parameters<typeof handleMaintenanceResult>[1]);
   }
-
   return NextResponse.json({ ok: true });
 }
