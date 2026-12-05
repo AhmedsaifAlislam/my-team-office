@@ -32,14 +32,15 @@ export async function middleware(request: NextRequest) {
   const bridgeRoute = pathname === '/api/inbox' ||
     pathname === '/api/bridge/jobs' ||
     pathname.startsWith('/api/bridge/jobs/');
-  if (isApiRoute(pathname) && bridgeToken && bridgeRoute) {
-    return NextResponse.next();
-  }
+  const isBridgeTokenRequest = isApiRoute(pathname) && Boolean(bridgeToken) && bridgeRoute;
 
-  // 4. FAIL-CLOSED: Verify session for ALL other routes
+  // 4. Verify a browser/JWT session where present. Bridge-only requests are
+  // allowed through solely so the route can validate its DB-backed token.
   const session = await verifySession(request);
 
   if (!session) {
+    if (isBridgeTokenRequest) return NextResponse.next();
+
     // API routes return 401, pages redirect to login
     if (isApiRoute(pathname)) {
       return NextResponse.json(
