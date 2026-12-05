@@ -587,7 +587,7 @@ async function reconcileEventOutbox(): Promise<void> {
         proposalId: proposal.id,
         decisionStatus: proposal.decisionStatus,
         action: proposal.decisionStatus === 'converted_to_task' ? 'convert_to_task' : undefined,
-        taskId: proposal.saifNote?.match(/\\((task-[^)]+)\\)/)?.[1] ?? null,
+        taskId: proposal.saifNote?.match(/\((task-[^)]+)\)/)?.[1] ?? null,
       }, 4);
     }
   }
@@ -595,7 +595,7 @@ async function reconcileEventOutbox(): Promise<void> {
   const bridgeRows = await db.select().from(bridgeJobsV2)
     .where(and(
       eq(bridgeJobsV2.type, 'erp_inject'),
-      inArray(bridgeJobsV2.status, ['pending', 'queued', 'completed', 'failed', 'error']),
+      inArray(bridgeJobsV2.status, ['pending', 'queued', 'done', 'failed', 'error']),
     ))
     .orderBy(asc(bridgeJobsV2.createdAt))
     .limit(200);
