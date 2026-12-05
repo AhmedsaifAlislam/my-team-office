@@ -23,8 +23,13 @@ const COPIES: CopySpec[] = [
   {
     target: 'discussions_v2',
     source: 'discussions_v2',
-    targetColumns: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
-    select: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+    targetColumns: ['id', 'title', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+    select: (columns) => [
+      'id',
+      columns.has('title') ? "COALESCE(title, topic)" : 'topic',
+      'topic', 'context_source', 'location_zone', 'status', 'current_phase',
+      'initiator_id', 'created_at', 'updated_at',
+    ],
   },
   {
     target: 'discussion_messages_v2',
