@@ -6,7 +6,7 @@ export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
+  const auth = requirePermission(req as any, Permission.CAN_PREPARE_INJECTION);
   if (!auth.authorized) return auth.response!;
 
   const body = (await req.json().catch(() => ({}))) as { itemId?: string };
