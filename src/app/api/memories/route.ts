@@ -56,6 +56,7 @@ export async function GET(req: NextRequest) {
     if (scopeValue && !scope) return NextResponse.json({ ok: false, error: 'INVALID_MEMORY_SCOPE' }, { status: 400 });
 
     const query = (req.nextUrl.searchParams.get('q') ?? '').trim();
+    if (query.length > 500) return NextResponse.json({ ok: false, error: 'MEMORY_QUERY_TOO_LONG' }, { status: 400 });
     const requested = Number(req.nextUrl.searchParams.get('limit') || 100);
     const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, Math.floor(requested))) : 100;
 
@@ -140,7 +141,7 @@ export async function POST(req: NextRequest) {
     }
 
     const projectId = scope === 'project' && typeof body.projectId === 'string'
-      ? body.projectId.trim()
+      ? body.projectId.trim().slice(0, 180)
       : null;
     if (scope === 'project') {
       if (!projectId) return NextResponse.json({ ok: false, error: 'PROJECT_ID_REQUIRED' }, { status: 400 });
