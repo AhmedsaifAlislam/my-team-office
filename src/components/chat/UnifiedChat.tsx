@@ -13,7 +13,7 @@ import { getCanonicalAgentId } from "@/lib/team";
 interface DiscussionMessage {
   id: string;
   discussionId: string;
-  agentId: string;
+  agentId: string | null;
   role: string;
   content: string;
   seq: number;
@@ -173,7 +173,7 @@ export function UnifiedChat({
           if (alive) {
             const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
               ...m,
-              role: m.agentId === 'saif-user' ? 'user' : 'assistant',
+              role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user',
             }));
             setMessages(msgs);
             setDiscussions(prev => new Map(prev).set(activeDiscussionId, msgs));
