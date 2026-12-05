@@ -41,11 +41,17 @@ export async function GET(req: NextRequest) {
     }
 
     const agentId = await requireCanonicalAgentId(session.userId);
-    const visible = allChannels.filter((channel) => {
+    const visibleFlags = await Promise.all(allChannels.map(async (channel) => {
       if (channel.type === 'team' || channel.id === 'team') return true;
       const participants = parseParticipants(channel.participantIds);
-      return Boolean(participants?.includes(agentId));
-    });
+      if (!participants) return false;
+      const canonical = await Promise.all(participants.map(async (participant) => {
+        try { return await requireCanonicalAgentId(participant); }
+        catch { return participant; }
+      }));
+      return canonical.includes(agentId);
+    }));
+    const visible = allChannels.filter((_, index) => visibleFlags[index]);
     return NextResponse.json({ ok: true, channels: visible });
   } catch (error) {
     console.error('GET /api/channels error:', error);
@@ -79,6 +85,9 @@ export async function POST(req: NextRequest) {
     if (session.userType === 'agent') {
       const actorId = await requireCanonicalAgentId(session.userId);
       if (!participantIds.includes(actorId)) participantIds.push(actorId);
+    }
+    if (participantIds.length > 20) {
+      return NextResponse.json({ ok: false, error: 'CHANNEL_REQUIRES_1_TO_20_PARTICIPANTS' }, { status: 400 });
     }
 
     const existingAgents = await db.select({ id: agents.id }).from(agents);
