@@ -56,8 +56,10 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - P0 security implementation was reported by OpenCode but has not yet been independently validated.
 - The owner login route contained a predictable default password (`sultan`) and non-constant-time string comparison; the fallback was removed, password comparison is timing-safe, and production now requires an explicit strong session secret.
-- The current copy script appears to read legacy tables from the canonical `DATABASE_URL` connection; that may miss legacy data if `DATABASE_PATH` points to another SQLite file.
-- The initial recovery work added agent/desk copying and a color migration, but it originally used the canonical client to read legacy tables; the new dual-client path separates read-only `DATABASE_PATH` from write-only `DATABASE_URL`.
+- The recovery script now opens `DATABASE_PATH` as a separate local SQLite source and writes only to `DATABASE_URL`; it rejects remote source URLs and fails when an explicitly configured source is missing.
+- Remote production targets now require `DATABASE_AUTH_TOKEN`; migration and Drizzle config entrypoints load `.env` before reading configuration.
+- Legacy aliases are shared between authentication and recovery; copied foreign-key references are canonicalized before inserts, and duplicate alias rows are hidden when their canonical row exists without deleting legacy data.
+- Desk recovery allocates in-bounds non-overlapping positions where the current floor has capacity; over-capacity records are preserved and logged.
 - Legacy role aliases were not all normalized, and unknown role codes previously defaulted to `ops_manager`, which could grant unintended permissions. Unknown roles now resolve to a zero-permission `custom_agent` until explicitly mapped.
 - Migration execution previously had no explicit production guard or automatic local-file backup; safeguards are now added, with remote targets requiring an acknowledged provider-side backup.
 - Agent visibility failures were reported after P1 changes.
@@ -68,7 +70,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - State, agent directory, and office data APIs agree on the same canonical workforce.
 - Migration is repeatable/idempotent, preserves legacy records, and has a tested rollback path.
 
-**Current status:** `ANALYSIS` / `IMPLEMENTED` (partial; not accepted).
+**Current status:** `IMPLEMENTED — SOURCE/TARGET AND IDENTITY RECOVERY HARDENING` (separate DATABASE_PATH source and DATABASE_URL target; remote libSQL auth token; dotenv loading; fail-closed source validation; shared canonical alias mapping; pre-insert foreign-key reference normalization; duplicate alias filtering; and collision-aware desk recovery implemented. Model registry validation, migration-journal timestamp semantics, full row-level reconciliation, backup/restore verification, migration execution, and final runtime validation remain open; not accepted).
 
 ---
 
@@ -302,7 +304,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — AUTHORIZATION HARDENING PARTIAL` (adds persistent owner-login rate limiting, fresh permission checks on sensitive routes, and stricter window ownership/write authorization; full route/action permission matrix, capability manifests/grants, approval gates for risky external effects, tamper-evident governance audit, and broker-level SSRF/path/resource controls remain open; validation deferred).
+**Current status:** `IMPLEMENTED — AUTHORIZATION AND SCOPED CAPABILITY CORE` (adds persistent owner-login rate limiting, fresh permission enforcement, strict window ownership, owner-only capability grant issuance/list/revocation UI and APIs, exact order-resource scopes, expiry/use limits, atomic single-grant consumption, and audit records. Autonomous ERP injection and external maintenance analysis now require explicit grants; ERP grant consumption, bridge-job insertion, order transition, and queue audit share one transaction. Remaining: full route/action permission matrix, task-scoped grants for task-native actions, durable bridge result-handler recovery, tamper-evident audit, and broker-level SSRF/path/resource controls; validation deferred).
 
 ---
 
