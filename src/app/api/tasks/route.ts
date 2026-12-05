@@ -3,7 +3,7 @@ import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requireFreshPermission, requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
@@ -11,10 +11,10 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
+async function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): Promise<boolean> {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
+    await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function actorContext(session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -40,7 +40,7 @@ export async function GET(req: NextRequest) {
   try {
     const { searchParams } = new URL(req.url);
     const session = auth.session!;
-    const manager = canManageAllTasks(session);
+    const manager = await canManageAllTasks(session);
     const filters: SQL[] = [];
 
     if (!manager) {
