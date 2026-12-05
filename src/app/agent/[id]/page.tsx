@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { Button, Badge, Card, CardHeader, CardTitle, CardContent, Avatar, Input, Textarea, Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/DesignSystem';
@@ -259,9 +259,10 @@ export default function AgentWorkspacePage() {
   // تحديث صامت للحالة/النشاط
   const refreshLiveData = async () => {
     try {
-      const [agentRes, activitiesRes] = await Promise.all([
+      const [agentRes, activitiesRes, memoriesRes] = await Promise.all([
         fetch(`/api/agents`, { cache: 'no-store' }),
         fetch(`/api/agents/activities?agentId=${agentId}&limit=50`, { cache: 'no-store' }),
+        fetch(`/api/memories?agentId=${encodeURIComponent(agentId)}&limit=50`, { cache: 'no-store' }),
       ]);
 
       if (agentRes.ok) {
@@ -273,6 +274,11 @@ export default function AgentWorkspacePage() {
       if (activitiesRes.ok) {
         const activitiesData = await activitiesRes.json();
         setActivities(activitiesData.events ?? []);
+      }
+      if (memoriesRes.ok) {
+        const memoryData = await memoriesRes.json();
+        setMemories(memoryData.memories ?? []);
+        setCanManageSharedMemory(Boolean(memoryData.canManageShared));
       }
     } catch {
       // التحديث الدوري الصامت لا يجب أن يعطّل الصفحة.
@@ -298,7 +304,7 @@ export default function AgentWorkspacePage() {
   }, [agentId]);
 
 
-  const handleCreateMemory = async (event: React.FormEvent) => {
+  const handleCreateMemory = async (event: FormEvent) => {
     event.preventDefault();
     if (!memoryContent.trim() || memorySaving) return;
     setMemorySaving(true);
