@@ -60,9 +60,10 @@ export async function PATCH(
     const result = await db
       .update(windowsV2)
       .set(patch)
-      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)));
+      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))
+      .returning({ id: windowsV2.id });
 
-    if ((result as any).changes === 0) {
+    if (result.length === 0) {
       return NextResponse.json({ ok: false, error: 'Window not found' }, { status: 404 });
     }
 
@@ -94,9 +95,10 @@ export async function DELETE(
     const userId = auth.session?.agentId ?? 'owner';
     const result = await db
       .delete(windowsV2)
-      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)));
+      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))
+      .returning({ id: windowsV2.id });
 
-    if ((result as any).changes === 0) {
+    if (result.length === 0) {
       return NextResponse.json({ ok: false, error: 'Window not found' }, { status: 404 });
     }
 
