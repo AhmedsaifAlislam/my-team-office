@@ -391,6 +391,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-048 | Reassignment/reopen could cause stale or duplicate task execution | 7 | Added task `assignment_version` and validates the version before and after agent execution |
 | F-049 | Inbox, approval, proposal, and ERP bridge lifecycle changes were not consistently entering runtime | 7 | Added durable event producers for these paths; event delivery is idempotent after enqueue |
 | F-050 | Durable queue processing still depends on a continuously running Node process; serverless worker supervision is not configured | 7, 10 | Deployment-specific persistent worker or external scheduler remains an explicit release dependency |
+| F-051 | Business writes and event-queue inserts are currently separate operations, so a process/database failure between them can leave a committed business change without its follow-up event | 7, 10 | Producers are durable after enqueue and errors are logged, but a transactional outbox/reconciliation pass is still required for atomic business-to-event handoff |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
