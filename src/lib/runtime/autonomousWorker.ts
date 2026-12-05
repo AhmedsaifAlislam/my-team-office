@@ -10,6 +10,8 @@ import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
 import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
 import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
+import { agentHasPermission } from '@/lib/auth/identity';
+import { Permission } from '@/lib/auth/permissions';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -139,8 +141,11 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
   let note = snap.proposedAction;
   let memoryContext = '';
   try {
-    const projectIds = await getAgentProjectIds(agentId);
-    memoryContext = (await retrieveAgentMemories({ agentId, isOwner: false, projectIds }, snap.summaryFact)).context;
+    const [projectIds, canManageShared] = await Promise.all([
+      getAgentProjectIds(agentId),
+      agentHasPermission(agentId, Permission.CAN_MANAGE_AGENTS),
+    ]);
+    memoryContext = (await retrieveAgentMemories({ agentId, isOwner: false, canManageShared, projectIds }, snap.summaryFact)).context;
   } catch (memoryError) {
     console.warn(`[AutonomousWorker] Memory retrieval degraded for ${agentId}:`, memoryError);
   }
