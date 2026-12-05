@@ -16,6 +16,12 @@ export const CAPABILITY_MANIFEST = {
     resourcePrefix: 'order:',
     taskScoped: false,
   },
+  'orders.auto_approve': {
+    risk: 'high',
+    description: 'اعتماد الطلب تلقائيًا دون قرار بشري بعد تحقق شروط الجودة',
+    resourcePrefix: 'order:',
+    taskScoped: false,
+  },
 } as const;
 
 export type CapabilityName = keyof typeof CAPABILITY_MANIFEST;

@@ -302,7 +302,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — AUTHORIZATION HARDENING PARTIAL` (adds persistent owner-login rate limiting, fresh permission checks on sensitive routes, and stricter window ownership/write authorization; full route/action permission matrix, capability manifests/grants, approval gates for risky external effects, tamper-evident governance audit, and broker-level SSRF/path/resource controls remain open; validation deferred).
+**Current status:** `IMPLEMENTED — GOVERNANCE BASELINE PARTIAL` (persistent owner-login throttling, fresh DB-backed permissions, route permission matrix, owner-only order-scoped capability grant UI/API with expiry/use limits, atomic grant consumption for ERP queueing, and explicit grants for maintenance forwarding are implemented in the current PR chain. Automatic order approval now also requires the explicit per-order `orders.auto_approve` grant and the order's `autoApprove` setting; otherwise processing routes to human review. Generic risk-based approval broker, tamper-evident audit ledger, general-purpose worker tool broker, broker-level SSRF/path/resource controls, trusted-proxy verification, automated route/action validation, migration provisioning, and final validation remain open).
 
 ---
 
@@ -425,6 +425,12 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-047 | Runtime failures had no retry/backoff/dead-letter inspection or operator retry path | 7, 10 | Added bounded retry policy, dead-letter state, owner/system inspection, and audited retry endpoint |
 | F-048 | Runtime timers were not configurable for serverless deployment topology | 7 | Added external scheduler/worker modes, one-shot endpoint, and timing-safe runtime token |
 
+| F-049 | Inbox processing could approve high-confidence orders without checking the explicit `autoApprove` setting; maintenance-result handling also promoted orders to approved without an approval grant | 8 | Fixed on `fix/stage-8-approval-enforcement`: autonomous approval now requires the explicit order flag, all quality gates, and a consumed exact-order `orders.auto_approve` grant; otherwise it creates/retains human review |
+| F-050 | The capability manifest had no distinct authority for automatic order approval | 8 | Added high-risk `orders.auto_approve` to the manifest and enforced exact `order:<id>` grant consumption in both inbox and maintenance-result paths |
+| F-051 | The approval model is still endpoint-specific and does not centralize risk classification, approval policy, or action execution | 8 | Open: implement a generic risk-based approval broker before enabling additional irreversible external actions |
+| F-052 | Application audit rows can be updated/deleted by the database owner and are not tamper-evident | 8 | Open: design append-only/hash-chained or externally anchored audit records for grants, approvals, handoffs, and external effects |
+| F-053 | The runtime has no general-purpose tool executor; network/filesystem/subprocess capabilities do not yet map to a broker-enforced execution boundary | 7, 8 | Open: do not expose these tools until a broker enforces SSRF, path, resource, timeout, and approval constraints |
+
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
 ---
@@ -524,3 +530,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 10 latency instrumentation follow-up (PR #25, `fix/stage-10-request-metrics`): added migration `0013_request_metrics`, a reusable route wrapper that persists method/normalized route/status/duration/correlation ID and returns `Server-Timing`; instrumented selected chat, task, messages, workforce, runtime worker, and bridge endpoints; added p50/p95/error-rate reporting to the analytics page; added best-effort 30-day metric pruning throttled to six hours per instance; hardened bridge result callbacks to accept a result only from a claimed job and reject replay. Full route coverage, serverless scheduled retention, retrieval/render metrics, durable recovery after result-handler failure, and validation remain open.
 - **2026-12-05:** Stage 9 accessibility follow-up (PR #25 branch): mobile Sidebar drawer now traps keyboard focus, locks background scrolling, closes on Escape/desktop resize/navigation, and restores prior focus on close. Visual menu-overlap root cause remains unverified.
 - **2026-12-05:** Stage 8/7 atomicity follow-up (PR #25 branch): moved autonomous ERP grant consumption, bridge-job creation, order status transition, and queue audit into one database transaction. A failed transaction now rolls back the grant usage as well as the job/order writes; the team notification is best-effort after commit.
+
+- **2026-12-05:** Stage 8 approval-enforcement follow-up (`fix/stage-8-approval-enforcement`, based on the current Stage 10 integration head): added a dedicated high-risk `orders.auto_approve` capability and required an exact per-order grant plus the explicit order auto-approval setting and quality gates before inbox or maintenance-result processing can approve automatically. Orders without that authority now remain in human review. Added the order-scoped capability provisioning runbook. No tests or migrations were run; validation remains deferred.
