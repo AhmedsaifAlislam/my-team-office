@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCanonicalAgentId, type TeamMember } from '@/lib/team';
@@ -22,7 +22,7 @@ const STATUS_LABELS: Record<string, string> = {
   offline: 'غير متصل',
 };
 
-export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unreadChatCount?: number; agents?: SidebarAgent[] }) {
+export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOpen = false, onClose }: { unreadChatCount?: number; agents?: SidebarAgent[]; mobileOpen?: boolean; onClose?: () => void }) {
   const [localTeam, setLocalTeam] = useState<TeamMember[]>([]);
   const [useLocalTeam, setUseLocalTeam] = useState(false);
 
@@ -52,19 +52,90 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
 
   const handleOpenChat = (agentId: string) => {
     window.dispatchEvent(new CustomEvent('open-chat-dock', { detail: { agentId } }));
+    onClose?.();
   };
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
+
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const getFocusable = () => Array.from(
+      drawerRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter((element) => element.getClientRects().length > 0);
+
+    getFocusable()[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawerRef.current?.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !drawerRef.current?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !drawerRef.current?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
+    const desktop = window.matchMedia('(min-width: 640px)');
+    const closeOnDesktop = () => { if (desktop.matches) onCloseRef.current?.(); };
+    document.addEventListener('keydown', handleKeyDown);
+    desktop.addEventListener('change', closeOnDesktop);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    };
+  }, [mobileOpen]);
 
   return (
     <aside
+      ref={drawerRef}
+      tabIndex={mobileOpen ? -1 : undefined}
       dir="rtl"
-      className={`office-sidebar sticky top-[112px] h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col ${compact ? 'w-14 xl:w-16' : 'w-52 lg:w-56 xl:w-64'} hidden sm:block`}
+      className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
+      role={mobileOpen ? 'dialog' : undefined}
+      aria-modal={mobileOpen ? true : undefined}
+      aria-label={mobileOpen ? 'القائمة الرئيسية' : undefined}
       style={{
-        display: 'flex',
-        width: compact ? '64px' : '256px',
-        flexBasis: compact ? '64px' : '256px',
+        display: mobileOpen ? 'flex' : undefined,
+        width: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
+        flexBasis: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
+        height: mobileOpen ? '100dvh' : 'calc(100dvh - 144px)',
+        top: mobileOpen ? 0 : undefined,
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
       }}
@@ -74,6 +145,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
         className="flex items-center justify-between px-3 py-3 border-b"
         style={{ borderColor: 'var(--border-primary)' }}
       >
+        {mobileOpen && <button type="button" onClick={onClose} className="sm:hidden px-2 py-1 text-xs rounded-md border border-border-primary" aria-label="إغلاق القائمة">✕</button>}
         {!compact && (
           <div className="min-w-0">
             <div className="text-sm font-semibold truncate">MY TEAM</div>
@@ -101,6 +173,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
             <Link
               key={item.href}
               href={item.href}
+              onClick={onClose}
               className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-colors"
               style={{
                 backgroundColor: isActive ? 'var(--bg-accent)' : 'transparent',
@@ -156,6 +229,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
             >
               <Link
                 href={`/agent/${getCanonicalAgentId(agent)}`}
+                onClick={onClose}
                 className="flex items-center gap-2 min-w-0 flex-1 text-right"
               >
                 <span
@@ -206,7 +280,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
                       className="w-1.5 h-1.5 rounded-full shrink-0"
                       style={{ backgroundColor: agent.status === 'offline' ? '#94a3b8' : agent.color }}
                     />
-                    <Link href={`/agent/${getCanonicalAgentId(agent)}`} className="font-medium truncate hover:underline">{agent.name}</Link>
+                    <Link href={`/agent/${getCanonicalAgentId(agent)}`} onClick={onClose} className="font-medium truncate hover:underline">{agent.name}</Link>
                   </div>
                   <div className="text-[10px] truncate" style={{ color: 'var(--fg-tertiary)' }}>
                     {agent.roleTitle} • {STATUS_LABELS[agent.status] ?? agent.status}
@@ -222,6 +296,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [] }: { unre
                   </button>
                   <Link
                     href={`/agent/${getCanonicalAgentId(agent)}`}
+                    onClick={onClose}
                     className="px-2 py-1 text-[10px] rounded border"
                     style={{ borderColor: 'var(--border-primary)' }}
                   >

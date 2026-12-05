@@ -1,6 +1,7 @@
 import { and, desc, eq, gt, inArray, isNull, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { memoriesV2 } from '@/db/schema';
+import { recordInternalMetric } from '@/lib/observability/withApiMetrics';
 
 export interface RetrievedAgentMemory {
   id: string;
@@ -28,7 +29,7 @@ function tokenize(value: string): Set<string> {
  * Bounded local keyword retrieval. No external embedding provider or vector
  * database is required; private agent scope is enforced in the query itself.
  */
-export async function retrieveAgentMemories(
+async function retrieveAgentMemoriesImpl(
   agentId: string,
   query: string,
   limit = 5,
@@ -89,6 +90,23 @@ export async function retrieveAgentMemories(
   }
 
   return scored.map(({ relevance: _relevance, ...memory }) => memory);
+}
+
+export async function retrieveAgentMemories(
+  agentId: string,
+  query: string,
+  limit = 5,
+): Promise<RetrievedAgentMemory[]> {
+  const startedAt = performance.now();
+  let statusCode = 200;
+  try {
+    return await retrieveAgentMemoriesImpl(agentId, query, limit);
+  } catch (error) {
+    statusCode = 500;
+    throw error;
+  } finally {
+    await recordInternalMetric('memory_retrieval', performance.now() - startedAt, statusCode);
+  }
 }
 
 export function formatMemoryContext(memories: RetrievedAgentMemory[], maxChars = 2600): string {

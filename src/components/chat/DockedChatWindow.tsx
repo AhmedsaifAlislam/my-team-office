@@ -427,7 +427,7 @@ export function DockedChatWindow({
             }}
             rows={1}
             placeholder={`اكتب لـ ${agent.name}... (Enter للإرسال)`}
-            className="pixel-input min-h-[36px] max-h-20 flex-1 resize-none !text-[10px] !leading-5"
+            className="pixel-input min-h-[40px] max-h-24 min-w-0 w-full flex-1 resize-y sm:resize-none !text-xs !leading-5"
             dir="rtl"
             disabled={sending}
           />
@@ -437,7 +437,7 @@ export function DockedChatWindow({
             disabled={sending || !text.trim()}
             variant="primary"
             size="sm"
-            className="!px-3 self-end"
+            className="!px-3 self-end shrink-0 min-w-10 min-h-10"
           >
             {sending ? "..." : "↵"}
           </Button>

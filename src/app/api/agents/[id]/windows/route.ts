@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
-import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
+import { getAgentWindowRegistry } from '@/components/agent/windowRegistry';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -19,19 +20,19 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
   try {
     const { id: agentId } = await context.params;
-    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `agents/${agentId}/windows`))) {
-      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
-    }
     const session = auth.session!;
-    if (!(await hasSessionCapability(session, 'windows.read', `agents/${agentId}/windows`))) {
-      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
-    }
     if (session.userType === 'agent') {
       const ownAgentId = await requireCanonicalAgentId(session.userId);
-      const canManageOthers = await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
-      if (ownAgentId !== agentId && !canManageOthers) {
-        return NextResponse.json({ ok: false, error: 'WINDOW_PREFERENCES_FORBIDDEN' }, { status: 403 });
+      if (ownAgentId !== agentId) {
+        const canManageOthers = await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
+        const canManageWindows = await hasSessionCapability(session, 'windows.manage', `agents/${agentId}/windows`);
+        if (!canManageOthers || !canManageWindows) {
+          return NextResponse.json({ ok: false, error: 'WINDOW_PREFERENCES_FORBIDDEN' }, { status: 403 });
+        }
       }
+    }
+    if (!(await hasSessionCapability(session, 'windows.read', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
     }
     const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
     if (!agent) return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
@@ -63,22 +64,29 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const seen = new Set<string>();
     for (const item of input) {
       if (!item || typeof item.windowId !== 'string' || !/^[a-z0-9-]{1,80}$/i.test(item.windowId) ||
+          !getAgentWindowRegistry().some((definition) => definition.id === item.windowId) ||
           seen.has(item.windowId) || typeof item.visible !== 'boolean' ||
           typeof item.collapsed !== 'boolean' || !Number.isInteger(item.order) || item.order < 0 || item.order > 100) {
         return NextResponse.json({ ok: false, error: 'إحدى إعدادات النوافذ غير صالحة' }, { status: 400 });
       }
       seen.add(item.windowId);
     }
-    const now = new Date().toISOString();
-    for (const item of input) {
-      await db.insert(agentWindowPreferences).values({
-        id: agentId + ':' + item.windowId, agentId, windowId: item.windowId,
-        visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now,
-      }).onConflictDoUpdate({
-        target: agentWindowPreferences.id,
-        set: { visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now },
-      });
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
     }
+
+    const now = new Date().toISOString();
+    await db.transaction(async (tx) => {
+      for (const item of input) {
+        await tx.insert(agentWindowPreferences).values({
+          id: agentId + ':' + item.windowId, agentId, windowId: item.windowId,
+          visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now,
+        }).onConflictDoUpdate({
+          target: agentWindowPreferences.id,
+          set: { visible: item.visible, sortOrder: item.order, collapsed: item.collapsed, updatedAt: now },
+        });
+      }
+    });
     return NextResponse.json({ ok: true, saved: input.length });
   } catch (error) {
     console.error('PUT agent windows failed:', error);

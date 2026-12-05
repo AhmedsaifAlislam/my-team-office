@@ -2,12 +2,38 @@ import { NextResponse } from 'next/server';
 import { createClient } from '@libsql/client';
 import path from 'node:path';
 import fs from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { requireOwner } from '@/lib/auth/permissions';
 
+export const runtime = 'nodejs';
+export const dynamic = 'force-dynamic';
+
 const BACKUP_DIR = path.join(process.cwd(), 'data', 'backups');
+const MAX_BACKUPS = 10;
 
 function databaseUrl(): string {
   return process.env.DATABASE_URL || 'file:./data/office.db';
+}
+
+function isLocalFileDatabase(url: string): boolean {
+  return url.startsWith('file:') && !url.includes('..');
+}
+
+function listBackups() {
+  fs.mkdirSync(BACKUP_DIR, { recursive: true });
+  return fs.readdirSync(BACKUP_DIR, { withFileTypes: true })
+    .filter((entry) => entry.isFile() && /^office-backup-[a-zA-Z0-9T._-]+\.db$/.test(entry.name))
+    .map((entry) => {
+      const fullPath = path.join(BACKUP_DIR, entry.name);
+      const stats = fs.statSync(fullPath);
+      return {
+        name: entry.name,
+        sizeKB: Math.round(stats.size / 1024),
+        createdAt: stats.mtime.toISOString(),
+        modifiedAtMs: stats.mtimeMs,
+      };
+    })
+    .sort((a, b) => b.modifiedAtMs - a.modifiedAtMs);
 }
 
 export async function GET(req: Request) {
@@ -15,27 +41,11 @@ export async function GET(req: Request) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    fs.mkdirSync(BACKUP_DIR, { recursive: true });
-    const backups = fs.readdirSync(BACKUP_DIR)
-      .filter(f => f.startsWith('office-backup-') && f.endsWith('.db'))
-      .map(f => {
-        const stats = fs.statSync(path.join(BACKUP_DIR, f));
-        return {
-          name: f,
-          path: path.join(BACKUP_DIR, f),
-          sizeKB: Math.round(stats.size / 1024),
-          createdAt: stats.mtime.toISOString(),
-        };
-      })
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-    return NextResponse.json({ ok: true, backups });
+    const backups = listBackups().map(({ modifiedAtMs: _ignored, ...backup }) => backup);
+    return NextResponse.json({ ok: true, backups }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[backup:list] failed:', error);
-    return NextResponse.json(
-      { ok: false, error: 'فشل جلب قائمة النسخ الاحتياطية' },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'BACKUP_LIST_FAILED' }, { status: 500 });
   }
 }
 
@@ -43,54 +53,60 @@ export async function POST(req: Request) {
   const auth = requireOwner(req as any);
   if (!auth.authorized) return auth.response!;
 
+  const sourceUrl = databaseUrl();
+  if (!isLocalFileDatabase(sourceUrl)) {
+    return NextResponse.json({
+      ok: false,
+      error: 'REMOTE_BACKUP_REQUIRES_PROVIDER_SNAPSHOT',
+      message: 'قاعدة البيانات البعيدة تحتاج إلى آلية نسخ احتياطي من مزود الخدمة',
+    }, { status: 501 });
+  }
+
+  let backupPath: string | null = null;
   try {
-    // Ensure backup directory exists
     fs.mkdirSync(BACKUP_DIR, { recursive: true });
+    const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
+    const backupName = `office-backup-${timestamp}-${randomUUID().slice(0, 8)}.db`;
+    backupPath = path.resolve(BACKUP_DIR, backupName);
+    if (path.dirname(backupPath) !== path.resolve(BACKUP_DIR)) {
+      throw new Error('BACKUP_PATH_OUTSIDE_DIRECTORY');
+    }
 
-    // Generate timestamped backup filename
-    const now = new Date();
-    const timestamp = now.toISOString().replace(/[:.]/g, '-').slice(0, 19);
-    const backupName = `office-backup-${timestamp}.db`;
-    const backupPath = path.join(BACKUP_DIR, backupName);
-
-    // Perform VACUUM INTO for a clean, consistent backup via libsql
-    const client = createClient({ url: databaseUrl() });
+    const client = createClient({ url: sourceUrl });
     try {
       await client.execute(`VACUUM INTO '${backupPath.replace(/'/g, "''")}'`);
     } finally {
       client.close();
     }
 
-    // Verify backup was created
+    fs.chmodSync(backupPath, 0o600);
+    const verifyClient = createClient({ url: `file:${backupPath}` });
+    try {
+      await verifyClient.execute('SELECT name FROM sqlite_master WHERE type = \'table\' LIMIT 1');
+    } finally {
+      verifyClient.close();
+    }
+
     const stats = fs.statSync(backupPath);
-    const sizeKB = Math.round(stats.size / 1024);
-
-    // Clean up old backups (keep last 10)
-    const backups = fs.readdirSync(BACKUP_DIR)
-      .filter(f => f.startsWith('office-backup-') && f.endsWith('.db'))
-      .map(f => ({ name: f, time: fs.statSync(path.join(BACKUP_DIR, f)).mtimeMs }))
-      .sort((a, b) => b.time - a.time);
-
-    if (backups.length > 10) {
-      for (const old of backups.slice(10)) {
-        fs.unlinkSync(path.join(BACKUP_DIR, old.name));
-      }
+    const backups = listBackups();
+    for (const old of backups.slice(MAX_BACKUPS)) {
+      fs.unlinkSync(path.join(BACKUP_DIR, old.name));
     }
 
     return NextResponse.json({
       ok: true,
       backup: {
         name: backupName,
-        path: backupPath,
-        sizeKB,
-        createdAt: now.toISOString(),
+        sizeKB: Math.round(stats.size / 1024),
+        createdAt: stats.mtime.toISOString(),
+        verified: true,
       },
-    });
+    }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
+    if (backupPath && fs.existsSync(backupPath)) {
+      try { fs.unlinkSync(backupPath); } catch { /* preserve original failure */ }
+    }
     console.error('[backup] failed:', error);
-    return NextResponse.json(
-      { ok: false, error: 'فشل إنشاء النسخة الاحتياطية', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'BACKUP_CREATE_OR_VERIFY_FAILED' }, { status: 500 });
   }
 }

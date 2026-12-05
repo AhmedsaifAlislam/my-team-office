@@ -1,6 +1,6 @@
 import { and, desc, eq, gt, isNull } from 'drizzle-orm';
-import { db } from '@/db';
-import { auditLogV2, capabilityGrantsV2 } from '@/db/schema';
+import { appendAuditRecord, db } from '@/db';
+import { capabilityGrantsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
@@ -15,6 +15,7 @@ export const AGENT_CAPABILITIES = [
   'discussions.read',
   'proposals.create',
   'proposals.approve',
+  'orders.approve',
   'orders.auto_approve',
   'runtime.trigger',
   'bridge.jobs.read',
@@ -24,10 +25,6 @@ export const AGENT_CAPABILITIES = [
   'windows.read',
   'agents.manage',
   'settings.manage',
-  'network.http',
-  'filesystem.read',
-  'filesystem.write',
-  'subprocess.exec',
 ] as const;
 
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
@@ -51,6 +48,9 @@ export async function authorizeAgentCapability(input: {
   capability: AgentCapability;
   resource: string;
 }): Promise<{ allowed: boolean; grantId?: string; reason: string }> {
+  if (!isAgentCapability(input.capability)) {
+    return { allowed: false, reason: 'UNSUPPORTED_CAPABILITY' };
+  }
   const now = new Date().toISOString();
   const grants = await db.select().from(capabilityGrantsV2).where(and(
     eq(capabilityGrantsV2.agentId, input.agentId),
@@ -61,24 +61,22 @@ export async function authorizeAgentCapability(input: {
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
   if (grant) {
-    await db.insert(auditLogV2).values({
+    await appendAuditRecord({
       id: generateId('audit'),
       actor: input.agentId,
       action: 'capability_authorized',
       target: grant.id,
       details: JSON.stringify({ capability: input.capability, resource: input.resource }),
-      createdAt: now,
     });
     return { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' };
   }
 
-  await db.insert(auditLogV2).values({
+  await appendAuditRecord({
     id: generateId('audit'),
     actor: input.agentId,
     action: 'capability_denied',
     target: `${input.capability}:${input.resource}`,
     details: JSON.stringify({ capability: input.capability, resource: input.resource, reason: 'CAPABILITY_NOT_GRANTED' }),
-    createdAt: now,
   });
   return { allowed: false, reason: 'CAPABILITY_NOT_GRANTED' };
 }
@@ -92,14 +90,12 @@ export async function hasSessionCapability(
   resource: string,
 ): Promise<boolean> {
   if (session.userType === 'owner' || session.userType === 'system') {
-    const now = new Date().toISOString();
-    await db.insert(auditLogV2).values({
+    await appendAuditRecord({
       id: generateId('audit'),
       actor: session.userId,
       action: 'capability_owner_override',
       target: `${capability}:${resource}`,
       details: JSON.stringify({ capability, resource, principalType: session.userType }),
-      createdAt: now,
     });
     return true;
   }

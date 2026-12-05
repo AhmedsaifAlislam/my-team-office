@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from "next/server";
 import { completeBridgeJob, getBridgeJobById } from "@/db";
 import { handleInjectionResult, handleMaintenanceResult } from "@/lib/pipeline/process";
@@ -5,7 +6,7 @@ import { authorizeBridgeJobAccess } from "@/lib/governance/bridgeAccess";
 
 export const dynamic = "force-dynamic";
 
-export async function POST(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
+async function pOSTHandler(req: NextRequest, { params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const job = await getBridgeJobById(id);
   if (!job) return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
@@ -33,3 +34,6 @@ export async function POST(req: NextRequest, { params }: { params: Promise<{ id:
   }
   return NextResponse.json({ ok: true });
 }
+
+
+export const POST = withApiMetrics(pOSTHandler);

@@ -6,6 +6,8 @@ import { authorizeAgentCapability, hasSessionCapability } from './capabilities';
 
 type BridgeOperation = 'read' | 'write';
 
+const SUPPORTED_BRIDGE_JOB_TYPES = new Set(['erp_inject', 'maintenance_analyze']);
+
 /**
  * Bridge tokens are machine credentials, not blanket permission grants.
  * The browser bridge acts on behalf of the canonical operations agent.
@@ -17,6 +19,10 @@ export async function authorizeBridgeJobAccess(
   operation: BridgeOperation,
   jobType: string,
 ): Promise<NextResponse | null> {
+  if (!SUPPORTED_BRIDGE_JOB_TYPES.has(jobType)) {
+    return NextResponse.json({ ok: false, error: 'UNSUPPORTED_BRIDGE_JOB_TYPE' }, { status: 400 });
+  }
+
   const bridge = await verifyBridgeTokenHeader(req);
   let agentId: string | null = null;
   const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';

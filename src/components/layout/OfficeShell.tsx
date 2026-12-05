@@ -22,6 +22,8 @@ interface AgentApiRecord {
 
 export function OfficeShell({ children }: { children: React.ReactNode }) {
   const [agents, setAgents] = useState<ChatAgent[]>([]);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
 
   const loadAgents = useCallback(async () => {
     try {
@@ -64,19 +66,20 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
     <>
       <AutonomousHeartbeat />
       <ChatDockProvider>
-        <div className="sticky top-0 z-40 w-full shrink-0">
-          <TopBar />
+        <div className="sticky top-0 z-40 w-full shrink-0" inert={mobileSidebarOpen}>
+          <TopBar onMenuClick={() => setMobileSidebarOpen(true)} />
           <ContextBar />
           <NavBar />
         </div>
         <div className="flex-1 flex min-h-0 relative overflow-hidden">
-          <Sidebar unreadChatCount={0} agents={sidebarAgents} />
-          <main className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
+          {mobileSidebarOpen && <button type="button" className="fixed inset-0 z-[60] bg-black/55 sm:hidden" onClick={closeMobileSidebar} aria-label="إغلاق القائمة الرئيسية" aria-hidden="true" tabIndex={-1} />}
+          <Sidebar unreadChatCount={0} agents={sidebarAgents} mobileOpen={mobileSidebarOpen} onClose={closeMobileSidebar} />
+          <main inert={mobileSidebarOpen} className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
             {children}
           </main>
         </div>
-        <StatusBar />
-        <ChatDock agents={agents} />
+        <div inert={mobileSidebarOpen}><StatusBar agents={agents} /></div>
+        <div inert={mobileSidebarOpen}><ChatDock agents={agents} /></div>
       </ChatDockProvider>
     </>
   );

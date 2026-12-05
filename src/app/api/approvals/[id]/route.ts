@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decideApproval } from "@/db";
+import { getApprovalById } from "@/db";
 import { requireFreshPermission, Permission } from "@/lib/auth/permissions";
-import { hasSessionCapability } from "@/lib/governance/capabilities";
+import { decideApprovalViaBroker } from "@/lib/governance/approvalBroker";
 
 export const dynamic = "force-dynamic";
 
@@ -11,11 +11,13 @@ export async function POST(
 ) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
-  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'approvals/*'))) {
-    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
-  }
 
   const { id } = await params;
+  const current = await getApprovalById(id);
+  if (!current) {
+    return NextResponse.json({ ok: false, error: "APPROVAL_NOT_FOUND" }, { status: 404 });
+  }
+
   const body = (await req.json().catch(() => ({}))) as {
     decision?: string;
     note?: string | null;
@@ -27,12 +29,21 @@ export async function POST(
   if (body.note !== undefined && body.note !== null && (typeof body.note !== "string" || body.note.length > 1000)) {
     return NextResponse.json({ ok: false, error: "INVALID_APPROVAL_NOTE" }, { status: 400 });
   }
-  const decision = body.decision;
-  const decidedBy = auth.session!.userId;
-  const approval = await decideApproval(id, decision, decidedBy, body.note ?? undefined);
-  if (!approval) {
-    return NextResponse.json({ ok: false, error: "NOT_FOUND_OR_ALREADY_DECIDED" }, { status: 404 });
+
+  const result = await decideApprovalViaBroker({
+    approval: current,
+    principal: auth.session!,
+    decision: body.decision,
+    note: body.note ?? undefined,
+  });
+
+  if (!result.ok) {
+    const status = result.reason === "APPROVAL_EXPIRED" ? 410
+      : result.reason === "APPROVAL_RISK_INVALID" ? 422
+      : result.reason === "UNSUPPORTED_APPROVAL_TARGET" || result.reason === "APPROVAL_CAPABILITY_NOT_GRANTED" || result.reason === "APPROVAL_RISK_UNDERCLASSIFIED" ? 403
+      : 409;
+    return NextResponse.json({ ok: false, error: result.reason }, { status });
   }
 
-  return NextResponse.json({ ok: true, approval });
+  return NextResponse.json({ ok: true, approval: result.approval });
 }
