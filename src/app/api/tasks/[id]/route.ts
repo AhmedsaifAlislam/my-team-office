@@ -6,6 +6,8 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
+import { sql, desc } from 'drizzle-orm';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -49,11 +51,14 @@ export async function GET(
     const result = await getTaskForActor(id, auth.session!);
     if (result.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!result.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    const historyRows = await db.select().from(activityEvents)
+      .where(sql`json_extract(${activityEvents.payloadJson}, '$.taskId') = ${id}`)
+      .orderBy(desc(activityEvents.createdAt)).limit(100);
     return NextResponse.json({ ok: true, task: {
       ...result.task,
       status: normalizeTaskStatus(result.task.status) ?? 'INBOX',
       priority: normalizeTaskPriority(result.task.priority),
-    } });
+    }, history: historyRows });
   } catch (error) {
     console.error('GET /api/tasks/[id] error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to fetch task' }, { status: 500 });
@@ -78,12 +83,16 @@ export async function PATCH(
     const current = access.task;
 
     if (!manager) {
-      const allowedFields = new Set(['status', 'evidence', 'nextAction']);
+      const allowedFields = new Set(['status', 'evidence', 'nextAction', 'reason']);
       if (Object.keys(body).some((field) => !allowedFields.has(field))) {
         return NextResponse.json({ ok: false, error: 'TASK_UPDATE_REQUIRES_MANAGER' }, { status: 403 });
       }
     }
 
+    const reason = body.reason === undefined || body.reason === null ? null : typeof body.reason === 'string' ? body.reason.trim() : undefined;
+    if (reason === undefined || (reason && reason.length > 1000)) {
+      return NextResponse.json({ ok: false, error: 'INVALID_TASK_REASON' }, { status: 400 });
+    }
     const patch: Partial<typeof tasksV2.$inferInsert> = { updatedAt: nowIso() };
     let nextAssignee = current.assigneeId;
     if (body.assigneeId !== undefined) {
@@ -189,6 +198,9 @@ export async function PATCH(
           toStatus: rows[0].status,
           previousAssigneeId: current.assigneeId,
           assigneeId: rows[0].assigneeId,
+          actorId: session.userId,
+          actorType: session.userType,
+          reason,
         }),
         createdAt: now,
       });
@@ -199,6 +211,19 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
+    const runtimeEvent = nextStatus === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+    await emitAutonomousEvent(runtimeEvent, {
+      taskId: id,
+      title: updated.title,
+      fromStatus: current.status,
+      toStatus: updated.status,
+      previousAssigneeId: current.assigneeId,
+      assigneeId: updated.assigneeId,
+      actorId: session.userId,
+      actorType: session.userType,
+      reason,
+    }, id).catch((error) => console.error(`[tasks] Runtime ${runtimeEvent} signal failed:`, error));
+
     return NextResponse.json({ ok: true, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
@@ -242,13 +267,21 @@ export async function DELETE(
         eventType: 'task_archived',
         zone: 'tasks',
         summary: `تمت أرشفة المهمة: ${task.title}`,
-        payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status }),
+        payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status, actorId: session.userId, actorType: session.userType }),
         createdAt: now,
       });
       return task;
     });
 
     if (!archived) return NextResponse.json({ ok: false, error: 'TASK_MODIFIED_CONCURRENTLY', message: 'تم تعديل المهمة من جلسة أخرى؛ أعد تحميلها قبل الأرشفة' }, { status: 409 });
+    await emitAutonomousEvent('task_updated', {
+      taskId: id,
+      title: archived.title,
+      fromStatus: current.status,
+      toStatus: 'ARCHIVED',
+      actorId: session.userId,
+      actorType: session.userType,
+    }, id).catch((error) => console.error('[tasks] Runtime archive signal failed:', error));
     return NextResponse.json({ ok: true, task: {
       ...archived,
       status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',
