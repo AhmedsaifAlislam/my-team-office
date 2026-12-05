@@ -159,8 +159,9 @@ export default function TasksPage() {
       setTasks((current) => current.map((task) => task.id === id ? data.task : task));
       setError(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'تعذر تحديث المهمة');
+      const message = err instanceof Error ? err.message : 'تعذر تحديث المهمة';
       await load();
+      setError(message);
     }
   };
 
