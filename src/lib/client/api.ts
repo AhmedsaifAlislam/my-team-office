@@ -7,6 +7,19 @@ import type {
   Order,
 } from "@/lib/types";
 
+interface DirectChatMessage {
+  id: string;
+  discussionId: string;
+  agentId: string | null;
+  role: string;
+  content: string;
+  seq: number;
+  createdAt: string;
+  agentName?: string;
+  agentColor?: string;
+  agentRoleCode?: string;
+}
+
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, {
     cache: "no-store",
@@ -98,7 +111,7 @@ export const api = {
     }),
 
   chat: (input: { agentId: string; discussionId?: string; channelId?: string; message: string; clientMessageId?: string }, signal?: AbortSignal) =>
-    request<{ ok: true; human: Message; agent: Message }>(
+    request<{ ok: true; human: DirectChatMessage; agent: DirectChatMessage }>(
       `/api/agents/${encodeURIComponent(input.agentId)}/chat`,
       {
         method: "POST",
