@@ -733,13 +733,17 @@ export async function createInjectionJob(orderId: string, actor: string): Promis
     }
     jobId = result.value;
   }
-  await addMessage(
-    "team",
-    "system",
-    null,
-    `تم تجهيز حقن الطلب ${order.customerName ?? order.id} في ERP. افتح صفحة الطلب في البوابة، وشغّل الإضافة للتنفيذ.`,
-    { kind: "erp_injection_queued", orderId: order.id, jobId },
-  );
+  try {
+    await addMessage(
+      "team",
+      "system",
+      null,
+      `تم تجهيز حقن الطلب ${order.customerName ?? order.id} في ERP. افتح صفحة الطلب في البوابة، وشغّل الإضافة للتنفيذ.`,
+      { kind: "erp_injection_queued", orderId: order.id, jobId },
+    );
+  } catch (notificationError) {
+    console.error('[erp-injection] queued job notification failed:', notificationError);
+  }
 
   return { jobId };
 }
