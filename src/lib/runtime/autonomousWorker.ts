@@ -472,6 +472,8 @@ async function pollRuntimeQueue(): Promise<number> {
 }
 
 export async function runRuntimeQueueOnce(): Promise<number> {
+  const runtimeGlobal = globalThis as typeof globalThis & { __myTeamWorkerInitialized?: boolean };
+  if (!runtimeGlobal.__myTeamWorkerInitialized) initializeAutonomousWorker();
   return pollRuntimeQueue();
 }
 
