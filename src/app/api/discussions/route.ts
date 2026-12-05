@@ -13,6 +13,7 @@ import {
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -145,9 +146,13 @@ export async function POST(req: Request) {
       let replyText = '';
       let degraded = false;
       try {
-        const result = await generateForAgent(member, [
-          { role: 'user', content: clipText(priorContext, 3000) },
-        ]);
+        const memories = await retrieveAgentMemories(member.id, priorContext);
+        const memoryContext = formatMemoryContext(memories);
+        const conversation = [
+          ...(memoryContext ? [{ role: 'system' as const, content: memoryContext }] : []),
+          { role: 'user' as const, content: clipText(priorContext, 3000) },
+        ];
+        const result = await generateForAgent(member, conversation);
         replyText = cleanReply(result.content, { maxChars: 1200 });
         degraded = Boolean(result.degraded) || isDegenerateReply(replyText, priorContext);
       } catch (error) {
