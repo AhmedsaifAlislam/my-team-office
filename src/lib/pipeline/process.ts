@@ -460,7 +460,8 @@ export async function processInboxItem(itemId: string): Promise<{
 
       // Determine if auto-approve should trigger
       const shouldAutoApprove = 
-        finalOrder.autoApprove && 
+        finalOrder.autoApprove &&
+        !maintenanceCapabilityDenied &&
         finalScore.confidence >= 0.9 && 
         finalConflicts.length === 0 &&
         !missingCritical(finalScore.missing) &&
