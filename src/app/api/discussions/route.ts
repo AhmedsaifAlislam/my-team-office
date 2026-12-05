@@ -60,6 +60,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'discussions.manage', 'discussions/*'))) {
+    return NextResponse.json({ ok: false, error: 'CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
