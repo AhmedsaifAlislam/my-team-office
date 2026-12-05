@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { tasksV2 } from '@/db/schema';
+import { agents, tasksV2 } from '@/db/schema';
 import { eq, desc, and, type SQL } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import crypto from 'node:crypto';
@@ -58,13 +58,25 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ok: false, error: 'TITLE_REQUIRED' }, { status: 400 });
     }
 
+    let assigneeId: string | null = null;
+    if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
+      if (typeof body.assigneeId !== 'string') {
+        return NextResponse.json({ ok: false, error: 'INVALID_ASSIGNEE_ID' }, { status: 400 });
+      }
+      assigneeId = body.assigneeId.trim();
+      const assignee = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
+      if (!assignee[0]) {
+        return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId }, { status: 422 });
+      }
+    }
+
     const now = nowIso();
     const task = {
       id: newId('task_'),
       title: body.title,
       description: body.description ?? null,
       project: body.project ?? null,
-      assigneeId: body.assigneeId ?? null,
+      assigneeId,
       status: body.status ?? 'INBOX',
       priority: body.priority ?? 'medium',
       dueAt: body.dueAt ?? null,

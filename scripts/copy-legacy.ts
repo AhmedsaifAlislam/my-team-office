@@ -168,6 +168,61 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
       const after = await client.execute(`SELECT COUNT(*) AS c FROM \`${spec.target}\``);
       copied[spec.target] = Number(after.rows[0]?.c ?? 0) - Number(before.rows[0]?.c ?? 0);
     }
+    // Migrate the legacy workforce before desks because desks_v2 references agents_v2.
+    if (existing.has('agents') && existing.has('agents_v2')) {
+      const before = await client.execute("SELECT COUNT(*) AS c FROM agents_v2");
+      await client.execute(`
+        INSERT OR IGNORE INTO agents_v2 (
+          id, name, role_title, role_code, persona_prompt, critical_lens,
+          model_id, fallback_model_id, zone, status, energy, morale,
+          can_mutate_apps, color, created_at, updated_at
+        )
+        SELECT
+          id,
+          name,
+          COALESCE(NULLIF(title, ''), role),
+          role,
+          persona,
+          'رصد المخاطر والفجوات التنفيذية وتقديم توصيات عملية قابلة للتحقق.',
+          'auto',
+          NULL,
+          'desk',
+          COALESCE(status, 'idle'),
+          85,
+          85,
+          0,
+          COALESCE(NULLIF(color, ''), '#38bdf8'),
+          created_at,
+          created_at
+        FROM agents
+      `);
+      const after = await client.execute("SELECT COUNT(*) AS c FROM agents_v2");
+      copied.agents_v2 = Number(after.rows[0]?.c ?? 0) - Number(before.rows[0]?.c ?? 0);
+    }
+
+    // Legacy desk coordinates lived on agents.desk_x / agents.desk_y; there was
+    // no standalone legacy desks table. Keep the original coordinates and use
+    // deterministic IDs so repeated migration runs remain idempotent.
+    if (existing.has('agents') && existing.has('agents_v2') && existing.has('desks_v2')) {
+      const before = await client.execute("SELECT COUNT(*) AS c FROM desks_v2");
+      await client.execute(`
+        INSERT OR IGNORE INTO desks_v2 (
+          id, label, agent_id, x, y, is_occupied, created_at
+        )
+        SELECT
+          'legacy-desk-' || a.id,
+          'DESK-' || a.id,
+          a.id,
+          COALESCE(a.desk_x, 0),
+          COALESCE(a.desk_y, 0),
+          1,
+          a.created_at
+        FROM agents a
+        INNER JOIN agents_v2 a2 ON a2.id = a.id
+      `);
+      const after = await client.execute("SELECT COUNT(*) AS c FROM desks_v2");
+      copied.desks_v2 = Number(after.rows[0]?.c ?? 0) - Number(before.rows[0]?.c ?? 0);
+    }
   } finally {
     client.close();
   }

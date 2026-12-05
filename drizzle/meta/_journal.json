@@ -29,6 +29,13 @@
       "when": 1796500100000,
       "tag": "0003_enrich_activity_events",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "6",
+      "when": 1796600200000,
+      "tag": "0004_add_agent_color",
+      "breakpoints": true
     }
   ]
 }
