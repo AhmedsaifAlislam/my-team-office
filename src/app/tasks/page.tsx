@@ -24,6 +24,14 @@ interface Task {
   completedAt: string | null;
 }
 
+interface TaskHistoryEvent {
+  id: string;
+  eventType: string;
+  summary: string;
+  payloadJson: string;
+  createdAt: string;
+}
+
 interface Agent {
   id: string;
   name: string;
@@ -53,6 +61,9 @@ const ACTIVE_STATUSES: TaskStatus[] = ['INBOX', 'ASSIGNED', 'IN_PROGRESS', 'BLOC
 const ALL_STATUSES: TaskStatus[] = [...ACTIVE_STATUSES, 'DONE', 'ARCHIVED', 'CANCELLED'];
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
+  const [historyByTask, setHistoryByTask] = useState<Record<string, TaskHistoryEvent[]>>({});
+  const [historyOpen, setHistoryOpen] = useState<Record<string, boolean>>({});
+  const [historyLoading, setHistoryLoading] = useState<Record<string, boolean>>({});
   const [agents, setAgents] = useState<Agent[]>([]);
   const [canManageTasks, setCanManageTasks] = useState(false);
   const [canCreateTasks, setCanCreateTasks] = useState(false);
@@ -178,6 +189,34 @@ export default function TasksPage() {
       setError(err instanceof Error ? err.message : 'تعذر أرشفة المهمة');
     }
   };
+  const toggleHistory = async (id: string) => {
+    const willOpen = !historyOpen[id];
+    setHistoryOpen((current) => ({ ...current, [id]: willOpen }));
+    if (!willOpen || historyByTask[id] || historyLoading[id]) return;
+
+    setHistoryLoading((current) => ({ ...current, [id]: true }));
+    try {
+      const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحميل سجل المهمة');
+      setHistoryByTask((current) => ({ ...current, [id]: data.history ?? [] }));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل سجل المهمة');
+      setHistoryOpen((current) => ({ ...current, [id]: false }));
+    } finally {
+      setHistoryLoading((current) => ({ ...current, [id]: false }));
+    }
+  };
+
+  const getHistoryReason = (event: TaskHistoryEvent): string | null => {
+    try {
+      const payload = JSON.parse(event.payloadJson || '{}');
+      return typeof payload.reason === 'string' && payload.reason.trim() ? payload.reason : null;
+    } catch {
+      return null;
+    }
+  };
+
 
   return (
     <main className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6" dir="rtl">
@@ -319,7 +358,32 @@ export default function TasksPage() {
                       </label>
                     </>
                   )}
+                  <Button size="xs" variant="secondary" onClick={() => void toggleHistory(task.id)}>
+                    {historyOpen[task.id] ? 'إخفاء السجل' : 'سجل النشاط'}
+                  </Button>
                 </div>
+                {historyOpen[task.id] && (
+                  <section className="space-y-2 rounded-lg border border-border-primary bg-bg-tertiary p-3" aria-label={`سجل نشاط المهمة ${task.title}`}>
+                    <h3 className="text-xs font-bold text-fg-secondary">سجل النشاط</h3>
+                    {historyLoading[task.id] ? (
+                      <p className="text-xs text-fg-tertiary">جارٍ تحميل السجل...</p>
+                    ) : (historyByTask[task.id] ?? []).length === 0 ? (
+                      <p className="text-xs text-fg-tertiary">لا توجد أحداث مسجلة لهذه المهمة حتى الآن</p>
+                    ) : (
+                      <ol className="space-y-2">
+                        {(historyByTask[task.id] ?? []).map((event) => (
+                          <li key={event.id} className="border-r-2 border-brand-primary/40 pr-3">
+                            <p className="text-xs text-fg-primary">{event.summary}</p>
+                            {getHistoryReason(event) && <p className="mt-1 text-[11px] text-fg-secondary">السبب: {getHistoryReason(event)}</p>}
+                            <time className="mt-1 block text-[10px] text-fg-tertiary" dateTime={event.createdAt}>
+                              {new Date(event.createdAt).toLocaleString('ar-EG')}
+                            </time>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                )}
               </CardContent>
             </Card>
           ))}
