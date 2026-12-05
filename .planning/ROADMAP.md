@@ -179,16 +179,18 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Record conversation events in the unified activity stream.
 
 **Known findings to resolve**
-- `UnifiedChat.tsx` had a legacy `api.chat(...)` path plus fallback to the per-agent chat API.
-- P1 reportedly returns 410 from `/api/chat`; every consumer must be migrated first.
-- Dock and full chat synchronization had prior improvements but need regression coverage at final validation.
+- `api.chat(...)` is already routed through `/api/agents/[id]/chat`; `/api/chat` returns 410 and source inspection found no current UI caller of that deprecated endpoint.
+- The team-chat UI passed `channelId: 'team'`, but the agent-chat API ignored it and persisted the exchange in a direct discussion; team history therefore read from a different store than the write path. Channel requests now persist to `messages_v2` and are reconciled from the canonical channel API.
+- The boardroom UI sent `title` and `participants` and expected `data.discussion`, while POST accepted `topic` and `participantIds` and returned only `discussionId`; the contract is now aligned and GET returns the fields the boardroom renders.
+- Discussion messages used default `seq=0`, direct-chat writes were split across separate inserts, and human discussion message + activity writes were not atomic. Direct pairs and discussion message/activity writes now use transactions and monotonic per-thread sequence values.
+- Dock and full chat synchronization had prior improvements but still need regression coverage at final validation.
 
 **Acceptance evidence (deferred)**
 - No accidental cross-agent or cross-channel history.
 - Direct/group chat works from all entry points with consistent persisted history.
 - No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
 
-**Current status:** `IMPLEMENTED` (human actor schema and chat persistence/rendering corrections are in place; full chat regression and cross-entry-point validation deferred).
+**Current status:** `IMPLEMENTED` (team-channel writes now use canonical channel storage; direct chat message pairs and discussion creation/messages are persisted transactionally; boardroom list/create contracts and title persistence are aligned; validation and full routing regression deferred).
 
 ---
 
@@ -375,6 +377,9 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
+| F-037 | Team chat sent through the agent endpoint was persisted as a direct discussion while the UI read messages_v2 | 5 | Honor channelId, persist team/private-channel exchanges to messages_v2, and reconcile the UI from channel history |
+| F-038 | Boardroom create/list API contracts did not match the UI fields or response shape | 5 | Persist discussion titles, accept title/topic/participants, and return enriched discussion records with participants/messageCount |
+| F-039 | Direct chat and discussion writes lacked consistent sequence and atomic message/activity persistence | 5 | Persist direct human/assistant pairs and discussion message/activity changes transactionally with per-thread sequence values |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -456,6 +461,7 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 2 implementation batch: expanded migration copy coverage to canonical workforce, desks, discussions, discussion messages, proposals, window preferences, windows, and both activity streams; aligned discussion-message SQL schema; fixed invalid window conflict targets and ownership-safe upserts; made bridge claims atomic with `RETURNING`; awaited bridge API reads/claims. Validation remains deferred.
 - **2026-12-05:** Additional security correction: removed the hardcoded owner login password, introduced timing-safe password comparison, and required a strong explicit session secret in Production. Validation remains deferred.
 - **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
+- **2026-12-05:** Stage 5 implementation batch: routed team/private-channel chat writes to `messages_v2` instead of direct discussions; reconciled team chat from chronological persisted channel history; aligned boardroom create/list response contracts with title/participant/message-count fields; added persisted discussion title migration `0008`; made direct human/assistant pairs and discussion human-message/activity writes transactional with sequence numbers; made roundtable discussion + participant-message + activity creation atomic. Validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: separated `CAN_CREATE_TASKS` from global management (now based on agent-management authority), restricted non-manager task creation to self-assignment, scoped archive operations through the same task actor resolver used by GET/PATCH, exposed `canCreateTasks` independently in the API, and aligned `/tasks` create/archive/status controls with those permissions and allowed transitions. No tests were run.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
