@@ -47,6 +47,9 @@ export async function GET(
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'tasks.read', `tasks/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'TASK_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const result = await getTaskForActor(id, auth.session!);
     if (result.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!result.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
