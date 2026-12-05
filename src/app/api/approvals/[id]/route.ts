@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decideApproval } from "@/db";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 
@@ -8,7 +8,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
 
   const { id } = await params;
