@@ -102,6 +102,7 @@ export function UnifiedChat({
   const [discussions, setDiscussions] = useState<Map<string, DiscussionMessage[]>>(new Map());
   const [activeDiscussionId, setActiveDiscussionId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChatChannel[]>([]);
+  const [canCreateChannels, setCanCreateChannels] = useState(false);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
   const [newChannelName, setNewChannelName] = useState("");
   const [newChannelParticipants, setNewChannelParticipants] = useState<string[]>([]);
@@ -129,7 +130,10 @@ export function UnifiedChat({
       .then(async (response) => {
         const data = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(data.error || 'CHANNELS_LOAD_FAILED');
-        if (alive) setChannels(data.channels ?? []);
+        if (alive) {
+          setChannels(data.channels ?? []);
+          setCanCreateChannels(Boolean(data.canCreateChannels));
+        }
       })
       .catch((error) => console.error('Failed to load channels:', error));
     return () => { alive = false; };
@@ -527,7 +531,7 @@ export function UnifiedChat({
                 </button>
               ))}
 
-              <div className="p-2 border-t border-border-primary">
+              {canCreateChannels && <div className="p-2 border-t border-border-primary">
                 <button type="button" onClick={() => setShowCreateChannel((value) => !value)} className="w-full rounded-lg border border-border-primary px-2 py-1.5 text-[10px] text-fg-secondary">
                   {showCreateChannel ? 'إلغاء إنشاء قناة' : '+ إنشاء قناة خاصة'}
                 </button>
@@ -541,7 +545,7 @@ export function UnifiedChat({
                     <Button type="submit" size="xs" disabled={!newChannelName.trim() || newChannelParticipants.length === 0} className="w-full">إنشاء القناة</Button>
                   </form>
                 )}
-              </div>
+              </div>}
 
               {/* Team channel */}
               <button
