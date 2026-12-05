@@ -148,7 +148,7 @@ export async function updateMemoryRecord(
   actorId: string,
 ) {
   const now = new Date().toISOString();
-  const update: Record<string, unknown> = { updatedAt: now };
+  const update: Partial<typeof memoriesV2.$inferInsert> = { updatedAt: now };
   if (patch.kind !== undefined) update.kind = patch.kind;
   if (patch.content !== undefined) update.content = patch.content;
   if (patch.importance !== undefined) update.importance = patch.importance;
@@ -209,9 +209,9 @@ export interface RetrievedMemory {
 export async function retrieveAgentMemories(
   access: MemoryAccess,
   query: string,
-  options: { limit?: number; maxChars?: number } = {},
+  options: { limit?: number; maxChars?: number; scope?: MemoryScope } = {},
 ): Promise<{ memories: RetrievedMemory[]; context: string }> {
-  const candidates = await listReadableMemories(access, { limit: 250 });
+  const candidates = await listReadableMemories(access, { limit: 250, scope: options.scope });
   const queryTokens = tokens(query);
   const now = Date.now();
 
