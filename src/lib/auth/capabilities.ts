@@ -8,11 +8,13 @@ export const CAPABILITY_MANIFEST = {
     risk: 'high',
     description: 'إرسال طلب معتمد إلى بوابة ERP لتنفيذ الحقن',
     resourcePrefix: 'order:',
+    taskScoped: false,
   },
   'bridge.maintenance.analyze': {
     risk: 'medium',
     description: 'إرسال مرفقات طلب إلى خدمة تحليل الصيانة الخارجية',
     resourcePrefix: 'order:',
+    taskScoped: false,
   },
 } as const;
 
