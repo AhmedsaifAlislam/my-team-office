@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { asc } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, channelsV2 } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 
@@ -34,7 +34,7 @@ export async function GET(req: NextRequest) {
     const session = auth.session!;
     const allChannels = await db.select().from(channelsV2).orderBy(asc(channelsV2.createdAt));
     if (session.userType === 'owner' || session.userType === 'system') {
-      return NextResponse.json({ ok: true, channels: allChannels });
+      return NextResponse.json({ ok: true, channels: allChannels, canCreateChannels: true });
     }
     if (session.userType !== 'agent') {
       return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
@@ -53,7 +53,7 @@ export async function GET(req: NextRequest) {
       return { ...channel, participantIds: JSON.stringify([...new Set(canonical)]) };
     }));
     const visible = visibleChannels.filter((channel): channel is NonNullable<typeof channel> => channel !== null);
-    return NextResponse.json({ ok: true, channels: visible });
+    return NextResponse.json({ ok: true, channels: visible, canCreateChannels: sessionHasPermission(session, Permission.CAN_MANAGE_DISCUSSIONS) });
   } catch (error) {
     console.error('GET /api/channels error:', error);
     return NextResponse.json({ ok: false, error: 'CHANNELS_LOAD_FAILED' }, { status: 500 });
