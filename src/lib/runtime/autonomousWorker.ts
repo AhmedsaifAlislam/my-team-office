@@ -576,11 +576,17 @@ async function handleDeadJob(job: AgentJobV2, error: unknown): Promise<void> {
   if (!task || task.assigneeId !== job.agentId || task.assignmentVersion !== assignmentVersion || !['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) return;
 
   await db.transaction(async (tx) => {
-    await tx.update(tasksV2).set({
+    const blocked = await tx.update(tasksV2).set({
       status: 'BLOCKED',
       nextAction: `توقفت المحاولة الآلية بعد استنفاد المحاولات: ${message}`,
       updatedAt: now,
-    }).where(eq(tasksV2.id, task.id));
+    }).where(and(
+      eq(tasksV2.id, task.id),
+      eq(tasksV2.assigneeId, task.assigneeId),
+      eq(tasksV2.assignmentVersion, assignmentVersion),
+      inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+    )).returning({ id: tasksV2.id });
+    if (!blocked.length) return;
     await tx.insert(activityEvents).values({
       id: `job-dead-${job.id}`,
       agentId: job.agentId,
