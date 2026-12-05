@@ -22,6 +22,9 @@ export async function GET(req: Request) {
 export async function POST(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'settings.manage', 'settings/*'))) {
+    return NextResponse.json({ ok: false, error: 'CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   const body = (await req.json().catch(() => ({}))) as { elarabyExtensionId?: string };
   const id = typeof body.elarabyExtensionId === "string" ? body.elarabyExtensionId.trim() : "";
