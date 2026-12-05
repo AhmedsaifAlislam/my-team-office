@@ -202,21 +202,21 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Implement memory CRUD, provenance/source, importance, freshness, retention, correction, and deletion/forgetting semantics.
 - Ensure retrieval uses the correct agent/user/project scope and never leaks private memory across agents.
 - Integrate retrieval into chat and autonomous execution with bounded context and transparent source references.
-- Build hybrid retrieval where appropriate (keyword + semantic/vector + metadata filters); do not require vector infrastructure until deployment capabilities are confirmed.
+- Implement permission-aware lexical retrieval with importance/recency ranking and metadata filters; keep vector/semantic retrieval optional until a supported embedding provider and deployment budget are confirmed.
 - Handle incremental updates, stale embeddings, deduplication, and memory conflict resolution.
 - Support approved SOPs, lessons learned, and structured operational knowledge.
 
 **Existing architecture assets to reconcile**
 - Current memory schema and APIs.
-- `context-retrieval.ts` and `shared-memory.ts`.
-- Architecture blueprint requirements for hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
+- Root-level `context-retrieval.ts` and `shared-memory.ts` are legacy research artifacts tied to an external Supabase/Postgres path; they are not imported into the current libSQL runtime.
+- Architecture blueprint requirements for optional hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
 
 **Acceptance evidence (deferred)**
 - Retrieval is scoped, relevant, attributable, and permission-aware.
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED` (private/team-shared/project scopes, provenance, retention, access audits, CRUD/soft archive, relevance retrieval, and direct/team/group chat context injection implemented; semantic/vector retrieval and final validation remain deferred).
 
 ---
 
