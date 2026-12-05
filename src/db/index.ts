@@ -465,7 +465,25 @@ export async function getInboxItemById(id: string) {
 export async function createInboxItem(data: schema.NewInboxItemV2) {
   const now = new Date().toISOString();
   const item = { ...data, createdAt: now };
-  await db.insert(schema.inboxItemsV2).values(item);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.inboxItemsV2).values(item);
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-inbox-${id}-created`,
+      eventType: 'inbox_item_new',
+      payloadJson: JSON.stringify({ inboxItemId: id, source: item.source }),
+      correlationId: id,
+      dedupeKey: `inbox-created:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return item;
 }
 
@@ -652,11 +670,40 @@ export async function updateApproval(id: string, data: Partial<schema.NewApprova
 
 export async function decideApproval(id: string, decision: 'approved' | 'rejected', decidedBy: string, note?: string) {
   const now = new Date().toISOString();
-  await db
-    .update(schema.approvalsV2)
-    .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-    .where(eq(schema.approvalsV2.id, id));
-  return getApprovalById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.approvalsV2)
+      .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
+      .where(eq(schema.approvalsV2.id, id)).returning();
+    if (!row) return null;
+    await tx.insert(schema.activityEvents).values({
+      id: `evt-approval-decision-${id}-${now}`,
+      agentId: null,
+      eventType: 'approval_decided',
+      zone: 'boardroom',
+      kind: 'approval',
+      summary: `تم اتخاذ قرار بشأن الموافقة: ${decision}`,
+      payloadJson: JSON.stringify({ approvalId: id, decisionStatus: decision, decidedBy, note: note ?? null }),
+      createdAt: now,
+    }).onConflictDoNothing();
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-approval-${id}-${now}`,
+      eventType: 'approval_decided',
+      payloadJson: JSON.stringify({ approvalId: id, decisionStatus: decision, decidedBy, note: note ?? null }),
+      correlationId: id,
+      dedupeKey: `approval-decision:${id}:${now}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+    return row;
+  });
+  return updated;
 }
 
 // ============================================
@@ -828,16 +875,38 @@ export async function claimBridgeJob(id: string) {
 
 export async function completeBridgeJob(id: string, resultData: Record<string, unknown> | null, error?: string | null) {
   const now = new Date().toISOString();
-  await db
-    .update(schema.bridgeJobsV2)
-    .set({
-      status: error ? 'failed' : 'done',
-      result: resultData ? JSON.stringify(resultData) : null,
-      error: error ?? null,
-      updatedAt: now,
-    })
-    .where(eq(schema.bridgeJobsV2.id, id));
-  return getBridgeJobById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [row] = await tx.update(schema.bridgeJobsV2)
+      .set({
+        status: error ? 'failed' : 'done',
+        result: resultData ? JSON.stringify(resultData) : null,
+        error: error ?? null,
+        updatedAt: now,
+      })
+      .where(eq(schema.bridgeJobsV2.id, id)).returning();
+    if (!row) return null;
+    if (row.type === 'erp_inject') {
+      const eventType = error ? 'order_failed' : 'order_injected';
+      await tx.insert(schema.runtimeEventsV2).values({
+        id: `runtime-bridge-result-${id}`,
+        eventType,
+        payloadJson: JSON.stringify({ bridgeJobId: id, result: resultData, error: error ?? null }),
+        correlationId: id,
+        dedupeKey: `bridge-result:${id}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
+    }
+    return row;
+  });
+  return updated;
 }
 
 // ============================================
