@@ -103,7 +103,7 @@ export function UnifiedChat({
   const [activeDiscussionId, setActiveDiscussionId] = useState<string | null>(null);
   const [channels, setChannels] = useState<ChatChannel[]>([]);
   const [showCreateChannel, setShowCreateChannel] = useState(false);
-  const [newChannelName, setNewChannelName] = useState(\"\");
+  const [newChannelName, setNewChannelName] = useState("");
   const [newChannelParticipants, setNewChannelParticipants] = useState<string[]>([]);
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
@@ -411,7 +411,7 @@ export function UnifiedChat({
   return (
     <Panel
       title="الدردشات"
-      subtitle={activeDiscussionId === "team" ? "الفريق" : agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "محادثة"}
+      subtitle={activeDiscussionId === "team" ? "الفريق" : activeChannel ? activeChannel.name || "قناة خاصة" : agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "محادثة"}
       icon="💬"
       bodyClassName="!p-0 flex min-h-0 flex-col h-full"
       actions={
