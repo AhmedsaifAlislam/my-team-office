@@ -1,7 +1,8 @@
 import type { Session } from '@/lib/auth/session';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { Permission, sessionHasAnyPermission } from '@/lib/auth/permissions';
-import { getAgentProjectIds, type MemoryV2 } from './service';
+import { getAgentProjectIds } from './service';
+import type { MemoryV2 } from '@/db/schema/memories';
 
 export interface MemoryActorContext {
   agentId: string;
