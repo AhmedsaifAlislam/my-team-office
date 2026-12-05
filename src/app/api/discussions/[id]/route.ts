@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { discussionMessages, discussions, agents } from '@/db/schema';
-import { eq, asc } from 'drizzle-orm';
+import { eq, asc, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
@@ -22,13 +22,12 @@ export async function GET(
       const canonicalAgentId = await requireCanonicalAgentId(session.userId);
       const [participation] = await db.select({ id: discussionMessages.id })
         .from(discussionMessages)
-        .where(eq(discussionMessages.discussionId, id))
+        .where(and(
+          eq(discussionMessages.discussionId, id),
+          eq(discussionMessages.agentId, canonicalAgentId),
+        ))
         .limit(1);
-      const isParticipant = discussion.initiatorId === canonicalAgentId ||
-        (participation && (await db.select({ id: discussionMessages.id })
-          .from(discussionMessages)
-          .where(eq(discussionMessages.agentId, canonicalAgentId))
-          .limit(1)).length > 0);
+      const isParticipant = discussion.initiatorId === canonicalAgentId || Boolean(participation);
       if (!isParticipant) return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
     }
 
