@@ -47,7 +47,7 @@ export async function GET(
       .from(discussionMessages)
       .leftJoin(agents, eq(discussionMessages.agentId, agents.id))
       .where(eq(discussionMessages.discussionId, id))
-      .orderBy(asc(discussionMessages.createdAt), asc(discussionMessages.id));
+      .orderBy(asc(discussionMessages.seq), asc(discussionMessages.createdAt), asc(discussionMessages.id));
 
     return NextResponse.json({ messages });
   } catch (error) {
