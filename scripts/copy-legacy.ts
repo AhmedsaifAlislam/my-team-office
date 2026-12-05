@@ -171,6 +171,7 @@ type LegacyRow = Record<string, unknown>;
 
 function localDatabasePath(value: string): string {
   if (value.startsWith('file://')) return fileURLToPath(new URL(value));
+  if (value.includes('://')) throw new Error('DATABASE_PATH must point to a local SQLite file, not a remote URL.');
   return resolve(process.cwd(), value.replace(/^file:/, ''));
 }
 
@@ -451,12 +452,20 @@ async function copyAgentsAndDesks(
 }
 
 export async function copyLegacyData(): Promise<Record<string, number>> {
-  const sourcePath = localDatabasePath(process.env.DATABASE_PATH || './data/office.db');
+  const configuredSourcePath = process.env.DATABASE_PATH?.trim();
+  const sourcePath = localDatabasePath(configuredSourcePath || './data/office.db');
   const targetUrl = process.env.DATABASE_URL || 'file:./data/office.db';
   const targetPath = targetLocalPath(targetUrl);
+  const remoteTarget = targetPath === null;
 
+  if (remoteTarget && process.env.NODE_ENV === 'production' && !configuredSourcePath) {
+    throw new Error('DATABASE_PATH must explicitly identify the legacy SQLite source for remote production data recovery.');
+  }
   if (!existsSync(sourcePath)) {
-    console.warn(`[db:copy] Legacy source database not found at ${sourcePath}; no legacy rows were copied.`);
+    if (configuredSourcePath) {
+      throw new Error(`Configured DATABASE_PATH does not exist: ${sourcePath}`);
+    }
+    console.warn(`[db:copy] Default legacy source database not found at ${sourcePath}; no legacy rows were copied.`);
     return {};
   }
 
