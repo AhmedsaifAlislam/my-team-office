@@ -211,6 +211,40 @@ function roleCodeForLegacy(row: LegacyRow, id: string, name: string): string {
   return 'CUSTOM_AGENT';
 }
 
+const AGENT_REFERENCE_COLUMNS = new Set([
+  'agent_id', 'assignee_id', 'initiator_id', 'user_id',
+  'created_by', 'decided_by', 'sender_id', 'actor',
+]);
+const AGENT_REFERENCE_ARRAY_COLUMNS = new Set(['participant_ids', 'proposed_by_agent_ids']);
+
+function canonicalizeAgentReference(value: string): string {
+  if (LEGACY_TO_CANONICAL[value]) return LEGACY_TO_CANONICAL[value];
+  if (value.startsWith('agent:')) {
+    const rawId = value.slice('agent:'.length);
+    const canonicalId = LEGACY_TO_CANONICAL[rawId];
+    return canonicalId ? `agent:${canonicalId}` : value;
+  }
+  return value;
+}
+
+function canonicalizeCopiedValue(column: string, value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (AGENT_REFERENCE_COLUMNS.has(column)) return canonicalizeAgentReference(value);
+  if (AGENT_REFERENCE_ARRAY_COLUMNS.has(column)) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return JSON.stringify(parsed.map((item) =>
+          typeof item === 'string' ? canonicalizeAgentReference(item) : item
+        ));
+      }
+    } catch {
+      // Preserve malformed legacy JSON exactly; it must not be silently discarded.
+    }
+  }
+  return value;
+}
+
 async function copyRows(
   sourceClient: ReturnType<typeof createClient>,
   targetClient: ReturnType<typeof createClient>,
@@ -233,7 +267,10 @@ async function copyRows(
   let copied = 0;
 
   for (const row of rows.rows) {
-    const args = spec.targetColumns.map((_, index) => (row as Record<string, unknown>)[`c${index}`] as never);
+    const args = spec.targetColumns.map((column, index) => canonicalizeCopiedValue(
+      column,
+      (row as Record<string, unknown>)[`c${index}`],
+    ) as never);
     const result = await targetClient.execute({ sql: insertSql, args });
     copied += result.rowsAffected;
   }
