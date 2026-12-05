@@ -416,7 +416,7 @@ async function enqueueAutonomousTick(): Promise<AgentJobV2[]> {
   const roleBasedIds = availableAgents
     .filter((agent) => ['ops_lead', 'elaraby_sys'].includes(agent.roleCode.toLowerCase()))
     .map((agent) => agent.id);
-  const staffIds = preferredIds.length > 0 ? preferredIds : roleBasedIds.slice(0, 2);
+  const staffIds = [...preferredIds, ...roleBasedIds.filter((id) => !preferredIds.includes(id))].slice(0, 2);
   for (const agentId of staffIds) {
     const job = await enqueueAgentJob({
       kind: 'autonomous_tick',
