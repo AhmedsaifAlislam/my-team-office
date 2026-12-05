@@ -738,7 +738,7 @@ const AUDIT_CHAIN_GENESIS = crypto
   .update('my-team-office:audit-chain:v1:genesis')
   .digest('hex');
 
-type AuditInput = Omit<schema.NewAuditLogV2, 'createdAt' | 'chainSequence' | 'previousHash' | 'entryHash'>;
+type AuditInput = Omit<schema.NewAuditLogV2, 'id' | 'createdAt' | 'chainSequence' | 'previousHash' | 'entryHash'> & { id?: string };
 
 function hashAuditEntry(entry: {
   id: string;
