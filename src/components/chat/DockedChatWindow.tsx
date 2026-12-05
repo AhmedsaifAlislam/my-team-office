@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Avatar, Input, Textarea } from "@/components/ui/DesignSystem";
 import { Led } from "@/components/ui/Pixel";
@@ -56,6 +57,7 @@ export function DockedChatWindow({
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isTyping, setIsTyping] = useState(false);
+  const router = useRouter();
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const discussionId = `disc-direct-${agent.id}`;
@@ -85,6 +87,28 @@ export function DockedChatWindow({
       });
 
     return () => { alive = false; };
+  }, [discussionId]);
+
+  // Keep the dock and full-page chat views synchronized for this discussion.
+  useEffect(() => {
+    const syncMessages = (event: Event) => {
+      const detail = (event as CustomEvent<{ discussionId?: string }>).detail;
+      if (detail?.discussionId !== discussionId) return;
+
+      fetch(`/api/discussions/${discussionId}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
+            ...message,
+            role: message.agentId === "saif-user" ? "user" : "assistant",
+          })));
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener("agent-discussion-updated", syncMessages);
+    return () => window.removeEventListener("agent-discussion-updated", syncMessages);
   }, [discussionId]);
 
   // Auto-scroll
@@ -118,6 +142,11 @@ export function DockedChatWindow({
 
         if (!res.ok) {
           const err = await res.json().catch(() => ({}));
+          console.error("[chat:dock] Agent chat request failed", {
+            status: res.status,
+            error: err?.error,
+            details: err?.details,
+          });
           throw new Error(err?.error || 'فشل في الرد');
         }
 
@@ -147,6 +176,9 @@ export function DockedChatWindow({
         });
 
         setError(null);
+        window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
+          detail: { discussionId },
+        }));
       } finally {
         clearTimeout(timeoutId);
       }
@@ -194,7 +226,7 @@ export function DockedChatWindow({
   return (
     <div
       onClick={handleClick}
-      className="w-80 max-h-[500px] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
+      className="w-[min(20rem,calc(100vw-2rem))] max-h-[min(500px,calc(100dvh-7rem))] bg-bg-secondary border border-border-primary rounded-xl shadow-xl backdrop-blur-md flex flex-col"
       style={{ zIndex }}
     >
       {/* Header */}
@@ -205,6 +237,16 @@ export function DockedChatWindow({
           <p className="text-[9px] text-ink-400 truncate">{agent.roleTitle}</p>
         </div>
         <Led tone={agent.status === "working" ? "green" : agent.status === "waiting" ? "amber" : "idle"} />
+        <button
+          type="button"
+          onClick={(event) => {
+            event.stopPropagation();
+            router.push(`/chat?agent=${encodeURIComponent(agent.id)}`);
+          }}
+          className="rounded-md border border-border-primary px-2 py-1 text-[9px] text-fg-secondary hover:bg-bg-hover whitespace-nowrap"
+        >
+          فتح كاملة
+        </button>
         <button
           onClick={(e) => { e.stopPropagation(); onMinimize(); }}
           className="w-6 h-6 rounded-full hover:bg-ink-700 flex items-center justify-center text-ink-400 hover:text-ink-100"

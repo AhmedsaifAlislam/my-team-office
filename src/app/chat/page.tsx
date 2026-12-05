@@ -68,7 +68,7 @@ function ChatInner() {
 
   if (!state) {
     return (
-      <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-bg-primary text-fg-primary p-4">
+      <main className="flex min-h-[calc(100dvh-12rem)] flex-col items-center justify-center gap-4 bg-bg-primary text-fg-primary p-4">
         <div className="flex items-center gap-3">
           <div className="grid h-10 w-10 place-items-center rounded-xl border border-brand-secondary/30 bg-brand-secondary/10">
             <span className="font-sans text-sm font-black text-brand-secondary tracking-tight">MT</span>
@@ -92,7 +92,7 @@ function ChatInner() {
   const newInbox = state.inbox.filter((i) => i.status === "new").length;
 
   return (
-    <main className="mx-auto flex min-h-screen w-full max-w-full flex-col gap-0 px-4 py-4 bg-bg-primary text-fg-primary">
+    <main className="mx-auto flex h-full min-h-0 w-full max-w-full flex-col gap-0 px-4 py-4 bg-bg-primary text-fg-primary">
       {/* Header */}
       <header className="flex items-center justify-between gap-4 px-4 py-4 border-b border-border-primary bg-bg-secondary/50 backdrop-blur">
         <div className="flex items-center gap-3">

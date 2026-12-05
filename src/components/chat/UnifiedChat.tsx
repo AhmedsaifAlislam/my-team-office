@@ -179,6 +179,30 @@ export function UnifiedChat({
     return () => { alive = false; };
   }, [activeDiscussionId, discussions, agents]);
 
+  // Refresh the active conversation when its docked window sends a message.
+  useEffect(() => {
+    const syncMessages = (event: Event) => {
+      const detail = (event as CustomEvent<{ discussionId?: string }>).detail;
+      if (!activeDiscussionId || detail?.discussionId !== activeDiscussionId || activeDiscussionId === "team") return;
+
+      fetch(`/api/discussions/${activeDiscussionId}`, { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((data) => {
+          if (!data) return;
+          const nextMessages = (data.messages ?? []).map((message: DiscussionMessage) => ({
+            ...message,
+            role: message.agentId === "saif-user" ? "user" : "assistant",
+          }));
+          setMessages(nextMessages);
+          setDiscussions((previous) => new Map(previous).set(activeDiscussionId, nextMessages));
+        })
+        .catch(() => undefined);
+    };
+
+    window.addEventListener("agent-discussion-updated", syncMessages);
+    return () => window.removeEventListener("agent-discussion-updated", syncMessages);
+  }, [activeDiscussionId]);
+
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -245,6 +269,11 @@ export function UnifiedChat({
         });
 
         await onChanged();
+        if (activeDiscussionId !== "team") {
+          window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
+            detail: { discussionId: activeDiscussionId },
+          }));
+        }
       } finally {
         clearTimeout(timeoutId);
       }

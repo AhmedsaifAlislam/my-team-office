@@ -468,7 +468,10 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
             const visible = zoneFilter === 'all' || agent.zone === zoneFilter;
             if (!visible) return null;
 
-            const pos = getAgentIsoPosition(agent, idx);
+            const zoneIndex = agents
+              .filter((candidate) => candidate.zone === agent.zone)
+              .findIndex((candidate) => candidate.id === agent.id);
+            const pos = getAgentIsoPosition(agent, zoneIndex >= 0 ? zoneIndex : idx);
             const accent = AGENT_ACCENTS[agent.roleCode] ?? {
               ring: '#38bdf8',
               fill: '#0284c7',
@@ -481,6 +484,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                 transform={`translate(${pos.x}, ${pos.y})`}
                 onClick={() => setSelectedAgentId(agent.id)}
                 className="cursor-pointer"
+                style={{ transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)" }}
               >
                 {isSelected && (
                   <circle
