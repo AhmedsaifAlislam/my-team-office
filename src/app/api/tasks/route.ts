@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
@@ -33,7 +34,7 @@ function normalizeDueAt(value: unknown): string | null | undefined {
   return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
-export async function GET(req: NextRequest) {
+async function getTasks(req: NextRequest) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
@@ -89,7 +90,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function postTask(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_CREATE_TASKS);
   if (!auth.authorized) return auth.response!;
 
@@ -201,3 +202,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });
   }
 }
+
+export const GET = withApiMetrics(getTasks);
+export const POST = withApiMetrics(postTask);
