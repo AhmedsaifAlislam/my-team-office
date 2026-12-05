@@ -76,11 +76,12 @@ export async function PATCH(req: Request) {
         let slotIndex = 0;
         let slotX = 50;
         let slotY = 160;
-        while (existingDesks.some((item) => Math.abs(item.x - slotX) < 60 && Math.abs(item.y - slotY) < 42)) {
+        while (slotIndex < 15 && existingDesks.some((item) => Math.abs(item.x - slotX) < 60 && Math.abs(item.y - slotY) < 42)) {
           slotIndex += 1;
           slotX = 50 + (slotIndex % 3) * 70;
           slotY = 160 + Math.floor(slotIndex / 3) * 42;
         }
+        if (slotIndex >= 15) return { error: 'تم الوصول إلى السعة الحالية للمكتب (15 مكتبًا)', status: 409 };
         await tx.insert(desks).values({
           id: generateId('desk'),
           label: `DESK-${String(existingDesks.length + 1).padStart(2, '0')}`,
