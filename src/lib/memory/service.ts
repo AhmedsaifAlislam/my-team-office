@@ -132,7 +132,7 @@ export async function createMemoryRecord(draft: MemoryDraft) {
     await tx.insert(memoriesV2).values(memory);
     await tx.insert(auditLogV2).values({
       id: generateId('audit'),
-      actor: draft.agentId,
+      actor: String(draft.provenance.createdBy ?? draft.agentId),
       action: 'memory_created',
       target: memory.id,
       details: JSON.stringify({ scope: draft.scope, kind: draft.kind, source: draft.source }),
