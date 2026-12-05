@@ -129,6 +129,8 @@ export function DockedChatWindow({
     setText("");
     setIsTyping(true);
     const optimisticId = "local-" + Date.now();
+    const clientMessageId = retryRequest?.message === message ? retryRequest.id : crypto.randomUUID();
+    setRetryRequest({ message, id: clientMessageId });
     const optimisticMessage: DiscussionMessage = {
       id: optimisticId,
       discussionId,
