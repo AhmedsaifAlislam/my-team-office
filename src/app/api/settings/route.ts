@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getBridgeToken, getSetting, setSetting } from "@/db";
 import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
