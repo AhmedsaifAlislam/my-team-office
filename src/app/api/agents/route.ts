@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import { asc, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { generateId } from '@/lib/utils';
+import { filterCanonicalAgentRows, LEGACY_TO_CANONICAL } from '@/lib/auth/identity-maps';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
@@ -16,12 +17,21 @@ async function getAgents(req: Request) {
       .from(agents)
       .where(ne(agents.id, 'saif-user'))
       .orderBy(asc(agents.createdAt));
+    const visibleAgents = filterCanonicalAgentRows(allAgents);
+    const visibleAgentIds = new Set(visibleAgents.map((agent) => agent.id));
     const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
+    const seenDeskAgents = new Set<string>();
+    const visibleDesks = allDesks.flatMap((desk) => {
+      const canonicalId = LEGACY_TO_CANONICAL[desk.agentId] ?? desk.agentId;
+      if (!visibleAgentIds.has(canonicalId) || seenDeskAgents.has(canonicalId)) return [];
+      seenDeskAgents.add(canonicalId);
+      return [{ ...desk, agentId: canonicalId }];
+    });
 
     return NextResponse.json({
-      agents: allAgents,
-      desks: allDesks,
-      totalDesks: allDesks.length,
+      agents: visibleAgents,
+      desks: visibleDesks,
+      totalDesks: visibleDesks.length,
     });
   } catch (error) {
     return NextResponse.json(
