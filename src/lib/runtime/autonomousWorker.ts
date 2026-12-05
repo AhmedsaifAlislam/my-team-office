@@ -447,6 +447,13 @@ async function reconcileAssignedTasks(): Promise<void> {
     assignmentVersion: tasksV2.assignmentVersion,
   }).from(tasksV2).where(inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS'])).limit(100);
 
+  const deadJobs = await db.select().from(agentJobsV2)
+    .where(and(eq(agentJobsV2.kind, 'task_execution'), eq(agentJobsV2.status, 'dead')))
+    .limit(100);
+  for (const deadJob of deadJobs) {
+    await handleDeadJob(deadJob, deadJob.lastError ?? 'Maximum retry attempts exhausted');
+  }
+
   for (const task of assigned) {
     if (!task.assigneeId) continue;
     const [assignee] = await db.select({ id: agents.id }).from(agents)
