@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
@@ -25,7 +25,7 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
@@ -53,12 +53,12 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = await resolveWindowUserId(auth.session!);
     const body = await req.json().catch(() => ({})) as any;
 
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
@@ -113,12 +113,12 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = await resolveWindowUserId(auth.session!);
     const result = await db
       .delete(windowsV2)
       .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))
