@@ -132,14 +132,12 @@ export async function POST(req: Request) {
 
       let replyText = '';
       let degraded = false;
-      let modelUsed = 'fallback';
 
       try {
         const result = await generateForAgent(member, [
           { role: 'user', content: clipText(priorContext, 3000) },
         ]);
         replyText = cleanReply(result.content, { maxChars: 1200 });
-        modelUsed = result.modelUsed;
         degraded = Boolean(result.degraded) || isDegenerateReply(replyText, priorContext);
       } catch (error) {
         console.error(`[discussions] member ${member.id} failed`, error);
