@@ -18,13 +18,15 @@ export async function POST(
   }
 
   const { id } = await params;
-  const job = await claimBridgeJob(id);
-  if (!job) {
+  const claim = await claimBridgeJob(id, req.headers.get('x-extension-id') || 'bridge');
+  if (!claim) {
     return NextResponse.json(
       { ok: false, error: "ALREADY_CLAIMED_OR_NOT_FOUND" },
       { status: 409 },
     );
   }
 
-  return NextResponse.json({ ok: true, job });
+  const { job, claimToken } = claim;
+  const { claimTokenHash: _claimTokenHash, ...publicJob } = job;
+  return NextResponse.json({ ok: true, job: publicJob, claimToken, claimExpiresAt: job.claimExpiresAt });
 }
