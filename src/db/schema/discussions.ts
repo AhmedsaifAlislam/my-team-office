@@ -20,9 +20,8 @@ export const discussionMessages = sqliteTable('discussion_messages_v2', {
   discussionId: text('discussion_id')
     .notNull()
     .references(() => discussions.id, { onDelete: 'cascade' }),
-  agentId: text('agent_id')
-    .notNull()
-    .references(() => agents.id, { onDelete: 'cascade' }),
+  // Null for human/owner messages; role identifies the actor type.
+  agentId: text('agent_id').references(() => agents.id, { onDelete: 'cascade' }),
   replyToMessageId: text('reply_to_message_id'),
   role: text('role').notNull().default('agent'),
   phase: text('phase').notNull(),
