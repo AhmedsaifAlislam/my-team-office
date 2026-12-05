@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, max } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, discussions, discussionMessages as messages, activityEvents, channelsV2, messagesV2 } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
@@ -226,19 +226,7 @@ export async function POST(
       .limit(12);
     const historyRows = [...recentRows].reverse();
 
-    const userMessageId = `msg-u-${Date.now()}`;
-    await db.insert(messages).values({
-      id: userMessageId,
-      discussionId: activeDiscussionId,
-      agentId: actorAgentId,
-      role: actorRole,
-      replyToMessageId: null,
-      phase: 'proposal',
-      stance: 'proposal',
-      content: cleanText,
-      risksFound: '[]',
-      createdAt: now,
-    });
+    const userMessageId = generateId('msg');
 
     const conversation = [
       ...historyRows.slice(-8).map((m) => ({
@@ -274,35 +262,61 @@ export async function POST(
     }
 
     const replyTime = new Date().toISOString();
-    const assistantMessageId = `msg-a-${Date.now() + 1}`;
+    const assistantMessageId = generateId('msg');
+    const persisted = await db.transaction(async (tx) => {
+      const sequenceResult = await tx.select({ maxSeq: max(messages.seq) })
+        .from(messages)
+        .where(eq(messages.discussionId, activeDiscussionId));
+      const humanSeq = (sequenceResult[0]?.maxSeq ?? 0) + 1;
+      const assistantSeq = humanSeq + 1;
 
-    await db.insert(messages).values({
-      id: assistantMessageId,
-      discussionId: activeDiscussionId,
-      agentId: agent.id,
-      role: 'assistant',
-      replyToMessageId: userMessageId,
-      phase: 'proposal',
-      stance: 'analysis',
-      content: replyContent,
-      risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
-      createdAt: replyTime,
-    });
-
-    await db.insert(activityEvents).values({
-      id: `evt-${Date.now() + 2}`,
-      agentId: agent.id,
-      eventType: 'message_posted',
-      zone: agent.zone,
-      summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
-      payloadJson: JSON.stringify({
+      const [human] = await tx.insert(messages).values({
+        id: userMessageId,
         discussionId: activeDiscussionId,
-        modelUsed: aiReply.modelUsed,
-        usedFallback: aiReply.usedFallback,
-        degraded,
-        reason: reason ?? null,
-      }),
-      createdAt: replyTime,
+        agentId: actorAgentId,
+        role: actorRole,
+        seq: humanSeq,
+        replyToMessageId: null,
+        phase: 'proposal',
+        stance: 'proposal',
+        content: cleanText,
+        risksFound: '[]',
+        createdAt: now,
+      }).returning();
+
+      const [assistant] = await tx.insert(messages).values({
+        id: assistantMessageId,
+        discussionId: activeDiscussionId,
+        agentId: agent.id,
+        role: 'assistant',
+        seq: assistantSeq,
+        replyToMessageId: userMessageId,
+        phase: 'proposal',
+        stance: 'analysis',
+        content: replyContent,
+        risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        createdAt: replyTime,
+      }).returning();
+
+      await tx.update(discussions).set({ updatedAt: replyTime }).where(eq(discussions.id, activeDiscussionId));
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: agent.id,
+        eventType: 'message_posted',
+        zone: agent.zone,
+        summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
+        payloadJson: JSON.stringify({
+          discussionId: activeDiscussionId,
+          userMessageId,
+          assistantMessageId,
+          modelUsed: aiReply.modelUsed,
+          usedFallback: aiReply.usedFallback,
+          degraded,
+          reason: reason ?? null,
+        }),
+        createdAt: replyTime,
+      });
+      return { human, assistant };
     });
 
     return NextResponse.json({
@@ -314,7 +328,7 @@ export async function POST(
         agentId: actorAgentId,
         role: actorRole,
         content: cleanText,
-        seq: 0,
+        seq: persisted.human.seq,
         createdAt: now,
       },
       agent: {
@@ -323,7 +337,7 @@ export async function POST(
         agentId: agent.id,
         role: 'assistant',
         content: replyContent,
-        seq: 0,
+        seq: persisted.assistant.seq,
         createdAt: replyTime,
         agentName: agent.name,
         agentColor: agent.color,
