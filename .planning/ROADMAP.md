@@ -275,7 +275,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (PR #19 adds persistent hashed-key login throttling/lockout, fresh DB-backed permission checks, canonical window ownership, agent-scoped activity feeds, native SQLite capability grants, and scoped capability enforcement across agent-facing chat/discussion, task, memory, proposal/approval, window, inbox, ERP injection, Bridge job, and manual runtime API boundaries. The autonomous worker's internal tool-execution boundary, generic risk-based approval broker, tamper-evident execution audit, complete route/action inventory, and broker-level SSRF/path/resource controls remain open. Migrations 0011–0012 are authored but not executed; proxy-header trust, rate-limit concurrency, deployment grant provisioning, and final validation remain deferred).
+**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (PR #19 adds persistent hashed-key login throttling/lockout, fresh DB-backed permission checks, canonical window ownership, agent-scoped activity feeds, native SQLite capability grants, and scoped capability enforcement across agent-facing chat/discussion, task, memory, proposal/approval, window, inbox, ERP injection, Bridge job, and manual runtime API boundaries. The autonomous worker's internal tool-execution boundary, generic risk-based approval broker, tamper-evident execution audit, complete route/action inventory, and broker-level SSRF/path/resource controls remain open. Migrations 0011–0012 are authored but not executed; proxy-header trust, rate-limit concurrency, deployment grant provisioning, capability grant-management UI, and final validation remain deferred).
 
 ---
 
@@ -396,6 +396,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-052 | Bridge result callback could complete any job ID repeatedly without requiring claimed state | 8 | Fixed: result callback requires explicit Bridge capability and claimed state; DB completion is conditional on `status='claimed'` and returns conflict on duplicate completion |
 | F-053 | Approval endpoint coerced malformed decisions to rejection and allowed repeat decisions | 8 | Fixed: strict approved/rejected input validation; approval transitions are pending-only with conditional update and one durable event |
 | F-054 | Task creation treated an async manager-permission Promise as a truthy boolean, potentially bypassing assignee restrictions | 8 | Fixed: await `canManageAllTasks` before assignment authorization; validation deferred |
+| F-055 | Capability grants have server APIs but no owner-facing management UI or deployment bootstrap flow | 8, 9 | API foundation is in PR #19; add UI/runbook and an explicit least-privilege provisioning procedure before enabling agent capabilities in a deployed environment |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
