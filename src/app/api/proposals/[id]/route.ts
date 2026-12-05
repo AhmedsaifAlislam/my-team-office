@@ -3,14 +3,14 @@ import { db } from '@/db';
 import { proposals, activityEvents, runtimeEventsV2 } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { createTask } from '@/db';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { generateId } from '@/lib/utils';
 
 export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
 
   try {
