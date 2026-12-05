@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
 
   try {
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.read', 'memory/private'))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const requestedAgentId = req.nextUrl.searchParams.get("agentId");
     const requested = Number(req.nextUrl.searchParams.get("limit") || 12);
     const limit = Number.isFinite(requested) ? Math.min(50, Math.max(1, requested)) : 12;
