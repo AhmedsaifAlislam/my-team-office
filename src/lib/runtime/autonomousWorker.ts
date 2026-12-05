@@ -311,7 +311,7 @@ async function handleTaskAssigned(event: AutonomousEvent): Promise<void> {
         eventType: 'task_execution_started',
         zone: 'desk',
         kind: 'task_execution',
-        summary: `بدأ ${task.title} تنفيذ المهمة: ${task.title}`,
+        summary: `بدأ الموظف ${assigneeId} تنفيذ المهمة: ${task.title}`,
         payloadJson: JSON.stringify({ taskId, assigneeId, assignmentVersion, runtimeEventId: event.id ?? null }),
         riskLevel: 'low',
         correlationId: event.id ?? taskId,
