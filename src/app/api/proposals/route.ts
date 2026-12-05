@@ -83,7 +83,7 @@ export async function POST(req: Request) {
 }
 
 export async function PATCH(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
 
   try {
