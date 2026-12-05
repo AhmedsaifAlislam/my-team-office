@@ -518,7 +518,7 @@ async function copyCanonicalDesks(
       console.warn(`[db:copy] Skipping desk ${id}: canonical agent ${agentId} is missing.`);
       continue;
     }
-    const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1', args: [agentId] });
+    const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id IN (?, ?) LIMIT 1', args: [agentId, sourceAgentId] });
     if (existing.rows.length) continue;
 
     const position = await allocateDeskPosition(
@@ -597,8 +597,8 @@ async function copyAgentsAndDesks(
 
     if (existingTarget.has('desks_v2')) {
       const currentDesk = await targetClient.execute({
-        sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1',
-        args: [canonicalId],
+        sql: 'SELECT id FROM desks_v2 WHERE agent_id IN (?, ?) LIMIT 1',
+        args: [canonicalId, id],
       });
       if (currentDesk.rows.length) continue;
 
