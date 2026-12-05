@@ -2,9 +2,10 @@ import { NextResponse } from 'next/server';
 import { asc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
-import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
+import { getAgentWindowRegistry } from '@/components/agent/windowRegistry';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -63,6 +64,7 @@ export async function PUT(req: Request, context: { params: Promise<{ id: string 
     const seen = new Set<string>();
     for (const item of input) {
       if (!item || typeof item.windowId !== 'string' || !/^[a-z0-9-]{1,80}$/i.test(item.windowId) ||
+          !getAgentWindowRegistry().some((definition) => definition.id === item.windowId) ||
           seen.has(item.windowId) || typeof item.visible !== 'boolean' ||
           typeof item.collapsed !== 'boolean' || !Number.isInteger(item.order) || item.order < 0 || item.order > 100) {
         return NextResponse.json({ ok: false, error: 'إحدى إعدادات النوافذ غير صالحة' }, { status: 400 });
