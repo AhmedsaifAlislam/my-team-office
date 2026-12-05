@@ -46,20 +46,31 @@ export function ChatPanel({
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    api
-      .messages(channelId)
-      .then((data) => {
-        if (alive) setMessages(data.messages);
-      })
-      .catch(() => {
-        if (alive) setMessages([]);
-      })
-      .finally(() => {
-        if (alive) setLoading(false);
-      });
-    return () => {
-      alive = false;
+    const loadMessages = async () => {
+      if (channelId === "team") {
+        const data = await api.messages("team");
+        return data.messages;
+      }
+      const agentId = channelId.slice("dm:".length);
+      const response = await fetch(`/api/discussions/${encodeURIComponent(`disc-direct-${agentId}`)}`, { cache: "no-store" });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(data.error || "تعذر تحميل المحادثة");
+      return (data.messages ?? []).map((message: any): Message => ({
+        id: message.id,
+        channelId,
+        senderType: message.role === "system" ? "system" : message.role === "assistant" || message.role === "agent" ? "agent" : "human",
+        senderId: message.agentId ?? null,
+        content: message.content,
+        meta: null,
+        createdAt: message.createdAt,
+      }));
     };
+
+    loadMessages()
+      .then((data) => { if (alive) setMessages(data); })
+      .catch(() => { if (alive) setMessages([]); })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
   }, [channelId, refreshToken]);
 
   useEffect(() => {
@@ -81,19 +92,30 @@ export function ChatPanel({
       const timeoutId = setTimeout(() => controller.abort(), 15000);
 
       try {
+        const isTeamChannel = channelId === "team";
         const result = await api.chat(
           {
             agentId: targetAgentId,
-            channelId,
+            ...(isTeamChannel ? { channelId: "team" } : {}),
             message,
           },
           controller.signal,
         );
 
+        const toMessage = (item: typeof result.human, fallbackType: Message["senderType"]): Message => ({
+          id: item.id,
+          channelId: isTeamChannel ? "team" : channelId,
+          senderType: item.senderType ?? (item.role === "system" ? "system" : item.role === "assistant" || item.role === "agent" ? "agent" : fallbackType),
+          senderId: item.senderId ?? item.agentId ?? null,
+          content: item.content,
+          meta: null,
+          createdAt: item.createdAt,
+        });
+        const additions = [toMessage(result.human, "human"), toMessage(result.agent, "agent")];
         setMessages((prev) => {
-          const ids = new Set(prev.map((m) => m.id));
-          const toAdd = [result.human, result.agent].filter((m) => !ids.has(m.id));
-          return toAdd.length ? [...prev, ...toAdd] : prev;
+          const ids = new Set(prev.map((item) => item.id));
+          const fresh = additions.filter((item) => !ids.has(item.id));
+          return fresh.length ? [...prev, ...fresh] : prev;
         });
         await onChanged();
       } finally {
