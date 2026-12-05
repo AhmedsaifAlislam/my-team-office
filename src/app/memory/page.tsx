@@ -52,6 +52,13 @@ const KIND_LABELS: Record<MemoryKind, string> = {
 export default function MemoryPage() {
   const [memories, setMemories] = useState<Memory[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
+  const [isOwner, setIsOwner] = useState(false);
+  const [canManageShared, setCanManageShared] = useState(false);
+  const [projectIds, setProjectIds] = useState<string[]>([]);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingContent, setEditingContent] = useState('');
+  const [editingTags, setEditingTags] = useState('');
+  const [editingImportance, setEditingImportance] = useState(5);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -82,6 +89,9 @@ export default function MemoryPage() {
       if (!memoryResponse.ok || memoryData.ok === false) throw new Error(memoryData.error || 'تعذر تحميل الذاكرة');
       setMemories(memoryData.memories ?? []);
       setRetrievalContext(memoryData.context ?? '');
+      setIsOwner(Boolean(memoryData.isOwner));
+      setCanManageShared(Boolean(memoryData.canManageShared));
+      setProjectIds(memoryData.projectIds ?? []);
       if (agentResponse.ok) {
         const agentData = await agentResponse.json().catch(() => ({}));
         setAgents(agentData.agents ?? []);
@@ -146,6 +156,33 @@ export default function MemoryPage() {
       setError(err instanceof Error ? err.message : 'تعذر أرشفة الذاكرة');
     }
   };
+  const beginEdit = (memory: Memory) => {
+    setEditingId(memory.id);
+    setEditingContent(memory.content);
+    setEditingTags(memory.tags.join(', '));
+    setEditingImportance(memory.importance);
+  };
+
+  const saveEdit = async (id: string) => {
+    try {
+      const response = await fetch(`/api/memories/${encodeURIComponent(id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          content: editingContent,
+          tags: editingTags.split(',').map((tag) => tag.trim()).filter(Boolean),
+          importance: editingImportance,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحديث الذاكرة');
+      setEditingId(null);
+      await load(query);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحديث الذاكرة');
+    }
+  };
+
 
   return (
     <main dir="rtl" className="mx-auto w-full max-w-7xl space-y-5 p-4 md:p-6">
@@ -167,8 +204,8 @@ export default function MemoryPage() {
               النطاق
               <select value={scope} onChange={(event) => setScope(event.target.value as MemoryScope)} className="input w-full">
                 <option value="agent_private">ذاكرة خاصة بالموظف</option>
-                <option value="team_shared">معرفة مشتركة للفريق</option>
-                <option value="project">ذاكرة مشروع</option>
+                {canManageShared && <option value="team_shared">معرفة مشتركة للفريق</option>}
+                {(canManageShared || projectIds.length > 0) && <option value="project">ذاكرة مشروع</option>}
               </select>
             </label>
             <label className="space-y-1 text-xs text-fg-secondary">
@@ -181,13 +218,15 @@ export default function MemoryPage() {
               الأهمية: {importance}/10
               <input type="range" min={1} max={10} value={importance} onChange={(event) => setImportance(Number(event.target.value))} className="w-full" />
             </label>
-            <label className="space-y-1 text-xs text-fg-secondary">
-              الموظف المالك (للمالك فقط)
-              <select value={agentId} onChange={(event) => setAgentId(event.target.value)} className="input w-full">
-                <option value="">الموظف الحالي / الافتراضي</option>
-                {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} — {agent.roleTitle}</option>)}
-              </select>
-            </label>
+            {isOwner && scope === 'agent_private' && (
+              <label className="space-y-1 text-xs text-fg-secondary">
+                الموظف المالك
+                <select value={agentId} onChange={(event) => setAgentId(event.target.value)} className="input w-full">
+                  <option value="">الموظف الافتراضي</option>
+                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} — {agent.roleTitle}</option>)}
+                </select>
+              </label>
+            )}
             {scope === 'project' && (
               <label className="space-y-1 text-xs text-fg-secondary">
                 معرف المشروع
@@ -249,13 +288,32 @@ export default function MemoryPage() {
                     </div>
                     <span className="text-[10px] text-fg-tertiary">{new Date(memory.createdAt).toLocaleDateString('ar-EG')}</span>
                   </div>
-                  <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg-primary">{memory.content}</p>
+                  {editingId === memory.id ? (
+                    <div className="space-y-2">
+                      <textarea value={editingContent} onChange={(event) => setEditingContent(event.target.value)} rows={4} className="input w-full" />
+                      <input value={editingTags} onChange={(event) => setEditingTags(event.target.value)} className="input w-full" placeholder="وسوم مفصولة بفواصل" />
+                      <label className="flex items-center gap-2 text-xs text-fg-secondary">
+                        الأهمية
+                        <input type="range" min={1} max={10} value={editingImportance} onChange={(event) => setEditingImportance(Number(event.target.value))} />
+                        {editingImportance}/10
+                      </label>
+                      <div className="flex gap-2">
+                        <Button size="xs" onClick={() => void saveEdit(memory.id)}>حفظ التعديل</Button>
+                        <Button size="xs" variant="secondary" onClick={() => setEditingId(null)}>إلغاء</Button>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="whitespace-pre-wrap break-words text-sm leading-6 text-fg-primary">{memory.content}</p>
+                  )}
                   <div className="flex flex-wrap gap-1">
                     {memory.tags.map((tag) => <span key={tag} className="rounded-md bg-bg-tertiary px-2 py-1 text-[10px] text-fg-tertiary">#{tag}</span>)}
                   </div>
                   <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border-primary pt-2 text-[10px] text-fg-tertiary">
                     <span>المصدر: {memory.source} · مرات الاسترجاع: {memory.accessCount}</span>
-                    <Button size="xs" variant="ghost" onClick={() => void archiveMemory(memory.id)}>أرشفة</Button>
+                    <div className="flex gap-2">
+                      <Button size="xs" variant="ghost" onClick={() => beginEdit(memory)}>تعديل</Button>
+                      <Button size="xs" variant="ghost" onClick={() => void archiveMemory(memory.id)}>أرشفة</Button>
+                    </div>
                   </div>
                 </CardContent>
               </Card>
