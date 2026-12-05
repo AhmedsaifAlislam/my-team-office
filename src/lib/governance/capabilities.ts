@@ -13,6 +13,7 @@ export const AGENT_CAPABILITIES = [
   'proposals.approve',
   'bridge.jobs.read',
   'bridge.jobs.write',
+  'inbox.write',
   'network.http',
   'filesystem.read',
   'filesystem.write',
@@ -49,4 +50,20 @@ export async function authorizeAgentCapability(input: {
   return grant
     ? { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' }
     : { allowed: false, reason: 'CAPABILITY_NOT_GRANTED' };
+}
+
+/** Role permission checks remain necessary; this adds a second, explicit
+ * capability gate for agent-originated actions. Owners/system principals use
+ * the existing administrative permission model. */
+export async function hasSessionCapability(
+  session: { userType: string; userId: string },
+  capability: AgentCapability,
+  resource: string,
+): Promise<boolean> {
+  if (session.userType === 'owner' || session.userType === 'system') return true;
+  if (session.userType !== 'agent') return false;
+  const { requireCanonicalAgentId } = await import('@/lib/auth/identity');
+  const agentId = await requireCanonicalAgentId(session.userId);
+  const decision = await authorizeAgentCapability({ agentId, capability, resource });
+  return decision.allowed;
 }
