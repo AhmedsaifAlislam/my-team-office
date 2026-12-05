@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
@@ -193,6 +192,30 @@ export async function PATCH(
         }),
         createdAt: now,
       });
+      const runtimeEventType = rows[0].status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: runtimeEventType,
+        payloadJson: JSON.stringify({
+          taskId: rows[0].id,
+          title: rows[0].title,
+          assigneeId: rows[0].assigneeId,
+          previousStatus: current.status,
+          status: rows[0].status,
+          priority: rows[0].priority,
+        }),
+        correlationId: rows[0].id,
+        dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return rows[0];
     });
 
@@ -200,15 +223,6 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
-    const runtimeEventType = updated.status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
-    void emitAutonomousEvent(runtimeEventType, {
-      taskId: updated.id,
-      title: updated.title,
-      assigneeId: updated.assigneeId,
-      previousStatus: current.status,
-      status: updated.status,
-      priority: updated.priority,
-    }, updated.id, `task-change:${updated.id}:${updated.updatedAt}`).catch((error) => console.error('[tasks] Failed to enqueue task change event:', error));
     return NextResponse.json({ ok: true, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
