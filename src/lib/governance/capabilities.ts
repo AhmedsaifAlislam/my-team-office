@@ -24,6 +24,8 @@ export const AGENT_CAPABILITIES = [
   'inbox.write',
   'windows.manage',
   'windows.read',
+  'agents.manage',
+  'settings.manage',
   'network.http',
   'filesystem.read',
   'filesystem.write',
