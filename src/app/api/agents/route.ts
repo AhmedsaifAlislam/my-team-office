@@ -58,10 +58,13 @@ export async function POST(req: Request) {
     let slotIndex = 0;
     let x = 50;
     let y = 160;
-    while (existingDesks.some((desk) => Math.abs(desk.x - x) < 60 && Math.abs(desk.y - y) < 42)) {
+    while (slotIndex < 15 && existingDesks.some((desk) => Math.abs(desk.x - x) < 60 && Math.abs(desk.y - y) < 42)) {
       slotIndex += 1;
       x = 50 + (slotIndex % 3) * 70;
       y = 160 + Math.floor(slotIndex / 3) * 42;
+    }
+    if (slotIndex >= 15) {
+      return NextResponse.json({ error: 'تم الوصول إلى السعة الحالية للمكتب (15 مكتبًا)' }, { status: 409 });
     }
     const now = new Date().toISOString();
     const agentId = generateId('agent');
