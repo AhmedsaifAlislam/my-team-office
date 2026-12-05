@@ -672,10 +672,12 @@ export async function decideApproval(id: string, decision: 'approved' | 'rejecte
   const updated = await db.transaction(async (tx) => {
     const [current] = await tx.select().from(schema.approvalsV2)
       .where(eq(schema.approvalsV2.id, id)).limit(1);
-    if (!current) return false;
-    await tx.update(schema.approvalsV2)
+    if (!current || current.status !== 'pending') return false;
+    const [row] = await tx.update(schema.approvalsV2)
       .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-      .where(eq(schema.approvalsV2.id, id));
+      .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')))
+      .returning({ id: schema.approvalsV2.id });
+    if (!row) return false;
     await tx.insert(schema.runtimeEventsV2).values({
       id: `runtime-approval-${id}-${decision}`,
       eventType: 'approval_decided',
