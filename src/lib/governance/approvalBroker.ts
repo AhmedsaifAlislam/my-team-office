@@ -1,4 +1,4 @@
-import { decideApproval } from "@/db";
+import { decideApproval, expireApproval } from "@/db";
 import { hasSessionCapability, type AgentCapability } from "@/lib/governance/capabilities";
 
 type ApprovalRecord = {
@@ -6,6 +6,9 @@ type ApprovalRecord = {
   type: string;
   orderId: string | null;
   status: string;
+  risk: string;
+  createdAt: string;
+  expiresAt: string | null;
 };
 
 type ApprovalPrincipal = {
@@ -15,6 +18,7 @@ type ApprovalPrincipal = {
 
 type ApprovalPolicy = {
   capability: AgentCapability;
+  minimumRisk: 'low' | 'medium' | 'high' | 'critical';
   resource: (approval: ApprovalRecord) => string | null;
 };
 
@@ -28,17 +32,19 @@ type ApprovalPolicy = {
 const APPROVAL_POLICIES: Readonly<Record<string, ApprovalPolicy>> = {
   order_review: {
     capability: "orders.approve",
+    minimumRisk: "medium",
     resource: (approval) => approval.orderId ? `orders/${approval.orderId}/approve` : null,
   },
   erp_injection: {
     capability: "orders.approve",
+    minimumRisk: "high",
     resource: (approval) => approval.orderId ? `orders/${approval.orderId}/approve` : null,
   },
 };
 
 export type ApprovalBrokerResult =
   | { ok: true; approval: Awaited<ReturnType<typeof decideApproval>> }
-  | { ok: false; reason: "UNSUPPORTED_APPROVAL_TARGET" | "APPROVAL_CAPABILITY_NOT_GRANTED" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_DECISION_CONFLICT" };
+  | { ok: false; reason: "UNSUPPORTED_APPROVAL_TARGET" | "APPROVAL_CAPABILITY_NOT_GRANTED" | "APPROVAL_ALREADY_DECIDED" | "APPROVAL_DECISION_CONFLICT" | "APPROVAL_RISK_INVALID" | "APPROVAL_RISK_UNDERCLASSIFIED" | "APPROVAL_EXPIRED" };
 
 export async function decideApprovalViaBroker(input: {
   approval: ApprovalRecord;
@@ -54,6 +60,28 @@ export async function decideApprovalViaBroker(input: {
   const resource = policy?.resource(input.approval) ?? null;
   if (!policy || !resource) {
     return { ok: false, reason: "UNSUPPORTED_APPROVAL_TARGET" };
+  }
+
+  const riskRank = { low: 0, medium: 1, high: 2, critical: 3 } as const;
+  if (!(input.approval.risk in riskRank)) {
+    return { ok: false, reason: "APPROVAL_RISK_INVALID" };
+  }
+  if (riskRank[input.approval.risk as keyof typeof riskRank] < riskRank[policy.minimumRisk]) {
+    return { ok: false, reason: "APPROVAL_RISK_UNDERCLASSIFIED" };
+  }
+
+  const ttlMs: Record<keyof typeof riskRank, number> = {
+    low: 7 * 24 * 60 * 60 * 1000,
+    medium: 72 * 60 * 60 * 1000,
+    high: 24 * 60 * 60 * 1000,
+    critical: 4 * 60 * 60 * 1000,
+  };
+  const expiresAt = input.approval.expiresAt ?? new Date(
+    Date.parse(input.approval.createdAt) + ttlMs[input.approval.risk as keyof typeof riskRank],
+  ).toISOString();
+  if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
+    await expireApproval(input.approval.id);
+    return { ok: false, reason: "APPROVAL_EXPIRED" };
   }
 
   const authorized = await hasSessionCapability(
