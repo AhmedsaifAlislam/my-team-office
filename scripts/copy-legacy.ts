@@ -1,3 +1,4 @@
+import { LEGACY_TO_CANONICAL } from '../src/lib/auth/identity-maps';
 import { createClient } from '@libsql/client';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
