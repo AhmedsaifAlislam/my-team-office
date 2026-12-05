@@ -52,7 +52,7 @@ export async function GET(
     if (result.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!result.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
     const historyRows = await db.select().from(activityEvents)
-      .where(sql`json_extract(${activityEvents.payloadJson}, '$.taskId') = ${id}`)
+      .where(sql`CASE WHEN json_valid(${activityEvents.payloadJson}) THEN json_extract(${activityEvents.payloadJson}, '$.taskId') ELSE NULL END = ${id}`)
       .orderBy(desc(activityEvents.createdAt)).limit(100);
     return NextResponse.json({ ok: true, task: {
       ...result.task,
