@@ -135,7 +135,7 @@ export async function POST(
       const humanMessage = {
         id: humanId,
         channelId,
-        senderType: 'human' as const,
+        senderType: actorRole === 'user' ? 'human' as const : actorRole,
         senderId: actorAgentId,
         content: cleanText,
         meta: null,
