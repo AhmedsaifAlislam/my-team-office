@@ -216,6 +216,25 @@ export async function cancelAgentJob(jobId: string): Promise<boolean> {
   return updated.length > 0;
 }
 
+export async function retryDeadAgentJob(jobId: string): Promise<AgentJobV2 | null> {
+  const now = new Date().toISOString();
+  const [job] = await db.update(agentJobsV2).set({
+    status: 'queued',
+    attempts: 0,
+    availableAt: now,
+    lockedBy: null,
+    leaseExpiresAt: null,
+    lastError: null,
+    resultJson: null,
+    completedAt: null,
+    updatedAt: now,
+  }).where(and(
+    eq(agentJobsV2.id, jobId),
+    inArray(agentJobsV2.status, ['dead', 'cancelled']),
+  )).returning();
+  return job ?? null;
+}
+
 export async function getAgentJob(jobId: string): Promise<AgentJobV2 | null> {
   const [job] = await db.select().from(agentJobsV2).where(eq(agentJobsV2.id, jobId)).limit(1);
   return job ?? null;
