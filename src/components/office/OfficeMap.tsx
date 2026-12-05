@@ -144,6 +144,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
   const [movingId, setMovingId] = useState<string | null>(null);
   const [draggingAgentId, setDraggingAgentId] = useState<string | null>(null);
   const [dragPoint, setDragPoint] = useState<SvgPoint | null>(null);
+  const [dragOffset, setDragOffset] = useState<SvgPoint>({ x: 0, y: 0 });
   const { openChat } = useChatDock();
 
   const selectedAgent =
@@ -193,12 +194,14 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
 
   const handleSvgPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingAgentId) return;
-    setDragPoint(getSvgPoint(event.clientX, event.clientY, event.currentTarget));
+    const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+    setDragPoint({ x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y });
   };
 
   const handleSvgPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingAgentId) return;
-    const point = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+    const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+    const point = { x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y };
     const zone = getDropZone(point);
     if (zone && onMoveAgent) {
       let position: { x: number; y: number } | undefined;
@@ -217,6 +220,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
     }
     setDraggingAgentId(null);
     setDragPoint(null);
+    setDragOffset({ x: 0, y: 0 });
   };
 
   const handleMove = async (targetZone: string) => {
@@ -385,7 +389,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
           aria-label="المكتب الأيزومترك التفاعلي — اسحب الموظف إلى المنطقة المطلوبة"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={() => { setDraggingAgentId(null); setDragPoint(null); }}
+          onPointerCancel={() => { setDraggingAgentId(null); setDragPoint(null); setDragOffset({ x: 0, y: 0 }); }}
           style={{ touchAction: 'none' }}
         >
           <defs>
@@ -577,7 +581,11 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                   event.stopPropagation();
                   setDraggingAgentId(agent.id);
                   const svg = event.currentTarget.ownerSVGElement;
-                  if (svg) setDragPoint(getSvgPoint(event.clientX, event.clientY, svg));
+                  if (svg) {
+                    const pointer = getSvgPoint(event.clientX, event.clientY, svg);
+                    setDragOffset({ x: pos.x - pointer.x, y: pos.y - pointer.y });
+                    setDragPoint(pos);
+                  }
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 className={onMoveAgent ? (draggingAgentId === agent.id ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'}
