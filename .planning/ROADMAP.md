@@ -466,18 +466,20 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 
 | Item | Current state |
 |---|---|
-| `main` | Protected from this work; no merge performed |
-| `fix/stage-3-workforce-office` / PR #6 | Draft/open; not merged; core office movement and window ordering implemented |
-| `fix/stage-4-task-lifecycle` / PR #7 | Draft/open; not merged; core task workflow implemented |
-| `fix/stage-5-communication-routing-v3` / PR #18 | Draft/open; not merged; latest chat/channel follow-up |
-| `fix/stage-6-memory-governance` / PR #16 | Draft/open; not merged; scoped memory foundation |
-| `fix/stage-7-runtime-reliability` / PR #17 | Draft/open; not merged; durable queue foundation |
-| PRs #1–#10 and #13–#18 | Open Draft PRs are not merged; review dependency/base-branch overlap before integration |
+| `main` | Protected. A roadmap-only commit `ddf1d7ca429bd82f6d97a81c9ac0a64ede7aa2db` was unintentionally written during a progress update; no application code was changed there. No further main-branch action without owner approval |
+| `fix/stage-8-capability-governance` / PR #19 | Draft/open; latest Stage 8 authorization baseline, capability UI/runbook, scoped auto-approval gate; unmerged |
+| `docs/roadmap-progress-2026-12-05` / PR #20 | Draft/open; master roadmap and issue register update; unmerged |
+| `fix/stage-9-ui-ux` / PR #21 | Draft/open; mobile Sidebar/ChatDock baseline, but based on an earlier Stage 8 commit and stale relative to PR #19 |
+| `fix/stage-10-observability-release` / PR #23 | Draft/open; persisted analytics/health/correlation baseline; descendant of stale PR #21 chain |
+| `fix/stage-8-capability-grants` / PR #24 | Draft/open; alternate bounded-use/order-scoped capability model; based on the stale Stage 10 chain; reconcile rather than merge independently |
+| `fix/stage-10-request-metrics` / PR #25 | Draft/open; selected-route latency metrics and mobile Sidebar accessibility follow-up; descendant of PR #24 |
+| `fix/stage-8-approval-enforcement` / PR #28 | Draft/open alternate; based on PR #25's stale chain; same approval-bypass correction is already represented on PR #19; do not merge independently |
+| PRs #1–#10 and #13–#18 | Draft/open historical implementation branches; review dependency/base-branch overlap before integration |
 | PRs #11 and #12 | Closed as superseded duplicates; do not count as delivered changes |
 | PR #15 | Open Draft alternate Stage 6 implementation; reconcile against PR #16 before integration; do not double-count |
-| Roadmap progress update | `docs/roadmap-progress-2026-12-05`; documentation only |
-| `main` | Protected; no direct changes or merges performed |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
+
+**Integration constraint:** PR #21 was based on an earlier Stage 8 commit. The latest PR #19 branch is 110 commits ahead of that base. PRs #21, #23, #24, and #25 therefore do not contain the latest Stage 8 authorization changes and must be reconciled before integration. No PR is merged.
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
 
