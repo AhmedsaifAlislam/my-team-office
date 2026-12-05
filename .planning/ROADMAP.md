@@ -366,7 +366,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `NOT STARTED`.
+**Current status:** `IMPLEMENTED — OPERATIONS BASELINE PARTIAL` (persisted analytics API/dashboard, real task/agent/runtime/bridge/usage aggregates, database readiness health check, truthful live StatusBar values, and request correlation IDs implemented; request/chat/retrieval latency instrumentation, alerting, complete bridge reliability runbooks, performance budgets, and final backup/restore/release validation remain open).
 
 ---
 
@@ -486,13 +486,14 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 
 | Item | Current state |
 |---|---|
-| `main` | Protected; one roadmap-only commit was unintentionally written during the latest progress update (see owner decision required below); no application-code merge was performed |
+| `main` | Protected; roadmap-only commit `ddf1d7ca429bd82f6d97a81c9ac0a64ede7aa2db` was unintentionally written during a progress update; no application code was changed there. Owner decision is required before any revert or further main-branch action |
 | PR #4–#7 | Draft/open; Stages 1–4 implementation branches, unmerged |
 | PR #8 | Draft/open; earlier Stage 5 implementation branch, unmerged |
 | PR #9–#10 | Draft/open; earlier Stage 6–7 implementation lineage, unmerged |
 | PR #13–#18 | Draft/open; parallel Stage 5–7 refinement branches, unmerged; review branch ancestry before selecting a single integration chain |
 | PR #19 | Draft/open; Stage 8 authorization hardening, based on `fix/stage-7-runtime-reliability`; unmerged |
-| PR #20 | Stage 9 responsive UI batch; being prepared on `fix/stage-9-ui-ux` |
+| PR #21 | Draft/open; Stage 9 responsive navigation/chat-dock corrections, based on `fix/stage-8-capability-governance`; unmerged |
+| PR #22 | Stage 10 observability baseline; being prepared on `fix/stage-10-observability-release` |
 | Stage 3–8 implementation | Source-level implementation batches exist; acceptance and runtime validation remain deferred |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -515,4 +516,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 6 memory governance batch (PR #15/#16): added provenance, revisions, expiry, soft deletion, duplicate checks, bounded lexical retrieval, and scoped memory context integration. Automatic extraction, permanent forget/retention cleanup, semantic search, and canonical project ACL remain open.
 - **2026-12-05:** Stage 7 runtime reliability batch (PR #17): added durable event outbox, transactional producers, leased claims, bounded retries/dead-letter, replay-safe handlers, lifecycle guards, and external worker controls. Deployment-specific supervision and final validation remain open.
 - **2026-12-05:** Stage 8 governance batch (PR #19): added persistent owner-login rate limiting and fresh permission checks for sensitive operations; full capability grants, approval policies, route/action audit, and broker security remain open.
-- **2026-12-05:** Stage 9 responsive UI batch (`fix/stage-9-ui-ux`): added mobile Sidebar drawer/escape dismissal, corrected mobile ChatDock width, and stabilized dock composer sizing. Menu overlap root cause, broader responsive/accessibility/theme audit, and browser validation remain open.
+- **2026-12-05:** Stage 9 responsive UI batch (PR #21, `fix/stage-9-ui-ux`): added mobile Sidebar drawer/escape dismissal, corrected mobile ChatDock width, and stabilized dock composer sizing. Menu overlap root cause, broader responsive/accessibility/theme audit, and browser validation remain open.
+- **2026-12-05:** Stage 10 observability batch (`fix/stage-10-observability-release`): replaced the analytics placeholder with manager-scoped persisted aggregates for workforce, task lifecycle, activity, runtime queue, bridge jobs, model usage/tokens/cost; replaced fake StatusBar metrics with live agent counts and database readiness; reduced the public health response to non-sensitive readiness data; added validated request correlation IDs. Latency metrics, alerting, performance budgets, bridge hardening, runbooks, and final validation remain open.
