@@ -1,50 +1,38 @@
 /**
- * Runtime initialization - starts the event-driven autonomous worker
- * This runs once on server startup (imported in layout.tsx or similar)
+ * Node-only runtime bootstrap. Instrumentation calls this once per process;
+ * a global guard also protects development hot reload from duplicate timers.
  */
-
 import { initializeAutonomousWorker, stopAutonomousWorker } from './autonomousWorker';
 
-let isInitialized = false;
+type RuntimeGlobal = typeof globalThis & {
+  __MY_TEAM_RUNTIME_INITIALIZED__?: boolean;
+  __MY_TEAM_RUNTIME_HANDLERS__?: boolean;
+};
 
-/**
- * Initialize the autonomous runtime
- * Call this once during app startup (e.g., in root layout)
- */
+const runtimeGlobal = globalThis as RuntimeGlobal;
+
 export function initAutonomousRuntime(): void {
-  if (isInitialized) {
-    console.log('[Runtime] Already initialized, skipping');
-    return;
-  }
+  if (runtimeGlobal.__MY_TEAM_RUNTIME_INITIALIZED__) return;
+  if (typeof window !== 'undefined') return;
 
-  if (typeof window !== 'undefined') {
-    console.log('[Runtime] Skipping initialization on client side');
-    return;
-  }
-
-  // Only initialize in production or when explicitly enabled
   if (process.env.NODE_ENV === 'development' && process.env.ENABLE_AUTONOMOUS !== 'true') {
-    console.log('[Runtime] Autonomous runtime disabled in development (set ENABLE_AUTONOMOUS=true to enable)');
+    console.log('[Runtime] Durable worker disabled in development; set ENABLE_AUTONOMOUS=true to enable');
     return;
   }
 
-  console.log('[Runtime] Initializing autonomous runtime...');
   initializeAutonomousWorker();
-  isInitialized = true;
+  runtimeGlobal.__MY_TEAM_RUNTIME_INITIALIZED__ = true;
+  console.log('[Runtime] Durable agent queue worker initialized');
 }
 
-/**
- * Graceful shutdown handler
- */
 export function shutdownAutonomousRuntime(): void {
-  if (!isInitialized) return;
-  console.log('[Runtime] Shutting down autonomous runtime...');
+  if (!runtimeGlobal.__MY_TEAM_RUNTIME_INITIALIZED__) return;
   stopAutonomousWorker();
-  isInitialized = false;
+  runtimeGlobal.__MY_TEAM_RUNTIME_INITIALIZED__ = false;
 }
 
-// Handle graceful shutdown
-if (typeof process !== 'undefined') {
+if (typeof process !== 'undefined' && !runtimeGlobal.__MY_TEAM_RUNTIME_HANDLERS__) {
   process.on('SIGTERM', shutdownAutonomousRuntime);
   process.on('SIGINT', shutdownAutonomousRuntime);
+  runtimeGlobal.__MY_TEAM_RUNTIME_HANDLERS__ = true;
 }
