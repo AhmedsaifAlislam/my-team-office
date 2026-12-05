@@ -16,6 +16,9 @@ export async function GET(req: NextRequest) {
   try {
     const session = auth.session!;
     const channelId = req.nextUrl.searchParams.get("channelId") || "team";
+    if (!(await hasSessionCapability(session, 'chat.read', `channels/${channelId}`))) {
+      return NextResponse.json({ ok: false, error: 'CHAT_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const requested = Number(req.nextUrl.searchParams.get("limit") || 60);
     const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, requested)) : 60;
     const channel = await getChannelById(channelId);
