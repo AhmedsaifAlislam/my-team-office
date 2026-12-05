@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { decideApproval } from "@/db";
 import { requireFreshPermission, Permission } from "@/lib/auth/permissions";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -10,6 +11,9 @@ export async function POST(
 ) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'approvals/*'))) {
+    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   const { id } = await params;
   const body = (await req.json().catch(() => ({}))) as {
