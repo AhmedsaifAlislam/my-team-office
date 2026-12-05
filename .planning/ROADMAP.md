@@ -179,16 +179,23 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Record conversation events in the unified activity stream.
 
 **Known findings to resolve**
-- `UnifiedChat.tsx` had a legacy `api.chat(...)` path plus fallback to the per-agent chat API.
-- P1 reportedly returns 410 from `/api/chat`; every consumer must be migrated first.
-- Dock and full chat synchronization had prior improvements but need regression coverage at final validation.
+- The full chat UI sent team-channel messages through the per-agent direct-chat endpoint with a `channelId` field that the server did not honor; this could write a team message into a private direct thread. Team messages now use `POST /api/messages` and persist to `messages_v2`.
+- The deprecated `/api/chat` route returns 410; the active team UI no longer uses the legacy `api.chat(...)` path. Remaining consumers still require a final repository-wide caller audit.
+- Direct-chat POST previously allowed an agent with discussion permission to write into another agent's direct conversation. It now requires an agent session to match the target agent identity.
+- Channel messages had no sequence column; new migration `0008` adds `messages_v2.seq`, with atomic sequence allocation for channel writes and history reads ordered chronologically.
+- Discussion message sequence allocation previously occurred outside a transaction; inserts, sequence allocation, discussion timestamps, and activity events now commit together.
+- Direct/group message IDs previously depended on timestamps and could collide under concurrent sends; new writes use generated IDs.
+- Full chat and open dock conversations now refresh persisted history periodically so separate sessions converge without relying solely on browser-local events.
+- Dock/full-page optimistic reconciliation and cross-entry-point behavior still require browser regression coverage.
 
 **Acceptance evidence (deferred)**
-- No accidental cross-agent or cross-channel history.
-- Direct/group chat works from all entry points with consistent persisted history.
-- No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
+- No accidental cross-agent or cross-channel history; team messages persist only in the team channel.
+- Direct/group chat works from all entry points with consistent persisted history and sequence order.
+- Agent sessions cannot write into another agent's private direct conversation.
+- Every user/agent message write is represented in the activity stream with a conversation correlation ID.
+- No active consumer depends on the deprecated 410 endpoint.
 
-**Current status:** `IMPLEMENTED` (human actor schema and chat persistence/rendering corrections are in place; full chat regression and cross-entry-point validation deferred).
+**Current status:** `IMPLEMENTED` (team-channel write routing, direct-chat isolation, ordered message persistence, transactional discussion writes, activity auditing, and bounded cross-session refresh implemented; full chat regression and caller audit deferred).
 
 ---
 
@@ -374,7 +381,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-033 | Task status changes lacked a shared lifecycle and allowed arbitrary values/transitions | 4 | Added canonical statuses, transition rules, legacy status/priority normalization, and migration `0007` |
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
-| F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
+| F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |\n| F-037 | Team chat posted through the direct-agent endpoint and could place team messages in a private thread | 5 | Team sends now use the canonical channel-message endpoint and persist to the team channel |\n| F-038 | Agent sessions with discussion permission could write into another agent's direct conversation | 5, 8 | Direct-chat writes now require the authenticated agent to match the target agent |\n| F-039 | Channel/discussion history lacked stable sequence allocation and consistent cross-session refresh | 5 | Added channel sequence migration, transactional message sequencing, chronological reads, and bounded refresh polling |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -459,4 +466,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 4 implementation batch: separated `CAN_CREATE_TASKS` from global management (now based on agent-management authority), restricted non-manager task creation to self-assignment, scoped archive operations through the same task actor resolver used by GET/PATCH, exposed `canCreateTasks` independently in the API, and aligned `/tasks` create/archive/status controls with those permissions and allowed transitions. No tests were run.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
-- **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
+- **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.\n- **2026-12-05:** Stage 5 communication batch: routed team-channel sends to `POST /api/messages` instead of the direct-agent chat route; added channel-message sequence migration `0008`; made direct-chat writes agent-target scoped; added transactionally allocated sequence numbers and activity events for direct/group messages; ordered history reads by persisted sequence; added bounded refresh polling for active full-page and dock conversations. No tests or migrations were run.
