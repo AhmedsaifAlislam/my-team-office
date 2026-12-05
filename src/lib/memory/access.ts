@@ -6,6 +6,7 @@ import type { MemoryV2 } from '@/db/schema/memories';
 
 export interface MemoryActorContext {
   agentId: string;
+  actorId: string;
   isOwner: boolean;
   canManageShared: boolean;
   projectIds: string[];
@@ -34,7 +35,7 @@ export async function resolveMemoryActorContext(
 
   const canManageShared = isOwner || sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
   const projectIds = await getAgentProjectIds(agentId);
-  return { agentId, isOwner, canManageShared, projectIds };
+  return { agentId, actorId: session.userId, isOwner, canManageShared, projectIds };
 }
 
 export function canReadMemory(memory: MemoryV2, actor: MemoryActorContext): boolean {
