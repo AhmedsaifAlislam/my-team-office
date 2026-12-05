@@ -9,7 +9,7 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ orderId: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_INJECT);
+  const auth = requirePermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
 
   const { orderId } = await params;
