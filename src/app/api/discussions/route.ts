@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { asc, desc } from 'drizzle-orm';
+import { asc, desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, discussions, discussionMessages as messages, activityEvents } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
