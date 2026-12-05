@@ -260,7 +260,6 @@ export async function acquireRuntimeLease(workerId: string, leaseMs = 90_000): P
     or(
       isNull(runtimeLocksV2.ownerId),
       eq(runtimeLocksV2.ownerId, workerId),
-      isNull(runtimeLocksV2.leaseExpiresAt),
       lte(runtimeLocksV2.leaseExpiresAt, now),
     ),
   )).returning({ id: runtimeLocksV2.id });
