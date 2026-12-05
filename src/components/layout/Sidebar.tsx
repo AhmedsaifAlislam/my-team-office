@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCanonicalAgentId, type TeamMember } from '@/lib/team';
@@ -57,22 +57,69 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const sidebarRef = useRef<HTMLElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
-    const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose?.(); };
+    const dialog = sidebarRef.current;
+    if (!dialog) return;
+
+    const previouslyFocused = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const getFocusable = () => Array.from(dialog.querySelectorAll<HTMLElement>(
+      'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+    )).filter((element) =>
+      !element.hasAttribute('hidden')
+      && element.getAttribute('aria-hidden') !== 'true'
+      && element.getClientRects().length > 0,
+    );
+
+    const firstFocusable = getFocusable()[0];
+    (firstFocusable ?? dialog).focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        dialog.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !dialog.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !dialog.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
+    };
+
     const desktop = window.matchMedia('(min-width: 640px)');
     const closeOnDesktop = () => { if (desktop.matches) onClose?.(); };
-    window.addEventListener('keydown', handleEscape);
+    document.addEventListener('keydown', handleKeyDown);
     desktop.addEventListener('change', closeOnDesktop);
     return () => {
-      window.removeEventListener('keydown', handleEscape);
+      document.removeEventListener('keydown', handleKeyDown);
       desktop.removeEventListener('change', closeOnDesktop);
+      if (previouslyFocused?.isConnected) previouslyFocused.focus();
     };
   }, [mobileOpen, onClose]);
 
   return (
     <aside
+      ref={sidebarRef}
+      tabIndex={mobileOpen ? -1 : undefined}
       dir="rtl"
       className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
       role={mobileOpen ? 'dialog' : undefined}
