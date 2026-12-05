@@ -54,6 +54,7 @@ export async function GET(req: NextRequest) {
         payload: safeJson(job.payloadJson),
         result: job.resultJson ? safeJson(job.resultJson) : null,
       })),
+      canTriggerWorker: sessionHasPermission(session, Permission.CAN_TRIGGER_AUTONOMOUS),
       ...(manager ? { queueStats: await getAgentJobQueueStats() } : {}),
     });
   } catch (error) {
