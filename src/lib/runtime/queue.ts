@@ -64,7 +64,7 @@ export async function enqueueTaskExecution(task: { id: string; assigneeId: strin
     kind: 'task_execution',
     agentId: task.assigneeId,
     taskId: task.id,
-    payload: { taskId: task.id, assigneeId: task.assigneeId },
+    payload: { taskId: task.id, assigneeId: task.assigneeId, assignmentVersion: task.assignmentVersion },
     idempotencyKey: `task:${task.id}:assignment:${task.assignmentVersion}:${task.assigneeId}`,
     priority: 3,
     maxAttempts: 3,
