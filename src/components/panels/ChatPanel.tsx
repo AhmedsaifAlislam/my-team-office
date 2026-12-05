@@ -117,6 +117,11 @@ export function ChatPanel({
           const fresh = additions.filter((item) => !ids.has(item.id));
           return fresh.length ? [...prev, ...fresh] : prev;
         });
+        if (!isTeamChannel) {
+          window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
+            detail: { discussionId: `disc-direct-${targetAgentId}` },
+          }));
+        }
         await onChanged();
       } finally {
         clearTimeout(timeoutId);
