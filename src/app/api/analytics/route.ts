@@ -123,7 +123,7 @@ async function getAnalytics(req: NextRequest) {
           requests: Number(row.requests),
         })),
       },
-      measurementGaps: ['retrieval_latency', 'render_performance'],
+      measurementGaps: ['all_api_latency_coverage', 'retrieval_latency', 'render_performance'],
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[analytics] summary failed:', error);
