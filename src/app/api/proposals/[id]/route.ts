@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { proposals, activityEvents } from '@/db/schema';
+import { proposals, activityEvents, runtimeEventsV2 } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { createTask } from '@/db';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { generateId } from '@/lib/utils';
 
 export async function PATCH(
   req: NextRequest,
@@ -61,23 +62,35 @@ export async function PATCH(
       updatedAt: new Date().toISOString(),
     };
 
-    const [proposal] = await db.update(proposals).set(updateData).where(eq(proposals.id, id)).returning();
-
-    // Log activity to unified activity_events_v2
     const now = new Date().toISOString();
-    await db.insert(activityEvents).values({
-      id: `evt-${Date.now()}-proposal-${id}`,
-      agentId: 'owner',
-      eventType: 'proposal_decision',
-      zone: 'boardroom',
-      kind: 'proposal',
-      summary: `مقترح: ${proposal.title} - ${action === 'convert_to_task' ? 'تحويل لمهمة' : decisionStatus}`,
-      payloadJson: JSON.stringify({ proposalId: id, decisionStatus, saifNote, taskId: createdTask?.id ?? null }),
-      riskLevel: 'low',
-      correlationId: id,
-      createdAt: now,
+    const [proposal] = await db.transaction(async (tx) => {
+      const rows = await tx.update(proposals).set(updateData).where(eq(proposals.id, id)).returning();
+      if (!rows[0]) return [];
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: 'owner',
+        eventType: 'proposal_decision',
+        zone: 'boardroom',
+        kind: 'proposal',
+        summary: `مقترح: ${rows[0].title} - ${action === 'convert_to_task' ? 'تحويل لمهمة' : decisionStatus}`,
+        payloadJson: JSON.stringify({ proposalId: id, decisionStatus, saifNote, taskId: createdTask?.id ?? null }),
+        riskLevel: 'low',
+        correlationId: id,
+        createdAt: now,
+      });
+      await tx.insert(runtimeEventsV2).values({
+        id: `runtime-proposal-${id}-${now}`,
+        eventType: 'proposal_decided',
+        payloadJson: JSON.stringify({ proposalId: id, decisionStatus, title: rows[0].title, taskId: createdTask?.id ?? null }),
+        correlationId: id,
+        dedupeKey: `proposal-decision:${id}:${now}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+      return rows;
     });
-
+    if (!proposal) return NextResponse.json({ ok: false, error: 'Proposal not found' }, { status: 404 });
     return NextResponse.json({ ok: true, proposal, task: createdTask });
   } catch (error) {
     console.error('Update proposal error:', error);
