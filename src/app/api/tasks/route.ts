@@ -1,16 +1,36 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, tasksV2 } from '@/db/schema';
-import { eq, desc, and, type SQL } from 'drizzle-orm';
+import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { generateId } from '@/lib/utils';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
-import crypto from 'node:crypto';
-
-function newId(prefix = ''): string {
-  return `${prefix}${crypto.randomUUID()}`;
-}
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { isTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
+  return session.userType === 'owner' ||
+    session.userType === 'system' ||
+    session.permissions.includes(Permission.CAN_CREATE_TASKS);
+}
+
+async function actorContext(session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
+  if (session.userType === 'agent') {
+    const canonicalId = await requireCanonicalAgentId(session.userId);
+    return { createdBy: canonicalId, actorAgentId: canonicalId };
+  }
+  return { createdBy: session.userId, actorAgentId: null as string | null };
+}
+
+function normalizeDueAt(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 export async function GET(req: NextRequest) {
@@ -19,15 +39,30 @@ export async function GET(req: NextRequest) {
 
   try {
     const { searchParams } = new URL(req.url);
+    const session = auth.session!;
+    const manager = canManageAllTasks(session);
+    const filters: SQL[] = [];
+
+    if (!manager) {
+      if (session.userType !== 'agent') {
+        return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
+      }
+      const canonicalId = await requireCanonicalAgentId(session.userId);
+      filters.push(or(eq(tasksV2.assigneeId, canonicalId), eq(tasksV2.createdBy, canonicalId))!);
+    }
+
     const assigneeId = searchParams.get('assigneeId');
     const status = searchParams.get('status');
     const project = searchParams.get('project');
-    const requested = parseInt(searchParams.get('limit') || '100', 10);
-    const limit = Number.isFinite(requested) ? Math.min(500, Math.max(1, requested)) : 100;
+    const requested = Number(searchParams.get('limit') || 100);
+    const limit = Number.isFinite(requested) ? Math.min(500, Math.max(1, Math.floor(requested))) : 100;
 
-    const filters: SQL[] = [];
     if (assigneeId) filters.push(eq(tasksV2.assigneeId, assigneeId));
-    if (status) filters.push(eq(tasksV2.status, status));
+    if (status) {
+      const normalized = normalizeTaskStatus(status);
+      if (!normalized) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+      filters.push(eq(tasksV2.status, normalized));
+    }
     if (project) filters.push(eq(tasksV2.project, project));
 
     const tasks = await db
@@ -40,10 +75,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, tasks });
   } catch (error) {
     console.error('GET /api/tasks error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to fetch tasks', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to fetch tasks' }, { status: 500 });
   }
 }
 
@@ -52,49 +84,72 @@ export async function POST(req: NextRequest) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    const body = await req.json().catch(() => ({})) as any;
-
-    if (!body.title || typeof body.title !== 'string') {
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    if (typeof body.title !== 'string' || !body.title.trim()) {
       return NextResponse.json({ ok: false, error: 'TITLE_REQUIRED' }, { status: 400 });
     }
 
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
-      if (typeof body.assigneeId !== 'string') {
+      if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim()) {
         return NextResponse.json({ ok: false, error: 'INVALID_ASSIGNEE_ID' }, { status: 400 });
       }
       assigneeId = body.assigneeId.trim();
-      const assignee = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
-      if (!assignee[0]) {
-        return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId }, { status: 422 });
+      const [assignee] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
+      if (!assignee) return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId }, { status: 422 });
+    }
+
+    const status = body.status === undefined
+      ? (assigneeId ? 'ASSIGNED' : 'INBOX')
+      : normalizeTaskStatus(body.status);
+    if (!status) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+    const priority = body.priority === undefined ? 'medium' : body.priority;
+    if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
+
+    const dueAt = normalizeDueAt(body.dueAt);
+    if (dueAt === undefined) return NextResponse.json({ ok: false, error: 'INVALID_DUE_DATE' }, { status: 400 });
+    for (const field of ['description', 'project', 'evidence', 'nextAction'] as const) {
+      if (body[field] !== undefined && body[field] !== null && typeof body[field] !== 'string') {
+        return NextResponse.json({ ok: false, error: `INVALID_${field.toUpperCase()}` }, { status: 400 });
       }
     }
 
+    const session = auth.session!;
+    const actor = await actorContext(session);
     const now = nowIso();
     const task = {
-      id: newId('task_'),
-      title: body.title,
-      description: body.description ?? null,
-      project: body.project ?? null,
+      id: generateId('task'),
+      title: body.title.trim(),
+      description: typeof body.description === 'string' ? body.description.trim() || null : null,
+      project: typeof body.project === 'string' ? body.project.trim() || null : null,
       assigneeId,
-      status: body.status ?? 'INBOX',
-      priority: body.priority ?? 'medium',
-      dueAt: body.dueAt ?? null,
-      createdBy: auth.session?.agentId ?? auth.session?.userId ?? 'owner',
-      evidence: body.evidence ?? null,
-      nextAction: body.nextAction ?? null,
+      status,
+      priority,
+      dueAt: dueAt ?? null,
+      createdBy: actor.createdBy,
+      evidence: typeof body.evidence === 'string' ? body.evidence : null,
+      nextAction: typeof body.nextAction === 'string' ? body.nextAction : null,
       createdAt: now,
       updatedAt: now,
-      completedAt: null,
+      completedAt: status === 'DONE' ? now : null,
     };
 
-    await db.insert(tasksV2).values(task);
+    await db.transaction(async (tx) => {
+      await tx.insert(tasksV2).values(task);
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: actor.actorAgentId,
+        eventType: 'task_created',
+        zone: 'tasks',
+        summary: `تم إنشاء المهمة: ${task.title}`,
+        payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority }),
+        createdAt: now,
+      });
+    });
+
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to create task', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });
   }
 }
