@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { enqueueTaskExecution } from '@/lib/runtime/queue';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -76,6 +77,7 @@ export async function PATCH(
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
     const current = access.task;
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
 
     if (!manager) {
       const allowedFields = new Set(['status', 'evidence', 'nextAction']);
@@ -137,13 +139,13 @@ export async function PATCH(
       const requestedStatus = normalizeTaskStatus(body.status);
       if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
       nextStatus = requestedStatus;
-    } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
+    } else if (body.assigneeId !== undefined && currentStatus === 'INBOX' && nextAssignee) {
       nextStatus = 'ASSIGNED';
-    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+    } else if (body.assigneeId !== undefined && currentStatus === 'ASSIGNED' && !nextAssignee) {
       nextStatus = 'INBOX';
     }
 
-    if ((nextStatus === 'ASSIGNED' && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
+    if ((['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus) && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
       return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 409 });
     }
 
@@ -159,6 +161,16 @@ export async function PATCH(
     if (body.status !== undefined || nextStatus !== current.status) patch.status = nextStatus;
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
     else if (current.status === 'DONE') patch.completedAt = null;
+
+    const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
+    const assignmentChanged = nextAssignee !== current.assigneeId;
+    const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
+    const shouldEnqueueExecution = Boolean(
+      nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable),
+    );
+    if (shouldEnqueueExecution) {
+      patch.assignmentVersion = (current.assignmentVersion ?? 0) + 1;
+    }
 
     const sessionAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
@@ -199,7 +211,16 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
-    return NextResponse.json({ ok: true, task: {
+    let executionQueued = false;
+    if (updated.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(updated.status) && shouldEnqueueExecution) {
+      try {
+        await enqueueTaskExecution(updated);
+        executionQueued = true;
+      } catch (queueError) {
+        console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
+      }
+    }
+    return NextResponse.json({ ok: true, executionQueued, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
       priority: normalizeTaskPriority(updated.priority),
