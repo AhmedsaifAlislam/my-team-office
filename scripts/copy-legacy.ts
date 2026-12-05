@@ -16,10 +16,45 @@ type CopySpec = {
   target: string;
   source: string;
   targetColumns: string[];
-  select: string[];
+  select: string[] | ((sourceColumns: Set<string>) => string[]);
 };
 
 const COPIES: CopySpec[] = [
+  {
+    target: 'discussions_v2',
+    source: 'discussions_v2',
+    targetColumns: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+    select: ['id', 'topic', 'context_source', 'location_zone', 'status', 'current_phase', 'initiator_id', 'created_at', 'updated_at'],
+  },
+  {
+    target: 'discussion_messages_v2',
+    source: 'discussion_messages_v2',
+    targetColumns: ['id', 'discussion_id', 'agent_id', 'reply_to_message_id', 'role', 'phase', 'stance', 'content', 'risks_found', 'seq', 'created_at'],
+    select: (columns) => [
+      'id', 'discussion_id', 'agent_id', 'reply_to_message_id',
+      columns.has('role') ? "COALESCE(role, 'agent')" : "'agent'",
+      'phase', 'stance', 'content', "COALESCE(risks_found, '[]')",
+      columns.has('seq') ? 'COALESCE(seq, 0)' : '0', 'created_at',
+    ],
+  },
+  {
+    target: 'proposals_v2',
+    source: 'proposals_v2',
+    targetColumns: ['id', 'discussion_id', 'title', 'summary', 'critique_notes', 'proposed_by_agent_ids', 'target_path', 'decision_status', 'saif_note', 'created_at', 'updated_at'],
+    select: ['id', 'discussion_id', 'title', 'summary', 'critique_notes', 'proposed_by_agent_ids', 'target_path', "COALESCE(decision_status, 'pending_saif')", 'saif_note', 'created_at', 'updated_at'],
+  },
+  {
+    target: 'agent_window_preferences_v2',
+    source: 'agent_window_preferences_v2',
+    targetColumns: ['id', 'agent_id', 'window_id', 'visible', 'sort_order', 'collapsed', 'updated_at'],
+    select: ['id', 'agent_id', 'window_id', 'visible', 'sort_order', 'collapsed', 'updated_at'],
+  },
+  {
+    target: 'windows_v2',
+    source: 'windows_v2',
+    targetColumns: ['id', 'user_id', 'type', 'title', 'bounds', 'state', 'metadata', 'created_at', 'updated_at'],
+    select: ['id', 'user_id', 'type', 'title', 'bounds', "COALESCE(state, 'open')", 'metadata', 'created_at', 'updated_at'],
+  },
   {
     target: 'tasks_v2',
     source: 'tasks',
@@ -145,7 +180,10 @@ async function copyRows(
 ): Promise<number> {
   if (!existingSource.has(spec.source) || !existingTarget.has(spec.target)) return 0;
 
-  const selected = spec.select.map((expression, index) => `${expression} AS "c${index}"`).join(', ');
+  const tableInfo = await sourceClient.execute(`PRAGMA table_info(\`${spec.source}\`)`);
+  const sourceColumns = new Set(tableInfo.rows.map((row) => String(row.name)));
+  const selectExpressions = typeof spec.select === 'function' ? spec.select(sourceColumns) : spec.select;
+  const selected = selectExpressions.map((expression, index) => `${expression} AS "c${index}"`).join(', ');
   const rows = await sourceClient.execute(`SELECT ${selected} FROM \`${spec.source}\``);
   if (!rows.rows.length) return 0;
 
@@ -157,6 +195,86 @@ async function copyRows(
   for (const row of rows.rows) {
     const args = spec.targetColumns.map((_, index) => (row as Record<string, unknown>)[`c${index}`] as never);
     const result = await targetClient.execute({ sql: insertSql, args });
+    copied += result.rowsAffected;
+  }
+  return copied;
+}
+
+async function copyCanonicalAgents(
+  sourceClient: ReturnType<typeof createClient>,
+  targetClient: ReturnType<typeof createClient>,
+  existingSource: Set<string>,
+  existingTarget: Set<string>,
+): Promise<number> {
+  if (!existingSource.has('agents_v2') || !existingTarget.has('agents_v2')) return 0;
+  const rows = await sourceClient.execute('SELECT * FROM agents_v2');
+  const columnsResult = await sourceClient.execute('PRAGMA table_info(`agents_v2`)');
+  const sourceColumns = new Set(columnsResult.rows.map((row) => String(row.name)));
+  let copied = 0;
+
+  for (const raw of rows.rows) {
+    const row = raw as unknown as LegacyRow;
+    const id = textValue(row.id, '');
+    if (!id) continue;
+    const createdAt = textValue(row.created_at, new Date().toISOString());
+    const result = await targetClient.execute({
+      sql: `INSERT OR IGNORE INTO agents_v2 (
+        id, name, role_title, role_code, persona_prompt, critical_lens,
+        model_id, fallback_model_id, zone, status, energy, morale,
+        can_mutate_apps, color, created_at, updated_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        id, textValue(row.name, id), textValue(row.role_title, 'موظف'),
+        textValue(row.role_code, 'CUSTOM_AGENT'),
+        textValue(row.persona_prompt, 'مساعد متخصص يعمل وفق صلاحياته وتعليمات المهمة.'),
+        textValue(row.critical_lens, 'رصد المخاطر والفجوات التنفيذية دون تجاوز الصلاحيات.'),
+        textValue(row.model_id, 'auto'),
+        typeof row.fallback_model_id === 'string' ? row.fallback_model_id : null,
+        textValue(row.zone, 'desk'), textValue(row.status, 'idle'),
+        numberValue(row.energy, 85), numberValue(row.morale, 85),
+        row.can_mutate_apps === 1 || row.can_mutate_apps === true ? 1 : 0,
+        sourceColumns.has('color') ? textValue(row.color, '#38bdf8') : '#38bdf8',
+        createdAt, textValue(row.updated_at, createdAt),
+      ],
+    });
+    copied += result.rowsAffected;
+  }
+  return copied;
+}
+
+async function copyCanonicalDesks(
+  sourceClient: ReturnType<typeof createClient>,
+  targetClient: ReturnType<typeof createClient>,
+  existingSource: Set<string>,
+  existingTarget: Set<string>,
+): Promise<number> {
+  if (!existingSource.has('desks_v2') || !existingTarget.has('desks_v2')) return 0;
+  const rows = await sourceClient.execute('SELECT * FROM desks_v2');
+  let copied = 0;
+
+  for (const raw of rows.rows) {
+    const row = raw as unknown as LegacyRow;
+    const id = textValue(row.id, '');
+    const agentId = textValue(row.agent_id, '');
+    if (!id || !agentId) continue;
+
+    const agent = await targetClient.execute({ sql: 'SELECT id FROM agents_v2 WHERE id = ? LIMIT 1', args: [agentId] });
+    if (!agent.rows.length) {
+      console.warn(`[db:copy] Skipping desk ${id}: canonical agent ${agentId} is missing.`);
+      continue;
+    }
+    const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1', args: [agentId] });
+    if (existing.rows.length) continue;
+
+    const result = await targetClient.execute({
+      sql: 'INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
+      args: [
+        id, textValue(row.label, `DESK-${agentId}`), agentId,
+        numberValue(row.x, 180), numberValue(row.y, 210),
+        row.is_occupied === 0 || row.is_occupied === false ? 0 : 1,
+        textValue(row.created_at, new Date().toISOString()),
+      ],
+    });
     copied += result.rowsAffected;
   }
   return copied;
@@ -261,10 +379,14 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     const existingTarget = new Set(targetTables.rows.map((row) => String(row.name)));
     const copied: Record<string, number> = {};
 
-    // Copy agents before dependent activity rows; activity_events_v2.agent_id
-    // references agents_v2 and must never be populated ahead of its parent rows.
-    const workforceCounts = await copyAgentsAndDesks(sourceClient, targetClient, existingSource, existingTarget);
-    Object.assign(copied, workforceCounts);
+    // Canonical source records take precedence over legacy projections. Copy all
+    // parent identities/desks before dependent discussions, messages and events.
+    copied.agents_v2 = await copyCanonicalAgents(sourceClient, targetClient, existingSource, existingTarget);
+    copied.desks_v2 = await copyCanonicalDesks(sourceClient, targetClient, existingSource, existingTarget);
+
+    const legacyWorkforceCounts = await copyAgentsAndDesks(sourceClient, targetClient, existingSource, existingTarget);
+    copied.agents_v2 += legacyWorkforceCounts.agents_v2;
+    copied.desks_v2 += legacyWorkforceCounts.desks_v2;
 
     for (const spec of COPIES) {
       copied[spec.target] = await copyRows(sourceClient, targetClient, existingSource, existingTarget, spec);
