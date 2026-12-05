@@ -91,7 +91,7 @@ export async function POST(
       .select()
       .from(messages)
       .where(eq(messages.discussionId, activeDiscussionId))
-      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .orderBy(desc(messages.createdAt), desc(messages.seq), desc(messages.id))
       .limit(12);
     const historyRows = [...recentRows].reverse();
 
