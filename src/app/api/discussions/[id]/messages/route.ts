@@ -36,6 +36,23 @@ export async function POST(
       return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
     }
 
+    if (session.userType !== 'owner' && session.userType !== 'system') {
+      const isInitiator = discussion[0].initiatorId === agentId;
+      const [participation] = await db.select({ id: discussionMessages.id })
+        .from(discussionMessages)
+        .where(eq(discussionMessages.discussionId, id))
+        .limit(1);
+      const isMessageParticipant = participation
+        ? (await db.select({ id: discussionMessages.id })
+            .from(discussionMessages)
+            .where(eq(discussionMessages.agentId, agentId))
+            .limit(1)).length > 0
+        : false;
+      if (!isInitiator && !isMessageParticipant) {
+        return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+      }
+    }
+
     // Get next sequence number
     const seqResult = await db.select({ maxSeq: max(discussionMessages.seq) })
       .from(discussionMessages)
