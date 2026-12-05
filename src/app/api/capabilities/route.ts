@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, auditLogV2, capabilityGrantsV2, tasksV2 } from '@/db/schema';
+import { agents, auditLogV2, capabilityGrantsV2, ordersV2, tasksV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { generateId } from '@/lib/utils';
 import { CAPABILITY_MANIFEST, isCapabilityName } from '@/lib/auth/capabilities';
@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
       reason?: unknown;
     };
 
+    const capability = body.capability;
     const agentId = typeof body.agentId === 'string' ? body.agentId.trim() : '';
     const taskId = typeof body.taskId === 'string' && body.taskId.trim() ? body.taskId.trim() : null;
     const resource = typeof body.resource === 'string' ? body.resource.trim() : '';
@@ -53,14 +54,14 @@ export async function POST(req: NextRequest) {
     const maxUses = Number(body.maxUses);
     const expiresAt = typeof body.expiresAt === 'string' ? new Date(body.expiresAt) : null;
 
-    if (!agentId || !isCapabilityName(body.capability) || !resource || resource.length > 180 ||
+    if (!agentId || !isCapabilityName(capability) || !resource || resource.length > 180 ||
         /[\u0000-\u001f]/.test(resource) || !reason || reason.length > 500 ||
         !Number.isInteger(maxUses) || maxUses < 1 || maxUses > 1000 ||
         !expiresAt || !Number.isFinite(expiresAt.getTime())) {
       return NextResponse.json({ ok: false, error: 'INVALID_CAPABILITY_GRANT' }, { status: 400 });
     }
 
-    const manifest = CAPABILITY_MANIFEST[body.capability];
+    const manifest = CAPABILITY_MANIFEST[capability];
     if (!resource.startsWith(manifest.resourcePrefix)) {
       return NextResponse.json({ ok: false, error: 'RESOURCE_SCOPE_MISMATCH' }, { status: 400 });
     }
@@ -74,6 +75,10 @@ export async function POST(req: NextRequest) {
 
     const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, agentId)).limit(1);
     if (!agent) return NextResponse.json({ ok: false, error: 'AGENT_NOT_FOUND' }, { status: 404 });
+    const resourceId = resource.slice(manifest.resourcePrefix.length);
+    if (!resourceId) return NextResponse.json({ ok: false, error: 'RESOURCE_ID_REQUIRED' }, { status: 400 });
+    const [resourceOrder] = await db.select({ id: ordersV2.id }).from(ordersV2).where(eq(ordersV2.id, resourceId)).limit(1);
+    if (!resourceOrder) return NextResponse.json({ ok: false, error: 'ORDER_NOT_FOUND' }, { status: 404 });
     if (taskId) {
       const [task] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, taskId)).limit(1);
       if (!task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
@@ -84,7 +89,7 @@ export async function POST(req: NextRequest) {
       id: generateId('cap'),
       agentId,
       taskId,
-      capability: body.capability,
+      capability,
       resource,
       grantedBy: auth.session!.userId,
       reason,
@@ -106,7 +111,7 @@ export async function POST(req: NextRequest) {
         action: 'capability_grant_created',
         target: grant.id,
         details: JSON.stringify({
-          agentId, taskId, capability: body.capability, resource,
+          agentId, taskId, capability, resource,
           maxUses, expiresAt: expiry, risk: manifest.risk, reason,
         }),
         createdAt,
