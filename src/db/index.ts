@@ -871,7 +871,7 @@ export async function claimBridgeJob(id: string) {
 
 export async function completeBridgeJob(id: string, resultData: Record<string, unknown> | null, error?: string | null) {
   const now = new Date().toISOString();
-  await db
+  const [completed] = await db
     .update(schema.bridgeJobsV2)
     .set({
       status: error ? 'failed' : 'done',
@@ -879,8 +879,12 @@ export async function completeBridgeJob(id: string, resultData: Record<string, u
       error: error ?? null,
       updatedAt: now,
     })
-    .where(eq(schema.bridgeJobsV2.id, id));
-  return getBridgeJobById(id);
+    .where(and(
+      eq(schema.bridgeJobsV2.id, id),
+      eq(schema.bridgeJobsV2.status, 'claimed'),
+    ))
+    .returning();
+  return completed ?? null;
 }
 
 // ============================================
