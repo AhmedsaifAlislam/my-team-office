@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { asc, ne } from 'drizzle-orm';
 import { db } from '@/db';
+import { generateId } from '@/lib/utils';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 
@@ -55,15 +56,15 @@ export async function POST(req: Request) {
     const existingDesks = await db.select().from(desks);
     const deskIndex = existingDesks.length;
     const now = new Date().toISOString();
-    const agentId = `agent-${Date.now()}`;
-    const deskId = `desk-${Date.now()}`;
+    const agentId = generateId('agent');
+    const deskId = generateId('desk');
     const deskLabel = `DESK-${String(deskIndex + 1).padStart(2, '0')}`;
 
     // حساب إحداثيات المكتب الجديد تلقائياً في شبكة المكاتب
-    const col = deskIndex % 2;
-    const row = Math.floor(deskIndex / 2);
-    const x = 180 + col * 130;
-    const y = 210 + row * 100;
+    const col = deskIndex % 3;
+    const row = Math.floor(deskIndex / 3);
+    const x = 50 + col * 70;
+    const y = 160 + row * 42;
 
     const newAgent = {
       id: agentId,
@@ -87,26 +88,26 @@ export async function POST(req: Request) {
       updatedAt: now,
     };
 
-    await db.insert(agents).values(newAgent);
-
-    await db.insert(desks).values({
-      id: deskId,
-      label: deskLabel,
-      agentId,
-      x,
-      y,
-      isOccupied: true,
-      createdAt: now,
-    });
-
-    await db.insert(activityEvents).values({
-      id: `evt-${Date.now()}`,
-      agentId,
-      eventType: 'desk_added',
-      zone: 'desk',
-      summary: `تم تعيين ${newAgent.name} وتخصيص مكتب جديد (${deskLabel}) على الخريطة`,
-      payloadJson: JSON.stringify({ deskId, deskLabel, modelId: newAgent.modelId }),
-      createdAt: now,
+    await db.transaction(async (tx) => {
+      await tx.insert(agents).values(newAgent);
+      await tx.insert(desks).values({
+        id: deskId,
+        label: deskLabel,
+        agentId,
+        x,
+        y,
+        isOccupied: true,
+        createdAt: now,
+      });
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId,
+        eventType: 'desk_added',
+        zone: 'desk',
+        summary: `تم تعيين ${newAgent.name} وتخصيص مكتب جديد (${deskLabel}) على الخريطة`,
+        payloadJson: JSON.stringify({ deskId, deskLabel, modelId: newAgent.modelId }),
+        createdAt: now,
+      });
     });
 
     return NextResponse.json({ agent: newAgent, deskLabel }, { status: 201 });
