@@ -675,10 +675,15 @@ export async function createApproval(
   const minimumRisk = APPROVAL_MINIMUM_RISK[data.type ?? ''] ?? 'medium';
   const risk = APPROVAL_RISK_RANK[requestedRisk] < APPROVAL_RISK_RANK[minimumRisk] ? minimumRisk : requestedRisk;
   const ttl = APPROVAL_TTL_MS[risk];
-  const expiresAt = data.expiresAt ?? new Date(Date.parse(now) + ttl).toISOString();
-  if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.parse(now)) {
+  const maximumExpiry = Date.parse(now) + ttl;
+  const requestedExpiry = data.expiresAt ? Date.parse(data.expiresAt) : maximumExpiry;
+  if (!Number.isFinite(requestedExpiry) || requestedExpiry <= Date.parse(now)) {
     throw new Error('INVALID_APPROVAL_EXPIRY');
   }
+  if (requestedExpiry > maximumExpiry) {
+    throw new Error('APPROVAL_EXPIRY_EXCEEDS_RISK_TTL');
+  }
+  const expiresAt = new Date(requestedExpiry).toISOString();
   const approval = {
     ...data,
     id: data.id ?? `apr_${crypto.randomUUID()}`,
