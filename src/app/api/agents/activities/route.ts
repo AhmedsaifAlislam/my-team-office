@@ -1,7 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
-import { db } from "@/db";
-import { activityEvents } from "@/db/schema/events";
+import { listActivityEvents } from "@/db";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
 
 export async function GET(req: NextRequest) {
@@ -13,12 +11,7 @@ export async function GET(req: NextRequest) {
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 25;
 
   try {
-    const events = await db
-      .select()
-      .from(activityEvents)
-      .where(agentId ? eq(activityEvents.agentId, agentId) : undefined)
-      .orderBy(desc(activityEvents.createdAt))
-      .limit(limit);
+    const events = await listActivityEvents(agentId, limit);
 
 
     return NextResponse.json({
