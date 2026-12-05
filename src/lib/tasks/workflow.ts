@@ -36,6 +36,14 @@ export function canTransitionTask(from: TaskStatus, to: TaskStatus): boolean {
   return from === to || TRANSITIONS[from].includes(to);
 }
 
+export function normalizeTaskPriority(value: unknown): TaskPriority {
+  if (typeof value !== 'string') return 'medium';
+  const normalized = value.trim().toLowerCase();
+  if (normalized === 'normal') return 'medium';
+  if (normalized === 'critical') return 'urgent';
+  return TASK_PRIORITIES.includes(normalized as TaskPriority) ? normalized as TaskPriority : 'medium';
+}
+
 export function isTaskPriority(value: unknown): value is TaskPriority {
   return typeof value === 'string' && TASK_PRIORITIES.includes(value as TaskPriority);
 }
