@@ -58,25 +58,18 @@ function isoPolygon(
 }
 
 function getDeskGridLayout(totalDesks: number) {
-  const cols = totalDesks <= 4 ? 2 : 3;
+  const cols = 3;
   const rows = Math.max(2, Math.ceil(totalDesks / cols));
   const areaX = 36;
   const areaY = 136;
   const areaW = 228;
-  const areaH = 166;
+  const areaH = 200;
   const padX = 14;
   const padY = 24;
-  const gapX = 10;
-  const gapY = 10;
-
-  const deskW = Math.max(
-    46,
-    Math.floor((areaW - padX * 2 - gapX * (cols - 1)) / cols)
-  );
-  const deskH = Math.max(
-    28,
-    Math.floor((areaH - padY - 12 - gapY * (rows - 1)) / rows)
-  );
+  const gapX = 12;
+  const gapY = 12;
+  const deskW = 58;
+  const deskH = 30;
 
   return { cols, rows, areaX, areaY, areaW, areaH, padX, padY, gapX, gapY, deskW, deskH };
 }
@@ -109,6 +102,14 @@ function fromIso(point: SvgPoint): SvgPoint {
   const dx = (point.x - 475) / 0.866;
   const dy = (point.y - 72) / 0.5;
   return { x: (dx + dy) / 2, y: (dy - dx) / 2 };
+}
+
+function getSvgPoint(clientX: number, clientY: number, svg: SVGSVGElement): SvgPoint {
+  const rect = svg.getBoundingClientRect();
+  return {
+    x: ((clientX - rect.left) / rect.width) * 960,
+    y: ((clientY - rect.top) / rect.height) * 510,
+  };
 }
 
 function getDropZone(point: SvgPoint): string | null {
@@ -185,22 +186,14 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
     return { x: center.x, y: center.y - 10 };
   };
 
-  const getSvgPoint = (event: React.PointerEvent<SVGSVGElement>): SvgPoint => {
-    const rect = event.currentTarget.getBoundingClientRect();
-    return {
-      x: ((event.clientX - rect.left) / rect.width) * 960,
-      y: ((event.clientY - rect.top) / rect.height) * 510,
-    };
-  };
-
   const handleSvgPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingAgentId) return;
-    setDragPoint(getSvgPoint(event));
+    setDragPoint(getSvgPoint(event.clientX, event.clientY, event.currentTarget));
   };
 
   const handleSvgPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
     if (!draggingAgentId) return;
-    const point = getSvgPoint(event);
+    const point = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
     const zone = getDropZone(point);
     if (zone && onMoveAgent) {
       let position: { x: number; y: number } | undefined;
@@ -462,9 +455,11 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
 
           {/* المكاتب الديناميكية داخل حدود منطقة المكاتب */}
           {desks.map((desk, idx) => {
-            const origin = desk.x >= layout.areaX && desk.y >= layout.areaY
-              ? { gx: desk.x, gy: desk.y }
-              : getDeskGridOrigin(idx);
+            const hasStoredPosition = desk.x >= layout.areaX + layout.padX &&
+              desk.x <= layout.areaX + layout.areaW - layout.deskW - layout.padX &&
+              desk.y >= layout.areaY + layout.padY &&
+              desk.y <= layout.areaY + layout.areaH - layout.deskH - 10;
+            const origin = hasStoredPosition ? { gx: desk.x, gy: desk.y } : getDeskGridOrigin(idx);
             const deskPoly = isoPolygon(
               origin.gx,
               origin.gy,
@@ -568,7 +563,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
             return (
               <g
                 key={agent.id}
-                transform={`translate(${pos.x}, ${pos.y})`}
+                transform={`translate(${draggingAgentId === agent.id && dragPoint ? dragPoint.x : pos.x}, ${draggingAgentId === agent.id && dragPoint ? dragPoint.y : pos.y})`}
                 onClick={() => setSelectedAgentId(agent.id)}
                 onPointerDown={(event) => {
                   setSelectedAgentId(agent.id);
@@ -576,14 +571,12 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                   event.preventDefault();
                   event.stopPropagation();
                   setDraggingAgentId(agent.id);
-                  setDragPoint(getSvgPoint(event as unknown as React.PointerEvent<SVGSVGElement>));
+                  const svg = event.currentTarget.ownerSVGElement;
+                  if (svg) setDragPoint(getSvgPoint(event.clientX, event.clientY, svg));
                   event.currentTarget.setPointerCapture(event.pointerId);
                 }}
                 className={onMoveAgent ? (draggingAgentId === agent.id ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'}
                 style={{
-                  transform: draggingAgentId === agent.id && dragPoint
-                    ? `translate(${dragPoint.x}px, ${dragPoint.y}px)`
-                    : undefined,
                   transition: draggingAgentId === agent.id ? 'none' : 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
                   touchAction: 'none',
                 }}
