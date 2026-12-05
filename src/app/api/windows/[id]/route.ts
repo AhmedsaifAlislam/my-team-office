@@ -3,9 +3,16 @@ import { db } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+async function resolveWindowUserId(session: NonNullable<ReturnType<typeof requirePermission>['session']>): Promise<string> {
+  if (session.userType === 'agent') return requireCanonicalAgentId(session.userId);
+  if (session.userType === 'system') return 'system';
+  return 'owner';
 }
 
 function toJsonText(value: unknown): string | null {
@@ -23,7 +30,7 @@ export async function GET(
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = await resolveWindowUserId(auth.session!);
     const window = await db
       .select()
       .from(windowsV2)
