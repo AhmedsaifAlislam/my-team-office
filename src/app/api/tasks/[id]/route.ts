@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { sql, desc } from 'drizzle-orm';
 
 function nowIso(): string {
@@ -204,6 +203,30 @@ export async function PATCH(
         }),
         createdAt: now,
       });
+      const runtimeEventType = rows[0].status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: runtimeEventType,
+        payloadJson: JSON.stringify({
+          taskId: rows[0].id,
+          title: rows[0].title,
+          assigneeId: rows[0].assigneeId,
+          previousStatus: current.status,
+          status: rows[0].status,
+          priority: rows[0].priority,
+        }),
+        correlationId: rows[0].id,
+        dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return rows[0];
     });
 
@@ -211,19 +234,6 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
-    const runtimeEvent = nextStatus === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
-    await emitAutonomousEvent(runtimeEvent, {
-      taskId: id,
-      title: updated.title,
-      fromStatus: current.status,
-      toStatus: updated.status,
-      previousAssigneeId: current.assigneeId,
-      assigneeId: updated.assigneeId,
-      actorId: session.userId,
-      actorType: session.userType,
-      reason,
-    }, id).catch((error) => console.error(`[tasks] Runtime ${runtimeEvent} signal failed:`, error));
-
     return NextResponse.json({ ok: true, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
@@ -270,18 +280,26 @@ export async function DELETE(
         payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status, actorId: session.userId, actorType: session.userType }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_updated',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, fromStatus: current.status, toStatus: 'ARCHIVED', actorId: session.userId, actorType: session.userType }),
+        correlationId: task.id,
+        dedupeKey: `task-archive:${task.id}:${task.updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return task;
     });
 
     if (!archived) return NextResponse.json({ ok: false, error: 'TASK_MODIFIED_CONCURRENTLY', message: 'تم تعديل المهمة من جلسة أخرى؛ أعد تحميلها قبل الأرشفة' }, { status: 409 });
-    await emitAutonomousEvent('task_updated', {
-      taskId: id,
-      title: archived.title,
-      fromStatus: current.status,
-      toStatus: 'ARCHIVED',
-      actorId: session.userId,
-      actorType: session.userType,
-    }, id).catch((error) => console.error('[tasks] Runtime archive signal failed:', error));
     return NextResponse.json({ ok: true, task: {
       ...archived,
       status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',
