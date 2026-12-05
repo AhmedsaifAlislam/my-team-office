@@ -93,6 +93,7 @@ export type AgentRole =
   | 'sys_engineer'    // خليفة - Systems engineer  
   | 'idea_scout'      // زين - Idea scout
   | 'app_auditor'     // مؤمن - App auditor
+  | 'custom_agent'    // Unknown/custom role — no implicit permissions
   | 'bridge'          // External extension/bridge
   | 'system';         // Internal system processes
 
@@ -132,6 +133,9 @@ export const ROLE_PERMISSIONS: Record<AgentRole, Permission[]> = {
     Permission.CAN_MANAGE_DISCUSSIONS,
     Permission.CAN_TRIGGER_AUTONOMOUS,
   ],
+
+  // New or unrecognized agents receive no permissions until explicitly assigned.
+  custom_agent: [],
   
   bridge: [
     Permission.CAN_MANAGE_BRIDGE,
