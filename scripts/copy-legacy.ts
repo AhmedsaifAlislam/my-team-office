@@ -409,10 +409,10 @@ async function canonicalizeAgentReferences(
 
     for (const spec of directColumns) {
       if (!targetTables.has(spec.table)) continue;
-      const info = await targetClient.execute(`PRAGMA table_info(${'`'}${spec.table}${'`'})`);
+      const info = await targetClient.execute(`PRAGMA table_info(${quoteIdentifier(spec.table)})`);
       if (!info.rows.some((row) => String(row.name) === spec.column)) continue;
       const result = await targetClient.execute({
-        sql: `UPDATE ${'`'}${spec.table}${'`'} SET ${'`'}${spec.column}${'`'} = ? WHERE ${'`'}${spec.column}${'`'} = ?`,
+        sql: `UPDATE ${quoteIdentifier(spec.table)} SET ${quoteIdentifier(spec.column)} = ? WHERE ${quoteIdentifier(spec.column)} = ?`,
         args: [canonicalId, legacyId],
       });
       changed += result.rowsAffected;
@@ -433,9 +433,9 @@ async function canonicalizeAgentReferences(
       { table: 'proposals_v2', column: 'proposed_by_agent_ids' },
     ]) {
       if (!targetTables.has(jsonSpec.table)) continue;
-      const info = await targetClient.execute(`PRAGMA table_info(${'`'}${jsonSpec.table}${'`'})`);
+      const info = await targetClient.execute(`PRAGMA table_info(${quoteIdentifier(jsonSpec.table)})`);
       if (!info.rows.some((row) => String(row.name) === jsonSpec.column)) continue;
-      const rows = await targetClient.execute(`SELECT id, ${'`'}${jsonSpec.column}${'`'} AS value FROM ${'`'}${jsonSpec.table}${'`'}`);
+      const rows = await targetClient.execute(`SELECT id, ${quoteIdentifier(jsonSpec.column)} AS value FROM ${quoteIdentifier(jsonSpec.table)}`);
       for (const row of rows.rows) {
         if (typeof row.value !== 'string') continue;
         try {
@@ -443,7 +443,7 @@ async function canonicalizeAgentReferences(
           if (!Array.isArray(value) || !value.includes(legacyId)) continue;
           const nextValue = JSON.stringify(value.map((item) => item === legacyId ? canonicalId : item));
           const result = await targetClient.execute({
-            sql: `UPDATE ${'`'}${jsonSpec.table}${'`'} SET ${'`'}${jsonSpec.column}${'`'} = ? WHERE id = ?`,
+            sql: `UPDATE ${quoteIdentifier(jsonSpec.table)} SET ${quoteIdentifier(jsonSpec.column)} = ? WHERE id = ?`,
             args: [nextValue, row.id as string],
           });
           changed += result.rowsAffected;
