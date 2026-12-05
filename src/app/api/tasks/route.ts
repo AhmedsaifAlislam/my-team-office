@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -183,18 +182,23 @@ export async function POST(req: NextRequest) {
         payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority, actorId: session.userId, actorType: session.userType, reason }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_created',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId, createdBy: actor.createdBy, status, priority }),
+        correlationId: task.id,
+        dedupeKey: `task-created:${task.id}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
     });
-
-    await emitAutonomousEvent('task_created', {
-      taskId: task.id,
-      title: task.title,
-      assigneeId,
-      createdBy: actor.createdBy,
-      actorId: session.userId,
-      actorType: session.userType,
-      priority,
-      dueAt: task.dueAt,
-    }, task.id).catch((error) => console.error('[tasks] Runtime task_created signal failed:', error));
 
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (error) {
