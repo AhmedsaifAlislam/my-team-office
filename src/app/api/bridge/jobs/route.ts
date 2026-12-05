@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from "next/server";
 import { getBridgeJobs, getPendingBridgeJobs } from "@/db";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
@@ -5,7 +6,7 @@ import { requireFreshPermission, requirePermission, Permission } from "@/lib/aut
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function getBridgeJobsRoute(req: NextRequest) {
   // Bridge token authentication
   const bridgeResult = await verifyBridgeTokenHeader(req);
   if (!bridgeResult.valid) {
@@ -23,3 +24,4 @@ export async function GET(req: NextRequest) {
 
   return NextResponse.json({ ok: true, jobs });
 }
+export const GET = withApiMetrics(getBridgeJobsRoute);

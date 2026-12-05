@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCanonicalAgentId, type TeamMember } from '@/lib/team';
@@ -57,11 +57,30 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const asideRef = useRef<HTMLElement | null>(null);
+  const closeButtonRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
     if (!mobileOpen) return;
+    const previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeButtonRef.current?.focus();
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose?.();
+      if (event.key === 'Tab') {
+        const focusable = asideRef.current?.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])');
+        if (!focusable?.length) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault();
+          last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
     };
     const desktop = window.matchMedia('(min-width: 640px)');
     const closeOnDesktop = () => { if (desktop.matches) onClose?.(); };
@@ -70,11 +89,15 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
     return () => {
       window.removeEventListener('keydown', handleEscape);
       desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+      previousFocus?.focus();
     };
   }, [mobileOpen, onClose]);
 
   return (
     <aside
+      ref={asideRef}
+      tabIndex={-1}
       dir="rtl"
       className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
       role={mobileOpen ? 'dialog' : undefined}
@@ -103,7 +126,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
             </div>
           </div>
         )}
-        {mobileOpen && <button type="button" onClick={onClose} className="sm:hidden px-2 py-1 text-xs rounded-md border border-border-primary" aria-label="إغلاق القائمة">✕</button>}
+        {mobileOpen && <button ref={closeButtonRef} type="button" onClick={onClose} className="sm:hidden px-2 py-1 text-xs rounded-md border border-border-primary" aria-label="إغلاق القائمة">✕</button>}
         <button
           type="button"
           onClick={() => setCompact((prev) => !prev)}

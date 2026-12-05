@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from "next/server";
 import { claimBridgeJob } from "@/db";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
@@ -5,7 +6,7 @@ import { requireFreshPermission, requirePermission, Permission } from "@/lib/aut
 
 export const dynamic = "force-dynamic";
 
-export async function POST(
+async function postClaimBridgeJob(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -28,3 +29,4 @@ export async function POST(
 
   return NextResponse.json({ ok: true, job });
 }
+export const POST = withApiMetrics(postClaimBridgeJob);

@@ -16,6 +16,7 @@ interface Analytics {
   runtime: { byStatus: Counts };
   bridge: { byStatus: Counts };
   activity: { last24h: number };
+  requestLatency: { window: string; samples: number; routes: Array<{ route: string; samples: number; p50Ms: number; p95Ms: number; errors: number; errorRate: number }> };
   usage: { last24h: MetricWindow; last7d: MetricWindow; byModel: Array<MetricWindow & { model: string }> };
   measurementGaps: string[];
 }
@@ -25,7 +26,7 @@ const STATUS_LABELS: Record<string, string> = {
   offline: 'غير متصل', INBOX: 'الوارد', ASSIGNED: 'مُسندة', IN_PROGRESS: 'قيد التنفيذ',
   BLOCKED: 'متوقفة', REVIEW: 'مراجعة', DONE: 'مكتملة', ARCHIVED: 'مؤرشفة',
   CANCELLED: 'ملغاة', pending: 'قيد الانتظار', processing: 'قيد المعالجة',
-  completed: 'مكتمل', dead: 'فشل نهائي', failed: 'فشل', success: 'ناجح',
+  completed: 'مكتمل', done: 'مكتمل', claimed: 'تم الاستلام', dead: 'فشل نهائي', failed: 'فشل', success: 'ناجح',
 };
 
 const number = (value: number) => new Intl.NumberFormat('ar-EG').format(value);
@@ -139,6 +140,21 @@ export default function AnalyticsPage() {
           </section>
 
           <section className="rounded-xl border border-border-primary bg-bg-secondary p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h2 className="font-semibold text-sm">زمن استجابة المسارات المراقبة – آخر 24 ساعة</h2>
+              <span className="text-[10px] text-fg-tertiary">عينات محفوظة: {number(data.requestLatency.samples)} (آخر 2000 سجل كحد أقصى)</span>
+            </div>
+            {data.requestLatency.routes.length === 0 ? <p className="text-xs text-fg-tertiary">لم تُجمع عينات بعد. ستظهر القياسات بعد استخدام المسارات التي تم تفعيل instrumentation لها.</p> : (
+              <div className="overflow-x-auto">
+                <table className="w-full min-w-[620px] text-xs text-right">
+                  <thead className="text-fg-tertiary border-b border-border-primary"><tr><th className="py-2">المسار</th><th className="py-2">العينات</th><th className="py-2">P50</th><th className="py-2">P95</th><th className="py-2">أخطاء 5xx</th></tr></thead>
+                  <tbody>{data.requestLatency.routes.map((row) => <tr key={row.route} className="border-b border-border-primary/60"><td className="py-2 font-mono" dir="ltr">{row.route}</td><td className="py-2 tabular-nums">{number(row.samples)}</td><td className="py-2 tabular-nums">{number(row.p50Ms)} ms</td><td className="py-2 tabular-nums">{number(row.p95Ms)} ms</td><td className="py-2 tabular-nums">{number(row.errors)} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody>
+                </table>
+              </div>
+            )}
+          </section>
+
+          <section className="rounded-xl border border-border-primary bg-bg-secondary p-4">
             <h2 className="font-semibold text-sm mb-3">استهلاك النماذج – آخر 7 أيام</h2>
             {data.usage.byModel.length === 0 ? (
               <p className="text-xs text-fg-tertiary">لا توجد بيانات استخدام مسجلة خلال الفترة</p>
@@ -168,7 +184,7 @@ export default function AnalyticsPage() {
             <h2 className="font-semibold text-sm">مؤشرات لم تُقَس بعد</h2>
             <p className="mt-1 text-xs text-fg-secondary">لن نعرض أرقامًا تقديرية على أنها قياسات حقيقية. ما زالت هذه القياسات تحتاج إلى instrumentation مستقل:</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {data.measurementGaps.map((key) => <span key={key} className="rounded-md border border-border-primary px-2 py-1 text-[10px] text-fg-secondary">{({ api_latency: 'زمن استجابة API', chat_latency: 'زمن استجابة المحادثة', retrieval_latency: 'زمن استرجاع الذاكرة', render_performance: 'أداء الواجهة' } as Record<string, string>)[key] ?? key}</span>)}
+              {data.measurementGaps.map((key) => <span key={key} className="rounded-md border border-border-primary px-2 py-1 text-[10px] text-fg-secondary">{({ all_api_latency_coverage: 'تغطية قياس كل مسارات API', retrieval_latency: 'زمن استرجاع الذاكرة', render_performance: 'أداء الواجهة' } as Record<string, string>)[key] ?? key}</span>)}
             </div>
           </section>
         </>

@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextResponse } from 'next/server';
 import { eq, desc, max } from 'drizzle-orm';
 import { db } from '@/db';
@@ -15,7 +16,7 @@ import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
-export async function POST(
+async function postAgentChat(
   req: Request,
   context: { params: Promise<{ id: string }> }
 ) {
@@ -232,3 +233,4 @@ export async function POST(
     );
   }
 }
+export const POST = withApiMetrics(postAgentChat);

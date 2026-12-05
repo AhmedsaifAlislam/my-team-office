@@ -24,13 +24,16 @@ export function isCapabilityName(value: unknown): value is CapabilityName {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(CAPABILITY_MANIFEST, value);
 }
 
-export async function consumeCapabilityGrant(input: {
-  agentId: string;
-  capability: CapabilityName;
-  resource: string;
-  taskId?: string | null;
-  actor: string;
-}): Promise<boolean> {
+export async function withCapabilityGrant<T>(
+  input: {
+    agentId: string;
+    capability: CapabilityName;
+    resource: string;
+    taskId?: string | null;
+    actor: string;
+  },
+  operation: (tx: any, grant: typeof capabilityGrantsV2.$inferSelect) => Promise<T>,
+): Promise<{ authorized: boolean; value?: T }> {
   const now = new Date().toISOString();
 
   return db.transaction(async (tx) => {
@@ -52,7 +55,7 @@ export async function consumeCapabilityGrant(input: {
       .where(and(...conditions))
       .orderBy(asc(capabilityGrantsV2.expiresAt))
       .limit(1);
-    if (!candidate) return false;
+    if (!candidate) return { authorized: false };
 
     const [grant] = await tx.update(capabilityGrantsV2).set({
       usedCount: sql`${capabilityGrantsV2.usedCount} + 1`,
@@ -66,7 +69,7 @@ export async function consumeCapabilityGrant(input: {
       sql`${capabilityGrantsV2.usedCount} < ${capabilityGrantsV2.maxUses}`,
     )).returning();
 
-    if (!grant) return false;
+    if (!grant) return { authorized: false };
 
     await tx.insert(auditLogV2).values({
       id: generateId('audit'),
@@ -83,6 +86,21 @@ export async function consumeCapabilityGrant(input: {
       }),
       createdAt: now,
     });
-    return true;
+
+    // The protected operation runs in the same transaction. If it fails,
+    // the grant usage and audit row roll back with the operation.
+    const value = await operation(tx, grant);
+    return { authorized: true, value };
   });
+}
+
+export async function consumeCapabilityGrant(input: {
+  agentId: string;
+  capability: CapabilityName;
+  resource: string;
+  taskId?: string | null;
+  actor: string;
+}): Promise<boolean> {
+  const result = await withCapabilityGrant(input, async () => true);
+  return result.authorized;
 }

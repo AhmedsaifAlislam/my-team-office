@@ -3,7 +3,6 @@ import {
   addMemory,
   addMessage,
   createApproval,
-  createBridgeJob,
   createOrder,
   getApprovals,
   getBridgeJobs,
@@ -16,7 +15,10 @@ import {
   updateInboxItem,
   updateOrder,
 } from "@/db";
-import { nowIso } from "@/db";
+import { nowIso, db } from "@/db";
+import { auditLogV2, bridgeJobsV2, ordersV2 } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { generateId } from "@/lib/utils";
 import { OPS_AGENT_ID, SULTAN_AGENT_ID } from "../agents/personas";
 import { callLLM } from "../llm";
 import {
@@ -27,7 +29,7 @@ import {
   type ParsedOrder,
 } from "./extract";
 import type { MaintenanceResult, Order, AttachmentRef } from "../types";
-import { consumeCapabilityGrant } from "@/lib/auth/capabilities";
+import { consumeCapabilityGrant, withCapabilityGrant } from "@/lib/auth/capabilities";
 
 function safeJson(value: unknown): unknown {
   if (value == null) return null;
@@ -673,49 +675,77 @@ export async function createInjectionJob(orderId: string, actor: string): Promis
   if (!order.brand) return { error: "الماركة مطلوبة قبل الحقن" };
   if (!order.model) return { error: "الموديل مطلوب قبل الحقن" };
 
-  if (actor !== "human") {
-    const capabilityAgentId = actor === "system"
+  const payload = buildErpPayload(order);
+  const now = nowIso();
+  const persistJob = async (tx: any) => {
+    const jobId = generateId('job');
+    await tx.insert(bridgeJobsV2).values({
+      id: jobId,
+      type: 'erp_inject',
+      status: 'pending',
+      payload: JSON.stringify(payload),
+      result: null,
+      error: null,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await tx.update(ordersV2).set({
+      status: 'injecting',
+      erpPayload: JSON.stringify(payload),
+      updatedAt: now,
+    }).where(eq(ordersV2.id, order.id));
+    await tx.insert(auditLogV2).values({
+      id: generateId('audit'),
+      actor,
+      action: 'erp_injection_queued',
+      target: order.id,
+      details: JSON.stringify({ jobId, payload }),
+      createdAt: now,
+    });
+    return jobId;
+  };
+
+  let jobId: string;
+  if (actor === 'human') {
+    jobId = await db.transaction(persistJob);
+  } else {
+    const capabilityAgentId = actor === 'system'
       ? SULTAN_AGENT_ID
-      : actor.startsWith("agent:")
-        ? actor.slice("agent:".length)
-        : "";
-    const granted = capabilityAgentId
-      ? await consumeCapabilityGrant({
+      : actor.startsWith('agent:')
+        ? actor.slice('agent:'.length)
+        : '';
+    const result = capabilityAgentId
+      ? await withCapabilityGrant({
           agentId: capabilityAgentId,
-          capability: "bridge.erp.inject",
+          capability: 'bridge.erp.inject',
           resource: `order:${orderId}`,
           actor,
-        })
-      : false;
-    if (!granted) {
-      await updateOrder(order.id, { status: "needs_review" });
-      await ensureReviewApproval(order, "تم إيقاف الحقن الآلي لعدم وجود تفويض capability صالح ومحدد لهذا الطلب.");
-      await addAudit(actor, "capability_denied", order.id, {
-        capability: "bridge.erp.inject",
+        }, persistJob)
+      : { authorized: false as const };
+    if (!result.authorized || !result.value) {
+      await updateOrder(order.id, { status: 'needs_review' });
+      await ensureReviewApproval(order, 'تم إيقاف الحقن الآلي لعدم وجود تفويض capability صالح ومحدد لهذا الطلب.');
+      await addAudit(actor, 'capability_denied', order.id, {
+        capability: 'bridge.erp.inject',
         resource: `order:${orderId}`,
       });
-      return { error: "CAPABILITY_GRANT_REQUIRED" };
+      return { error: 'CAPABILITY_GRANT_REQUIRED' };
     }
+    jobId = result.value;
+  }
+  try {
+    await addMessage(
+      "team",
+      "system",
+      null,
+      `تم تجهيز حقن الطلب ${order.customerName ?? order.id} في ERP. افتح صفحة الطلب في البوابة، وشغّل الإضافة للتنفيذ.`,
+      { kind: "erp_injection_queued", orderId: order.id, jobId },
+    );
+  } catch (notificationError) {
+    console.error('[erp-injection] queued job notification failed:', notificationError);
   }
 
-  const payload = buildErpPayload(order);
-  const job = await createBridgeJob("erp_inject", payload);
-
-  await updateOrder(order.id, {
-    status: "injecting",
-    erpPayload: payload,
-  });
-
-  await addAudit(actor, "erp_injection_queued", order.id, { jobId: job.id, payload });
-  await addMessage(
-    "team",
-    "system",
-    null,
-    `تم تجهيز حقن الطلب ${order.customerName ?? order.id} في ERP. افتح صفحة الطلب في البوابة، وشغّل الإضافة للتنفيذ.`,
-    { kind: "erp_injection_queued", orderId: order.id, jobId: job.id },
-  );
-
-  return { jobId: job.id };
+  return { jobId };
 }
 
 export async function handleInjectionResult(
