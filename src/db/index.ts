@@ -734,28 +734,71 @@ export async function createBridgeJob(type: string, payload: Record<string, unkn
   return job;
 }
 
-export async function claimBridgeJob(id: string) {
-  const now = new Date().toISOString();
+export async function claimBridgeJob(id: string, claimedBy = 'bridge') {
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const claimToken = crypto.randomBytes(32).toString('hex');
+  const claimTokenHash = crypto.createHash('sha256').update(claimToken).digest('hex');
+  const claimExpiresAt = new Date(nowDate.getTime() + 5 * 60_000).toISOString();
+
   const claimed = await db
     .update(schema.bridgeJobsV2)
-    .set({ status: 'claimed', updatedAt: now })
-    .where(and(eq(schema.bridgeJobsV2.id, id), eq(schema.bridgeJobsV2.status, 'pending')))
-    .returning();
-  return claimed[0] ?? null;
-}
-
-export async function completeBridgeJob(id: string, resultData: Record<string, unknown> | null, error?: string | null) {
-  const now = new Date().toISOString();
-  await db
-    .update(schema.bridgeJobsV2)
     .set({
-      status: error ? 'failed' : 'done',
-      result: resultData ? JSON.stringify(resultData) : null,
-      error: error ?? null,
+      status: 'claimed',
+      claimTokenHash,
+      claimedAt: now,
+      claimExpiresAt,
+      claimedBy: claimedBy.slice(0, 128),
       updatedAt: now,
     })
-    .where(eq(schema.bridgeJobsV2.id, id));
-  return getBridgeJobById(id);
+    .where(and(
+      eq(schema.bridgeJobsV2.id, id),
+      or(
+        eq(schema.bridgeJobsV2.status, 'pending'),
+        and(
+          eq(schema.bridgeJobsV2.status, 'claimed'),
+          sql`${schema.bridgeJobsV2.claimExpiresAt} IS NOT NULL AND ${schema.bridgeJobsV2.claimExpiresAt} < ${now}`,
+        ),
+      ),
+    ))
+    .returning();
+  return claimed[0] ? { job: claimed[0], claimToken } : null;
+}
+
+export async function completeBridgeJob(
+  id: string,
+  claimToken: string,
+  resultData: Record<string, unknown> | null,
+  error?: string | null,
+) {
+  if (!/^[a-f0-9]{64}$/i.test(claimToken)) return null;
+  const now = new Date().toISOString();
+  const claimTokenHash = crypto.createHash('sha256').update(claimToken).digest('hex');
+  const [current] = await db.select().from(schema.bridgeJobsV2)
+    .where(eq(schema.bridgeJobsV2.id, id)).limit(1);
+  if (!current || current.status !== 'claimed' || !current.claimTokenHash || !current.claimExpiresAt || current.claimExpiresAt <= now) {
+    return null;
+  }
+
+  const expected = Buffer.from(current.claimTokenHash, 'hex');
+  const supplied = Buffer.from(claimTokenHash, 'hex');
+  if (expected.length !== supplied.length || !crypto.timingSafeEqual(expected, supplied)) return null;
+
+  const updated = await db.update(schema.bridgeJobsV2).set({
+    status: error ? 'failed' : 'done',
+    result: resultData ? JSON.stringify(resultData) : null,
+    error: error ?? null,
+    claimTokenHash: null,
+    claimExpiresAt: null,
+    updatedAt: now,
+  }).where(and(
+    eq(schema.bridgeJobsV2.id, id),
+    eq(schema.bridgeJobsV2.status, 'claimed'),
+    eq(schema.bridgeJobsV2.claimTokenHash, claimTokenHash),
+    sql`${schema.bridgeJobsV2.claimExpiresAt} > ${now}`,
+  )).returning({ id: schema.bridgeJobsV2.id });
+
+  return updated.length ? getBridgeJobById(id) : null;
 }
 
 // ============================================
