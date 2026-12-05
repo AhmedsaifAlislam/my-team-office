@@ -176,6 +176,7 @@ async function postTask(req: NextRequest) {
         zone: 'tasks',
         summary: `تم إنشاء المهمة: ${task.title}`,
         payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority, actor: { type: session.userType, id: session.userId } }),
+        correlationId: task.id,
         createdAt: now,
       });
       await tx.insert(runtimeEventsV2).values({
