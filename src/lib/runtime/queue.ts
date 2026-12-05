@@ -1,4 +1,4 @@
-import { and, asc, eq, gte, inArray, isNull, lte, lt, or, sql } from 'drizzle-orm';
+import { and, asc, eq, gte, gt, inArray, isNull, lte, lt, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { agentJobsV2, runtimeLocksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
@@ -130,15 +130,18 @@ export async function persistAgentJobResult(
   jobId: string,
   workerId: string,
   result: Record<string, unknown>,
-): Promise<void> {
-  await db.update(agentJobsV2).set({
+): Promise<boolean> {
+  const now = new Date().toISOString();
+  const updated = await db.update(agentJobsV2).set({
     resultJson: JSON.stringify(result),
-    updatedAt: new Date().toISOString(),
+    updatedAt: now,
   }).where(and(
     eq(agentJobsV2.id, jobId),
     eq(agentJobsV2.status, 'running'),
     eq(agentJobsV2.lockedBy, workerId),
-  ));
+    gt(agentJobsV2.leaseExpiresAt, now),
+  )).returning({ id: agentJobsV2.id });
+  return updated.length > 0;
 }
 
 export async function completeAgentJob(
@@ -159,6 +162,7 @@ export async function completeAgentJob(
     eq(agentJobsV2.id, jobId),
     eq(agentJobsV2.status, 'running'),
     eq(agentJobsV2.lockedBy, workerId),
+    gt(agentJobsV2.leaseExpiresAt, now),
   )).returning({ id: agentJobsV2.id });
   return updated.length > 0;
 }
@@ -181,6 +185,7 @@ export async function failAgentJob(jobId: string, workerId: string, error: unkno
     eq(agentJobsV2.id, jobId),
     eq(agentJobsV2.status, 'running'),
     eq(agentJobsV2.lockedBy, workerId),
+    gt(agentJobsV2.leaseExpiresAt, now.toISOString()),
   )).returning({ id: agentJobsV2.id });
 
   return updated.length ? (dead ? 'dead' : 'retry') : 'lost';
@@ -198,6 +203,7 @@ export async function cancelClaimedAgentJob(jobId: string, workerId: string, rea
     eq(agentJobsV2.id, jobId),
     eq(agentJobsV2.status, 'running'),
     eq(agentJobsV2.lockedBy, workerId),
+    gt(agentJobsV2.leaseExpiresAt, now),
   )).returning({ id: agentJobsV2.id });
   return updated.length > 0;
 }
@@ -262,6 +268,35 @@ export async function acquireRuntimeLease(workerId: string, leaseMs = 90_000): P
       eq(runtimeLocksV2.ownerId, workerId),
       lte(runtimeLocksV2.leaseExpiresAt, now),
     ),
+  )).returning({ id: runtimeLocksV2.id });
+  return updated.length > 0;
+}
+
+export async function renewAgentJobLease(jobId: string, workerId: string, leaseMs = 90_000): Promise<boolean> {
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const updated = await db.update(agentJobsV2).set({
+    leaseExpiresAt: new Date(nowDate.getTime() + leaseMs).toISOString(),
+    updatedAt: now,
+  }).where(and(
+    eq(agentJobsV2.id, jobId),
+    eq(agentJobsV2.status, 'running'),
+    eq(agentJobsV2.lockedBy, workerId),
+    gt(agentJobsV2.leaseExpiresAt, now),
+  )).returning({ id: agentJobsV2.id });
+  return updated.length > 0;
+}
+
+export async function renewRuntimeLease(workerId: string, leaseMs = 120_000): Promise<boolean> {
+  const nowDate = new Date();
+  const now = nowDate.toISOString();
+  const updated = await db.update(runtimeLocksV2).set({
+    leaseExpiresAt: new Date(nowDate.getTime() + leaseMs).toISOString(),
+    updatedAt: now,
+  }).where(and(
+    eq(runtimeLocksV2.id, 'autonomous-worker'),
+    eq(runtimeLocksV2.ownerId, workerId),
+    gt(runtimeLocksV2.leaseExpiresAt, now),
   )).returning({ id: runtimeLocksV2.id });
   return updated.length > 0;
 }
