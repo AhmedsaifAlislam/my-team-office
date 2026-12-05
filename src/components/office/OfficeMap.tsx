@@ -273,7 +273,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
           </div>
           <div className="space-y-1.5">
             {agents.map((agent) => {
-              const accent = AGENT_ACCENTS[agent.roleCode] ?? {
+              const accent = AGENT_ACCENTS[agent.roleCode.toLowerCase()] ?? {
                 ring: '#38bdf8',
                 fill: '#0284c7',
               };
