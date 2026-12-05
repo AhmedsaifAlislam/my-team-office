@@ -100,7 +100,7 @@ export async function POST(
         .where(eq(messagesV2.channelId, channelId))
         .orderBy(desc(messagesV2.createdAt), desc(messagesV2.id))
         .limit(12);
-      const channelConversation = [...recentChannelRows].reverse().map((item) => ({
+      const channelConversation: Array<{ role: 'system' | 'assistant' | 'user'; content: string }> = [...recentChannelRows].reverse().map((item) => ({
         role: item.senderType === 'agent' ? 'assistant' as const : 'user' as const,
         content: clipText(item.content, 1200),
       }));
@@ -232,7 +232,7 @@ export async function POST(
 
     const userMessageId = generateId('msg');
 
-    const conversation = historyRows.slice(-8).map((m) => ({
+    const conversation: Array<{ role: 'system' | 'assistant' | 'user'; content: string }> = historyRows.slice(-8).map((m) => ({
       role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
       content: clipText(m.content, 1200),
     }));
