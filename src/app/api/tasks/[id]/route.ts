@@ -3,7 +3,7 @@ import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requireFreshPermission, requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
@@ -11,17 +11,17 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
-function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
+async function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): Promise<boolean> {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
+    await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function getTaskForActor(id: string, session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
   const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
   if (!task) return { task: null, forbidden: false };
 
-  if (canManageAllTasks(session)) return { task, forbidden: false };
+  if (await canManageAllTasks(session)) return { task, forbidden: false };
   if (session.userType !== 'agent') return { task: null, forbidden: true };
 
   const canonicalId = await requireCanonicalAgentId(session.userId);
@@ -71,7 +71,7 @@ export async function PATCH(
     const { id } = await context.params;
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const session = auth.session!;
-    const manager = canManageAllTasks(session);
+    const manager = await canManageAllTasks(session);
     const access = await getTaskForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
