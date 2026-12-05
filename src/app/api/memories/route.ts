@@ -95,6 +95,12 @@ export async function POST(req: NextRequest) {
     const now = new Date().toISOString();
     const id = generateId("mem");
     const contentHash = createHash("sha256").update(content).digest("hex");
+    const [duplicate] = await db.select({ id: memoriesV2.id }).from(memoriesV2).where(and(
+      eq(memoriesV2.agentId, agentId),
+      eq(memoriesV2.contentHash, contentHash),
+      eq(memoriesV2.visibility, "private"),
+    )).limit(1);
+    if (duplicate) return NextResponse.json({ ok: false, error: "MEMORY_DUPLICATE", existingId: duplicate.id }, { status: 409 });
     const memory = {
       id, agentId, kind, content, importance, source, sourceRef,
       visibility: "private", tags: JSON.stringify(tags), contentHash,
