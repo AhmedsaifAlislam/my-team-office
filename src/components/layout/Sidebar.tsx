@@ -57,6 +57,15 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
   const [compact, setCompact] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const handleEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose?.();
+    };
+    window.addEventListener('keydown', handleEscape);
+    return () => window.removeEventListener('keydown', handleEscape);
+  }, [mobileOpen, onClose]);
+
   return (
     <aside
       dir="rtl"
@@ -65,7 +74,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
       aria-modal={mobileOpen ? true : undefined}
       aria-label={mobileOpen ? 'القائمة الرئيسية' : undefined}
       style={{
-        display: 'flex',
+        display: mobileOpen ? 'flex' : undefined,
         width: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
         flexBasis: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
         height: mobileOpen ? '100dvh' : 'calc(100dvh - 144px)',
