@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { enqueueTaskExecution } from '@/lib/runtime/queue';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -152,6 +153,17 @@ export async function PATCH(
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
     else if (current.status === 'DONE') patch.completedAt = null;
 
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
+    const assignmentChanged = nextAssignee !== current.assigneeId;
+    const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
+    const shouldEnqueueExecution = Boolean(
+      nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable),
+    );
+    if (shouldEnqueueExecution) {
+      patch.assignmentVersion = (current.assignmentVersion ?? 0) + 1;
+    }
+
     const sessionAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
       : null;
@@ -184,7 +196,16 @@ export async function PATCH(
     });
 
     if (!updated) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    return NextResponse.json({ ok: true, task: {
+    let executionQueued = false;
+    if (updated.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(updated.status) && shouldEnqueueExecution) {
+      try {
+        await enqueueTaskExecution(updated);
+        executionQueued = true;
+      } catch (queueError) {
+        console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
+      }
+    }
+    return NextResponse.json({ ok: true, executionQueued, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
       priority: normalizeTaskPriority(updated.priority),
