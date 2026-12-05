@@ -24,6 +24,6 @@ export function filterCanonicalAgentRows<T extends { id: string }>(rows: T[]): T
   const ids = new Set(rows.map((row) => row.id));
   return rows.filter((row) => {
     const canonicalId = LEGACY_TO_CANONICAL[row.id];
-    return !canonicalId || !ids.has(canonicalId);
+    return !canonicalId || canonicalId === row.id || !ids.has(canonicalId);
   });
 }
