@@ -143,6 +143,10 @@ export async function PATCH(
       nextStatus = 'INBOX';
     }
 
+    if ((nextStatus === 'ASSIGNED' && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
+      return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 409 });
+    }
+
     if (!canTransitionTask(normalizeTaskStatus(current.status) ?? 'INBOX', nextStatus)) {
       return NextResponse.json({
         ok: false,
@@ -229,7 +233,7 @@ export async function DELETE(
     const archived = await db.transaction(async (tx) => {
       const [task] = await tx.update(tasksV2)
         .set({ status: 'ARCHIVED', updatedAt: now })
-        .where(eq(tasksV2.id, id))
+        .where(and(eq(tasksV2.id, id), eq(tasksV2.updatedAt, current.updatedAt)))
         .returning();
       if (!task) return null;
       await tx.insert(activityEvents).values({
@@ -244,7 +248,7 @@ export async function DELETE(
       return task;
     });
 
-    if (!archived) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    if (!archived) return NextResponse.json({ ok: false, error: 'TASK_MODIFIED_CONCURRENTLY', message: 'تم تعديل المهمة من جلسة أخرى؛ أعد تحميلها قبل الأرشفة' }, { status: 409 });
     return NextResponse.json({ ok: true, task: {
       ...archived,
       status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',
