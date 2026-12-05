@@ -222,7 +222,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL` (added private/team/project scopes, provenance, tags, source, retention, archive status, audit records, CRUD/retrieval APIs, a searchable memory workspace, lexical relevance/importance/recency ranking, bounded untrusted prompt context, and agent-scoped retrieval in direct/channel chat and multi-agent discussions. Automated memory extraction, vector/hybrid retrieval, permanent deletion/forgetting policy, and canonical project membership remain outstanding; validation deferred).
 
 ---
 
