@@ -3,7 +3,7 @@ import { asc, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { generateId } from '@/lib/utils';
 import { agents, desks, activityEvents } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -31,7 +31,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
   try {
