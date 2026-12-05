@@ -452,7 +452,7 @@ async function reconcileAssignedTasks(): Promise<void> {
     if (!assignee) {
       const now = new Date().toISOString();
       await db.transaction(async (tx) => {
-        await tx.update(tasksV2).set({
+        const blocked = await tx.update(tasksV2).set({
           status: 'BLOCKED',
           nextAction: 'الموظف المكلف غير موجود في دليل الموظفين؛ يلزم إعادة الإسناد',
           updatedAt: now,
@@ -460,8 +460,8 @@ async function reconcileAssignedTasks(): Promise<void> {
           eq(tasksV2.id, task.id),
           eq(tasksV2.assigneeId, task.assigneeId),
           inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
-        ));
-        await tx.insert(activityEvents).values({
+        )).returning({ id: tasksV2.id });
+        if (blocked[0]) await tx.insert(activityEvents).values({
           id: `task-assignee-missing-${task.id}-${task.assignmentVersion}`,
           agentId: null,
           eventType: 'task_assignment_invalid',
