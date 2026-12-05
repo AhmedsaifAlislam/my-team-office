@@ -17,17 +17,18 @@ Execution policy: run this campaign only after the implementation candidate is p
 Run on the disposable test copy:
 
     npm ci
-    npm run typecheck
-    npm run test:auth
-    npm run build
 
 Then, only against the disposable test database:
 
     $env:DATABASE_URL = "file:./data/validation-office.db"
     $env:DATABASE_PATH = "./data/validation-no-legacy.db"
     npm run db:migrate
+    npx tsx scripts/seed-phase1.ts
+    npm run typecheck
+    npm run test:auth
+    npm run build
 
-The migration command also runs the legacy data-copy step. The example DATABASE_PATH intentionally points to a nonexistent test source so the run does not read your real local database. For legacy-copy validation, first create a sanitized copy and point DATABASE_PATH to that copy. Verify the copy summary and inspect the target database before proceeding. Existing automated scripts cover typecheck, auth tests, build, and migrations; the remaining checks require targeted API/browser tests or manual verification.
+The migration command also runs the legacy data-copy step. The example DATABASE_PATH intentionally points to a nonexistent test source so the run does not read your real local database. For legacy-copy validation, first create a sanitized copy and point DATABASE_PATH to that copy. The Phase 1 seed is required before test:auth because the identity test resolves the canonical operations agent from the database. Verify the copy/seed summary and inspect the target database before proceeding. Existing automated scripts cover typecheck, auth tests, build, and migrations; the remaining checks require targeted API/browser tests or manual verification.
 
 ## 1. Stage 1 — Database foundation and recovery
 
