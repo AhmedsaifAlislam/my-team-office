@@ -4,6 +4,7 @@ import { discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, desc, max, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function POST(
   req: NextRequest,
@@ -50,32 +51,28 @@ export async function POST(
       }
     }
 
-    // Get next sequence number
-    const seqResult = await db.select({ maxSeq: max(discussionMessages.seq) })
-      .from(discussionMessages)
-      .where(eq(discussionMessages.discussionId, id));
-    const nextSeq = (seqResult[0]?.maxSeq ?? 0) + 1;
-
-    // Get discussion phase for message
+    const createdAt = new Date().toISOString();
     const discPhase = discussion[0]?.currentPhase ?? 'proposal';
-
-    // Insert message
-    const [message] = await db.insert(discussionMessages).values({
-      id: crypto.randomUUID(),
-      discussionId: id,
-      agentId,
-      role,
-      content: content.trim(),
-      seq: nextSeq,
-      phase: discPhase,
-      stance: 'analysis',
-      risksFound: '[]',
-      replyToMessageId: null,
-      createdAt: new Date().toISOString(),
-    }).returning();
-
-    // Update discussion updatedAt
-    await db.update(discussions).set({ updatedAt: new Date().toISOString() }).where(eq(discussions.id, id));
+    const message = await db.transaction(async (tx) => {
+      const [seqResult] = await tx.select({ maxSeq: max(discussionMessages.seq) })
+        .from(discussionMessages)
+        .where(eq(discussionMessages.discussionId, id));
+      const [inserted] = await tx.insert(discussionMessages).values({
+        id: generateId('msg'),
+        discussionId: id,
+        agentId,
+        role,
+        content: content.trim().slice(0, 4000),
+        seq: (seqResult?.maxSeq ?? 0) + 1,
+        phase: discPhase,
+        stance: 'analysis',
+        risksFound: '[]',
+        replyToMessageId: null,
+        createdAt,
+      }).returning();
+      await tx.update(discussions).set({ updatedAt: createdAt }).where(eq(discussions.id, id));
+      return inserted;
+    });
 
     // Get agent info for response
     let agentInfo = null;
