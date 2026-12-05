@@ -713,12 +713,21 @@ async function reconcileEventOutbox(): Promise<void> {
 }
 
 async function reconcileAssignedTasks(): Promise<void> {
+  const cursorKey = 'runtime.event_cursor.assigned_tasks';
+  const cursor = await readEventCursor(cursorKey);
   const assigned = await db.select({
     id: tasksV2.id,
     title: tasksV2.title,
     assigneeId: tasksV2.assigneeId,
     assignmentVersion: tasksV2.assignmentVersion,
-  }).from(tasksV2).where(inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS'])).limit(500);
+    updatedAt: tasksV2.updatedAt,
+  }).from(tasksV2)
+    .where(and(
+      inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+      afterCursor(tasksV2.updatedAt, tasksV2.id, cursor),
+    ))
+    .orderBy(asc(tasksV2.updatedAt), asc(tasksV2.id))
+    .limit(500);
 
   const deadJobs = await db.select().from(agentJobsV2)
     .where(and(eq(agentJobsV2.kind, 'task_execution'), eq(agentJobsV2.status, 'dead')));
@@ -726,8 +735,23 @@ async function reconcileAssignedTasks(): Promise<void> {
     await handleDeadJob(deadJob, deadJob.lastError ?? 'Maximum retry attempts exhausted');
   }
 
+  let allEnqueued = true;
   for (const task of assigned) {
-    if (!task.assigneeId) continue;
+    if (!task.assigneeId) {
+      const now = new Date().toISOString();
+      await db.update(tasksV2).set({
+        status: 'BLOCKED',
+        nextAction: 'المهمة في حالة تنفيذ دون موظف مكلف؛ يلزم إعادة الإسناد',
+        updatedAt: now,
+      }).where(and(
+        eq(tasksV2.id, task.id),
+        eq(tasksV2.assignmentVersion, task.assignmentVersion),
+        eq(tasksV2.updatedAt, task.updatedAt),
+        inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+      ));
+      continue;
+    }
+
     const [assignee] = await db.select({ id: agents.id }).from(agents)
       .where(eq(agents.id, task.assigneeId)).limit(1);
     if (!assignee) {
@@ -739,8 +763,9 @@ async function reconcileAssignedTasks(): Promise<void> {
           updatedAt: now,
         }).where(and(
           eq(tasksV2.id, task.id),
-          eq(tasksV2.assigneeId, task.assigneeId),
+          eq(tasksV2.assigneeId, task.assigneeId!),
           eq(tasksV2.assignmentVersion, task.assignmentVersion),
+          eq(tasksV2.updatedAt, task.updatedAt),
           inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
         )).returning({ id: tasksV2.id });
         if (blocked[0]) await tx.insert(activityEvents).values({
@@ -762,8 +787,14 @@ async function reconcileAssignedTasks(): Promise<void> {
     try {
       await enqueueTaskExecution(task);
     } catch (error) {
+      allEnqueued = false;
       console.error('[AutonomousWorker] Task enqueue deferred until next reconciliation', task.id, error);
     }
+  }
+
+  if (allEnqueued && assigned.length > 0) {
+    const last = assigned[assigned.length - 1];
+    await writeEventCursor(cursorKey, { timestamp: last.updatedAt, id: last.id });
   }
 }
 
