@@ -177,7 +177,7 @@ export async function POST(req: Request) {
       await tx.update(discussions).set({ updatedAt: completedAt }).where(eq(discussions.id, discussionId));
       await tx.insert(activityEvents).values({
         id: generateId('evt'),
-        agentId: requesterAgentId ?? selectedAgents[0].id,
+        agentId: requesterAgentId,
         eventType: 'discussion_created',
         zone,
         summary: `جلسة نقاش حول "${topic}" بمشاركة ${selectedAgents.length} موظفين`,
