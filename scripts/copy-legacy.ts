@@ -121,12 +121,6 @@ const COPIES: CopySpec[] = [
     targetColumns: ['id', 'type', 'status', 'payload', 'result', 'error', 'created_at', 'updated_at'],
     select: ['id', 'type', "COALESCE(status, 'pending')", "COALESCE(payload, '{}')", 'result', 'error', 'created_at', 'updated_at'],
   },
-  {
-    target: 'activity_events_v2',
-    source: 'agent_activities_v2',
-    targetColumns: ['id', 'agent_id', 'event_type', 'zone', 'kind', 'summary', 'payload_json', 'risk_level', 'created_at'],
-    select: ["'migrated-' || id", 'agent_id', "COALESCE(kind, 'legacy_activity')", 'zone', 'kind', 'summary', "json_object('riskLevel', risk_level)", "COALESCE(risk_level, 'low')", 'created_at'],
-  },
 ];
 
 type LegacyRow = Record<string, unknown>;
@@ -197,6 +191,60 @@ async function copyRows(
     const result = await targetClient.execute({ sql: insertSql, args });
     copied += result.rowsAffected;
   }
+  return copied;
+}
+
+async function copyActivityRows(
+  sourceClient: ReturnType<typeof createClient>,
+  targetClient: ReturnType<typeof createClient>,
+  sourceTable: 'activity_events_v2' | 'agent_activities_v2',
+  idPrefix: string,
+): Promise<number> {
+  const tableInfo = await sourceClient.execute(`PRAGMA table_info(\`${sourceTable}\`)`);
+  const sourceColumns = new Set(tableInfo.rows.map((row) => String(row.name)));
+  if (!sourceColumns.has('id')) return 0;
+
+  const rows = await sourceClient.execute(`SELECT * FROM \`${sourceTable}\``);
+  const knownAgentsResult = await targetClient.execute('SELECT id FROM agents_v2');
+  const knownAgents = new Set(knownAgentsResult.rows.map((row) => String(row.id)));
+  let copied = 0;
+
+  for (const raw of rows.rows) {
+    const row = raw as unknown as LegacyRow;
+    const rawId = textValue(row.id, '');
+    if (!rawId) continue;
+
+    const agentIdValue = typeof row.agent_id === 'string' && knownAgents.has(row.agent_id) ? row.agent_id : null;
+    const eventKind = textValue(row.kind, 'legacy_activity');
+    const eventType = sourceTable === 'agent_activities_v2'
+      ? eventKind
+      : textValue(row.event_type, eventKind);
+    const riskLevel = textValue(row.risk_level, 'low');
+    const existingPayload = typeof row.payload_json === 'string' ? row.payload_json : null;
+    const payload = existingPayload ?? JSON.stringify({ riskLevel, ...(row.agent_id && !agentIdValue ? { legacyAgentId: row.agent_id } : {}) });
+    const id = `${idPrefix}${rawId}`;
+
+    const result = await targetClient.execute({
+      sql: `INSERT OR IGNORE INTO activity_events_v2 (
+        id, agent_id, event_type, zone, kind, summary, payload_json,
+        risk_level, correlation_id, created_at
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [
+        id,
+        agentIdValue,
+        eventType,
+        typeof row.zone === 'string' ? row.zone : null,
+        sourceColumns.has('kind') ? eventKind : null,
+        textValue(row.summary, 'Legacy activity'),
+        payload,
+        riskLevel,
+        typeof row.correlation_id === 'string' ? row.correlation_id : null,
+        textValue(row.created_at, new Date().toISOString()),
+      ],
+    });
+    copied += result.rowsAffected;
+  }
+
   return copied;
 }
 
@@ -391,6 +439,12 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     for (const spec of COPIES) {
       copied[spec.target] = await copyRows(sourceClient, targetClient, existingSource, existingTarget, spec);
     }
+
+    // Preserve both current canonical events and the older activity stream.
+    // Agent references are nulled (and retained in payload) only for orphaned
+    // historical actors, because activity_events_v2.agent_id is nullable.
+    copied.activity_events_v2 = await copyActivityRows(sourceClient, targetClient, 'activity_events_v2', '');
+    copied.activity_events_v2 += await copyActivityRows(sourceClient, targetClient, 'agent_activities_v2', 'migrated-');
 
     const summary = Object.entries(copied).map(([table, count]) => `${table}+${count}`).join(', ');
     console.info(`[db:copy] Source: ${sourcePath}`);
