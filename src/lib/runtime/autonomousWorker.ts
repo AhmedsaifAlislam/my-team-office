@@ -178,7 +178,7 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
       const now = new Date().toISOString();
       const started = await db.transaction(async (tx) => {
         const rows = await tx.update(tasksV2).set({ status: 'IN_PROGRESS', updatedAt: now })
-          .where(and(eq(tasksV2.id, task.id), eq(tasksV2.assigneeId, agent.id), eq(tasksV2.status, 'ASSIGNED')))
+          .where(and(eq(tasksV2.id, task.id), eq(tasksV2.assigneeId, agent.id), eq(tasksV2.assignmentVersion, jobAssignmentVersion), eq(tasksV2.status, 'ASSIGNED')))
           .returning({ id: tasksV2.id });
         if (rows[0]) {
           await tx.insert(activityEvents).values({
@@ -252,7 +252,7 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
     return;
   }
   if (latestTask.status === 'REVIEW' && latestTask.evidence?.includes(marker)) {
-    await completeAgentJob(job.id, workerId, result);
+    if (!await completeAgentJob(job.id, workerId, result)) throw new Error('JOB_LEASE_LOST_BEFORE_COMPLETION');
     return;
   }
   if (!['ASSIGNED', 'IN_PROGRESS'].includes(latestTask.status)) {
@@ -272,6 +272,7 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
     }).where(and(
       eq(tasksV2.id, latestTask.id),
       eq(tasksV2.assigneeId, agent.id),
+      eq(tasksV2.assignmentVersion, jobAssignmentVersion),
       inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
     )).returning({ id: tasksV2.id });
 
