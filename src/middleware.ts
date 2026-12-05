@@ -26,6 +26,16 @@ export async function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Bridge endpoints verify the database-backed bridge token themselves. Let only
+  // this explicit allowlist reach those handlers without a browser JWT.
+  const bridgeToken = request.headers.get('x-bridge-token');
+  const bridgeRoute = pathname === '/api/inbox' ||
+    pathname === '/api/bridge/jobs' ||
+    pathname.startsWith('/api/bridge/jobs/');
+  if (isApiRoute(pathname) && bridgeToken && bridgeRoute) {
+    return NextResponse.next();
+  }
+
   // 4. FAIL-CLOSED: Verify session for ALL other routes
   const session = await verifySession(request);
 
@@ -48,7 +58,9 @@ export async function middleware(request: NextRequest) {
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-session-user', JSON.stringify({
     userId: session.userId,
+    agentId: session.userId,
     userType: session.userType,
+    permissions: session.permissions,
     role: session.role,
     issuedAt: session.issuedAt,
     expiresAt: session.expiresAt,
