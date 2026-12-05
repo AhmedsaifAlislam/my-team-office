@@ -19,6 +19,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
 
   try {
     const { id: agentId } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const session = auth.session!;
     if (!(await hasSessionCapability(session, 'windows.read', `agents/${agentId}/windows`))) {
       return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
