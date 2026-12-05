@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '@/components/ui/DesignSystem';
+import { getAllowedTaskTransitions } from '@/lib/tasks/workflow';
 
 type TaskStatus = 'INBOX' | 'ASSIGNED' | 'IN_PROGRESS' | 'BLOCKED' | 'REVIEW' | 'DONE' | 'ARCHIVED' | 'CANCELLED';
 type TaskPriority = 'low' | 'medium' | 'high' | 'urgent';
@@ -50,17 +51,6 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 
 const ACTIVE_STATUSES: TaskStatus[] = ['INBOX', 'ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'REVIEW'];
 const ALL_STATUSES: TaskStatus[] = [...ACTIVE_STATUSES, 'DONE', 'ARCHIVED', 'CANCELLED'];
-const TASK_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
-  INBOX: ['ASSIGNED', 'IN_PROGRESS', 'CANCELLED', 'ARCHIVED'],
-  ASSIGNED: ['IN_PROGRESS', 'BLOCKED', 'INBOX', 'CANCELLED', 'ARCHIVED'],
-  IN_PROGRESS: ['BLOCKED', 'REVIEW', 'DONE', 'ASSIGNED', 'CANCELLED', 'ARCHIVED'],
-  BLOCKED: ['IN_PROGRESS', 'ASSIGNED', 'CANCELLED', 'ARCHIVED'],
-  REVIEW: ['IN_PROGRESS', 'DONE', 'BLOCKED', 'ARCHIVED'],
-  DONE: ['IN_PROGRESS', 'ARCHIVED'],
-  ARCHIVED: ['INBOX'],
-  CANCELLED: ['INBOX', 'ARCHIVED'],
-};
-
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
@@ -227,13 +217,13 @@ export default function TasksPage() {
                 المشروع / المجال
                 <input value={project} onChange={(event) => setProject(event.target.value)} className="input w-full" placeholder="اختياري" />
               </label>
-              <label className="space-y-1 text-xs text-fg-secondary">
+              {canManageTasks && <label className="space-y-1 text-xs text-fg-secondary">
                 الموظف المسؤول
                 <select value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)} className="input w-full">
                   <option value="">بدون إسناد</option>
-                  {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} — {agent.roleTitle}</option>)}
+                  {canManageTasks && agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name} — {agent.roleTitle}</option>)}
                 </select>
-              </label>
+              </label>}
               <label className="space-y-1 text-xs text-fg-secondary">
                 الأولوية
                 <select value={priority} onChange={(event) => setPriority(event.target.value as TaskPriority)} className="input w-full">
@@ -312,7 +302,7 @@ export default function TasksPage() {
                   <label className="flex min-w-[150px] flex-1 items-center gap-2 text-[11px] text-fg-tertiary">
                     الحالة
                     <select value={task.status} onChange={(event) => void patchTask(task.id, { status: event.target.value })} className="input min-w-0 flex-1">
-                      {[task.status, ...TASK_TRANSITIONS[task.status]].map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+                      {[task.status, ...getAllowedTaskTransitions(task.status)].map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
                     </select>
                   </label>
                   {canCreateTasks && (
