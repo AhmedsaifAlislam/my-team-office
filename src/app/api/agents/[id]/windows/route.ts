@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { agents, agentWindowPreferences } from '@/db/schema';
 import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 type WindowPreferenceInput = {
   windowId: string;
@@ -19,6 +20,9 @@ export async function GET(req: Request, context: { params: Promise<{ id: string 
   try {
     const { id: agentId } = await context.params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'windows.read', `agents/${agentId}/windows`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     if (session.userType === 'agent') {
       const ownAgentId = await requireCanonicalAgentId(session.userId);
       const canManageOthers = await sessionHasFreshPermission(session, Permission.CAN_MANAGE_AGENTS);
