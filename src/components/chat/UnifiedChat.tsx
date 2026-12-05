@@ -226,7 +226,7 @@ export function UnifiedChat({
 
   async function send() {
     const message = text.trim();
-    if (!message || sending) return;
+    if (!message || sending || !activeDiscussionId) return;
     setSending(true);
     setText("");
     setTypingAgentId(targetAgentId);
@@ -236,56 +236,46 @@ export function UnifiedChat({
       const timeoutId = setTimeout(() => controller.abort(), 90000);
 
       try {
-        let result;
         if (activeDiscussionId === "team") {
-          result = await api.chat(
-            { agentId: targetAgentId, channelId: "team", message },
-            controller.signal
-          );
+          const result = await api.postMessage({ channelId: "team", content: message });
+          const saved = result.message;
+          setMessages((prev) => [...prev, {
+            id: saved.id,
+            discussionId: "team",
+            agentId: saved.senderId,
+            role: saved.senderType === "human" ? "user" : saved.senderType === "system" ? "system" : "assistant",
+            content: saved.content,
+            seq: saved.seq ?? 0,
+            createdAt: saved.createdAt,
+            agentName: agents.find((agent) => agent.id === saved.senderId)?.name,
+            agentColor: agents.find((agent) => agent.id === saved.senderId)?.color,
+          }]);
         } else {
-          const res = await fetch(`/api/agents/${targetAgentId}/chat`, {
+          const res = await fetch(`/api/agents/${encodeURIComponent(targetAgentId)}/chat`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ message, discussionId: activeDiscussionId }),
             signal: controller.signal,
           });
-          
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err?.error || 'فشل في الرد');
-          }
-          result = await res.json();
-        }
 
-        // Update local messages immediately
-        setMessages(prev => {
-          const newMsgs = [];
-          if (activeDiscussionId !== "team" && result.human) {
-            newMsgs.push(result.human);
+          const result = await res.json().catch(() => ({}));
+          if (!res.ok || result.ok === false) {
+            throw new Error(result?.error || "فشل في الرد");
           }
-          if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId: activeDiscussionId ?? "",
-              agentId: targetAgentId,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
-              seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agents.find(a => a.id === targetAgentId)?.name,
-              agentColor: agents.find(a => a.id === targetAgentId)?.color,
-              agentRoleCode: agents.find(a => a.id === targetAgentId)?.role,
-            });
-          }
-          return [...prev, ...newMsgs];
-        });
 
-        await onChanged();
-        if (activeDiscussionId !== "team") {
+          setMessages((prev) => {
+            const newMessages: DiscussionMessage[] = [];
+            if (result.human) newMessages.push(result.human);
+            if (result.agent) newMessages.push(result.agent);
+            return [...prev, ...newMessages];
+          });
+
           window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
             detail: { discussionId: activeDiscussionId },
           }));
         }
+
+        await onChanged();
       } finally {
         clearTimeout(timeoutId);
       }
