@@ -5,6 +5,7 @@ import { eq } from 'drizzle-orm';
 import { createTask } from '@/db';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { generateId } from '@/lib/utils';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function PATCH(
   req: NextRequest,
@@ -12,6 +13,9 @@ export async function PATCH(
 ) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'proposals/*'))) {
+    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const { id } = await params;
