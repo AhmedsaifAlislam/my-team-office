@@ -79,7 +79,7 @@ export default function HomePage() {
     }
   };
 
-  const handleMoveAgent = async (agentId: string, targetZone: string) => {
+  const handleMoveAgent = async (agentId: string, targetZone: string, position?: { x: number; y: number }) => {
     const statusMap: Record<string, string> = {
       desk: 'working',
       boardroom: 'discussing',
@@ -95,12 +95,16 @@ export default function HomePage() {
           agentId,
           zone: targetZone,
           status: statusMap[targetZone] ?? 'idle',
+          ...(position ?? {}),
         }),
       });
 
       if (res.ok) {
         // Keep OfficeMap mounted so SVG position transitions can animate.
         await loadOfficeData(true);
+      } else {
+        const result = await res.json().catch(() => ({}));
+        console.warn('Office move rejected:', result.error ?? res.status);
       }
     } catch (err) {
       console.error('Failed to move agent:', err);
