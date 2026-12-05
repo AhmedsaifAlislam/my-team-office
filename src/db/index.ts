@@ -226,21 +226,33 @@ export async function updateProposalDecision(id: string, decisionStatus: string,
 // Activity Events Helpers
 // ============================================
 
-export async function getRecentEvents(limit = 50) {
+export async function listActivityEvents(agentId?: string | null, limit = 50) {
+  const requested = Number.isFinite(limit) ? Math.floor(limit) : 50;
+  const safeLimit = Math.min(Math.max(requested, 1), 200);
+  const normalizedAgentId = agentId?.trim();
+
+  if (normalizedAgentId) {
+    return db
+      .select()
+      .from(schema.activityEvents)
+      .where(eq(schema.activityEvents.agentId, normalizedAgentId))
+      .orderBy(desc(schema.activityEvents.createdAt))
+      .limit(safeLimit);
+  }
+
   return db
     .select()
     .from(schema.activityEvents)
     .orderBy(desc(schema.activityEvents.createdAt))
-    .limit(limit);
+    .limit(safeLimit);
+}
+
+export async function getRecentEvents(limit = 50) {
+  return listActivityEvents(null, limit);
 }
 
 export async function getEventsByAgent(agentId: string, limit = 20) {
-  return db
-    .select()
-    .from(schema.activityEvents)
-    .where(eq(schema.activityEvents.agentId, agentId))
-    .orderBy(desc(schema.activityEvents.createdAt))
-    .limit(limit);
+  return listActivityEvents(agentId, limit);
 }
 
 export async function createEvent(data: schema.NewActivityEvent) {
