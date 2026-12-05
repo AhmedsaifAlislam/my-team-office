@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { addInboxItem, getBridgeToken, getInboxItems } from "@/db";
+import { addInboxItem, getInboxItems } from "@/db";
 import type { InboxItem, StructuredMessage } from "@/lib/types";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
-import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, Permission } from "@/lib/auth/permissions";
 import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
