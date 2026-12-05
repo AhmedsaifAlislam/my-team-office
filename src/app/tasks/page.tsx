@@ -170,6 +170,7 @@ export default function TasksPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحديث المهمة');
       setTasks((current) => current.map((task) => task.id === id ? data.task : task));
+      setHistoryByTask((current) => { const next = { ...current }; delete next[id]; return next; });
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحديث المهمة';
@@ -184,6 +185,7 @@ export default function TasksPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر أرشفة المهمة');
       setTasks((current) => current.map((task) => task.id === id ? data.task : task));
+      setHistoryByTask((current) => { const next = { ...current }; delete next[id]; return next; });
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر أرشفة المهمة');
@@ -321,6 +323,7 @@ export default function TasksPage() {
                     void patchTask(task.id, {
                       evidence: String(form.get('evidence') ?? '').trim() || null,
                       nextAction: String(form.get('nextAction') ?? '').trim() || null,
+                      reason: String(form.get('reason') ?? '').trim() || null,
                     });
                   }}
                   className="grid grid-cols-1 gap-2 rounded-lg bg-bg-tertiary p-3 sm:grid-cols-2"
@@ -332,6 +335,10 @@ export default function TasksPage() {
                   <label className="space-y-1 text-[11px] text-fg-tertiary">
                     الخطوة التالية
                     <input name="nextAction" defaultValue={task.nextAction ?? ''} className="input w-full" placeholder="ما الإجراء القادم؟" />
+                  </label>
+                  <label className="space-y-1 text-[11px] text-fg-tertiary sm:col-span-2">
+                    سبب التحديث (اختياري)
+                    <input name="reason" maxLength={1000} className="input w-full" placeholder="سبب التغيير أو العائق أو قرار المراجعة" />
                   </label>
                   <div className="sm:col-span-2">
                     <Button type="submit" size="xs" variant="secondary">حفظ التقدم</Button>
