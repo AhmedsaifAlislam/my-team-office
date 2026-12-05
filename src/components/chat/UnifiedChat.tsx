@@ -96,6 +96,7 @@ export function UnifiedChat({
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
+  const [retryRequest, setRetryRequest] = useState<{ message: string; id: string } | null>(null);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
   const [showSidebar, setShowSidebar] = useState(true);
@@ -237,7 +238,8 @@ export function UnifiedChat({
 
       try {
         let result;
-        const clientMessageId = crypto.randomUUID();
+        const clientMessageId = retryRequest?.message === message ? retryRequest.id : crypto.randomUUID();
+        setRetryRequest({ message, id: clientMessageId });
         if (activeDiscussionId === "team") {
           result = await api.sendTeamMessage(
             { agentId: targetAgentId, message, clientMessageId },
@@ -282,6 +284,7 @@ export function UnifiedChat({
           return [...previous, ...newMessages];
         });
 
+        setRetryRequest(null);
         await onChanged();
         if (activeDiscussionId !== "team") {
           window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
@@ -297,6 +300,7 @@ export function UnifiedChat({
       } else {
         onNotify(error instanceof Error ? error.message : String(error), "err");
       }
+      setRetryRequest((current) => current?.message === message ? current : null);
       setText(message);
     } finally {
       setSending(false);
