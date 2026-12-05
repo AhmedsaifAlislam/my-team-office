@@ -462,16 +462,22 @@ export async function processInboxItem(itemId: string): Promise<{
       const finalOrder = await getOrder(order.id);
       if (!finalOrder) continue;
 
-      // Determine if auto-approve should trigger
-      const shouldAutoApprove = 
-        finalOrder.autoApprove && 
-        finalScore.confidence >= 0.9 && 
+      // Automatic approval is opt-in and consumes a dedicated order-scoped grant.
+      const autoApprovalEligible =
+        finalOrder.autoApprove &&
+        finalScore.confidence >= 0.9 &&
         finalConflicts.length === 0 &&
         !missingCritical(finalScore.missing) &&
-        finalOrder.serial && 
-        finalOrder.brand && 
-        finalOrder.model &&
-        finalOrder.erpOrderId;
+        Boolean(finalOrder.serial && finalOrder.brand && finalOrder.model && finalOrder.erpOrderId);
+      const autoApprovalGranted = autoApprovalEligible
+        ? await consumeCapabilityGrant({
+            agentId: SULTAN_AGENT_ID,
+            capability: "orders.auto_approve",
+            resource: `order:${order.id}`,
+            actor: `agent:${SULTAN_AGENT_ID}`,
+          })
+        : false;
+      const shouldAutoApprove = autoApprovalEligible && autoApprovalGranted;
 
       if (shouldAutoApprove) {
         await updateOrder(order.id, { status: "approved" });
@@ -504,6 +510,7 @@ export async function processInboxItem(itemId: string): Promise<{
       } else {
         // No attachments - use AI-based logic
         const needsReview =
+          !shouldAutoApprove ||
           finalConflicts.length > 0 ||
           missingCritical(finalScore.missing) ||
           finalScore.confidence < threshold() ||
@@ -513,11 +520,15 @@ export async function processInboxItem(itemId: string): Promise<{
           await updateOrder(order.id, { status: "needs_review" });
           await ensureReviewApproval(
             finalOrder,
-            finalConflicts.length
-              ? "يوجد تعارض في البيانات."
-              : !orderData.serial
-                ? "الرقم المسلسل غير موجود — يحتاج صورة ملصق أو إدخال يدوي."
-                : "نسبة الثقة أقل من الحد المطلوب.",
+            !finalOrder.autoApprove
+              ? "الاعتماد التلقائي غير مفعّل لهذا الطلب؛ يلزم قرار بشري."
+              : autoApprovalEligible && !autoApprovalGranted
+                ? "لا يوجد تفويض اعتماد تلقائي صالح ومحدد لهذا الطلب؛ يلزم قرار بشري."
+                : finalConflicts.length
+                  ? "يوجد تعارض في البيانات."
+                  : !orderData.serial
+                    ? "الرقم المسلسل غير موجود — يحتاج صورة ملصق أو إدخال يدوي."
+                    : "نسبة الثقة أقل من الحد المطلوب.",
           );
         } else {
           await updateOrder(order.id, { status: "approved" });
@@ -608,12 +619,32 @@ export async function handleMaintenanceResult(
   const finalOrder = await getOrder(order.id);
   if (!finalOrder) return null;
 
-  const needsReview =
-    conflicts.length > 0 || missingCritical(score.missing) || score.confidence < threshold();
+  const autoApprovalEligible =
+    finalOrder.autoApprove &&
+    conflicts.length === 0 &&
+    !missingCritical(score.missing) &&
+    score.confidence >= threshold() &&
+    Boolean(finalOrder.serial && finalOrder.brand && finalOrder.model && finalOrder.erpOrderId);
+  const autoApprovalGranted = autoApprovalEligible
+    ? await consumeCapabilityGrant({
+        agentId: SULTAN_AGENT_ID,
+        capability: "orders.auto_approve",
+        resource: `order:${order.id}`,
+        actor: `agent:${SULTAN_AGENT_ID}`,
+      })
+    : false;
+  const needsReview = !autoApprovalEligible || !autoApprovalGranted;
 
   if (needsReview) {
     await updateOrder(order.id, { status: "needs_review" });
-    await ensureReviewApproval(finalOrder, "نتيجة تطبيق الصيانة لم ترفع الثقة للحد المطلوب.");
+    await ensureReviewApproval(
+      finalOrder,
+      !finalOrder.autoApprove
+        ? "الاعتماد التلقائي غير مفعّل لهذا الطلب؛ يلزم قرار بشري."
+        : autoApprovalEligible && !autoApprovalGranted
+          ? "لا يوجد تفويض اعتماد تلقائي صالح ومحدد لهذا الطلب؛ يلزم قرار بشري."
+          : "نتيجة تطبيق الصيانة لم ترفع شروط الجودة المطلوبة.",
+    );
   } else {
     await updateOrder(order.id, { status: "approved" });
     
