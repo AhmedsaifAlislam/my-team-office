@@ -250,7 +250,7 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
   if (payload.assigneeId) {
     const nowIso = new Date().toISOString();
     await db.insert(activityEvents).values({
-      id: `evt-task-${Date.now()}-${payload.assigneeId}`,
+      id: event.id ? `evt-${event.id}-task-assigned` : generateId('evt-task'),
       agentId: payload.assigneeId as string,
       eventType: 'task_assigned',
       zone: 'boardroom',
@@ -260,8 +260,27 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
       riskLevel: 'low',
       correlationId: event.correlationId,
       createdAt: nowIso,
-    });
+    }).onConflictDoNothing();
   }
+}
+
+async function handleTaskChanged(event: AutonomousEvent): Promise<void> {
+  const { payload } = event;
+  const assigneeId = typeof payload.assigneeId === 'string' ? payload.assigneeId : null;
+  if (!assigneeId) return;
+  const nowIso = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id: event.id ? `evt-${event.id}-task-changed` : generateId('evt-task-change'),
+    agentId: assigneeId,
+    eventType: event.type,
+    zone: 'boardroom',
+    kind: 'notification',
+    summary: event.type === 'task_completed' ? `تم إنجاز المهمة: ${payload.title ?? ''}` : `تم تحديث المهمة: ${payload.title ?? ''}`,
+    payloadJson: JSON.stringify(payload),
+    riskLevel: 'low',
+    correlationId: event.correlationId,
+    createdAt: nowIso,
+  }).onConflictDoNothing();
 }
 
 /**
@@ -272,7 +291,7 @@ async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-order-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-order-injected` : generateId('evt-order'),
     agentId: 'ops',
     eventType: 'order_injected',
     zone: 'desk',
@@ -282,7 +301,7 @@ async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 /**
@@ -293,7 +312,7 @@ async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-approval-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-approval` : generateId('evt-approval'),
     agentId: 'sultan',
     eventType: 'approval_decided',
     zone: 'boardroom',
@@ -303,7 +322,7 @@ async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 /**
@@ -314,7 +333,7 @@ async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-inbox-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-inbox` : generateId('evt-inbox'),
     agentId: 'ops',
     eventType: 'inbox_item_new',
     zone: 'desk',
@@ -324,7 +343,7 @@ async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 /**
@@ -335,7 +354,7 @@ async function handleProposalDecided(event: AutonomousEvent): Promise<void> {
 
   const nowIso = new Date().toISOString();
   await db.insert(activityEvents).values({
-    id: `evt-proposal-${Date.now()}`,
+    id: event.id ? `evt-${event.id}-proposal` : generateId('evt-proposal'),
     agentId: 'sultan',
     eventType: 'proposal_decided',
     zone: 'boardroom',
@@ -345,7 +364,7 @@ async function handleProposalDecided(event: AutonomousEvent): Promise<void> {
     riskLevel: 'low',
     correlationId: event.correlationId,
     createdAt: nowIso,
-  });
+  }).onConflictDoNothing();
 }
 
 
