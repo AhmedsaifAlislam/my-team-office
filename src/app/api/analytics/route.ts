@@ -2,7 +2,7 @@ import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, gte, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, tasksV2, activityEvents, runtimeEventsV2, bridgeJobsV2, usageV2 } from '@/db/schema';
+import { agents, tasksV2, activityEvents, runtimeEventsV2, bridgeJobsV2, usageV2, requestMetricsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 
 export const dynamic = 'force-dynamic';
@@ -30,6 +30,7 @@ async function getAnalytics(req: NextRequest) {
       modelRows,
       completedRows,
       activityRows,
+      requestMetricRows,
     ] = await Promise.all([
       db.select({ status: agents.status, count: sql<number>`COUNT(*)` })
         .from(agents).groupBy(agents.status),
@@ -63,12 +64,34 @@ async function getAnalytics(req: NextRequest) {
         .where(and(isNotNull(tasksV2.completedAt), gte(tasksV2.completedAt, since7d))),
       db.select({ count: sql<number>`COUNT(*)` }).from(activityEvents)
         .where(gte(activityEvents.createdAt, since24h)),
+      db.select({ route: requestMetricsV2.route, method: requestMetricsV2.method, statusCode: requestMetricsV2.statusCode, durationMs: requestMetricsV2.durationMs })
+        .from(requestMetricsV2).where(gte(requestMetricsV2.createdAt, since24h))
+        .orderBy(desc(requestMetricsV2.createdAt)).limit(2000),
     ]);
 
     const [usage24h] = usage24hRows;
     const [usage7d] = usage7dRows;
     const [completedLast7d] = completedRows;
     const [activityLast24h] = activityRows;
+    const groupedMetrics = new Map<string, Array<{ durationMs: number; statusCode: number }>>();
+    for (const row of requestMetricRows) {
+      const bucket = groupedMetrics.get(row.route) ?? [];
+      bucket.push({ durationMs: Number(row.durationMs), statusCode: Number(row.statusCode) });
+      groupedMetrics.set(row.route, bucket);
+    }
+    const percentile = (values: number[], p: number) => {
+      if (!values.length) return 0;
+      const sorted = [...values].sort((a, b) => a - b);
+      return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
+    };
+    const routeLatency = Array.from(groupedMetrics.entries()).map(([route, rows]) => ({
+      route,
+      samples: rows.length,
+      p50Ms: percentile(rows.map((row) => row.durationMs), 0.5),
+      p95Ms: percentile(rows.map((row) => row.durationMs), 0.95),
+      errors: rows.filter((row) => row.statusCode >= 500).length,
+      errorRate: rows.filter((row) => row.statusCode >= 500).length / rows.length,
+    })).sort((a, b) => b.p95Ms - a.p95Ms);
 
     return NextResponse.json({
       ok: true,
@@ -78,6 +101,7 @@ async function getAnalytics(req: NextRequest) {
       runtime: { byStatus: rowsToCounts(runtimeRows) },
       bridge: { byStatus: rowsToCounts(bridgeRows) },
       activity: { last24h: Number(activityLast24h?.count ?? 0) },
+      requestLatency: { window: '24h', samples: requestMetricRows.length, routes: routeLatency },
       usage: {
         last24h: {
           promptTokens: Number(usage24h?.promptTokens ?? 0),
@@ -99,7 +123,7 @@ async function getAnalytics(req: NextRequest) {
           requests: Number(row.requests),
         })),
       },
-      measurementGaps: ['api_latency', 'chat_latency', 'retrieval_latency', 'render_performance'],
+      measurementGaps: ['retrieval_latency', 'render_performance'],
     }, { headers: { 'Cache-Control': 'no-store' } });
   } catch (error) {
     console.error('[analytics] summary failed:', error);
