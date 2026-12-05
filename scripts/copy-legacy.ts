@@ -655,6 +655,8 @@ async function reconcileCopyKeys(
   for (const spec of COPIES) {
     if (!sourceTables.has(spec.source)) continue;
     const keyColumn = spec.targetColumns[0];
+    if (!keyColumn) continue;
+    const reconciliationPrefix = `reconcile_${spec.source}_to_${spec.target}`;
     const sourceRows = await sourceClient.execute(
       `SELECT ${quoteIdentifier(keyColumn)} AS copy_key FROM ${quoteIdentifier(spec.source)}`,
     );
@@ -675,10 +677,9 @@ async function reconcileCopyKeys(
     }
 
     const missing = [...sourceKeys].filter((key) => !targetKeys.has(key));
-    result[`reconcile_${spec.target}_source_keys`] = sourceKeys.size;
-    result[`reconcile_${spec.target}_target_keys`] = targetKeys.size;
-    result[`reconcile_${spec.target}_missing_keys`] =
-      (result[`reconcile_${spec.target}_missing_keys`] ?? 0) + missing.length;
+    result[`${reconciliationPrefix}_source_keys`] = sourceKeys.size;
+    result[`${reconciliationPrefix}_target_keys`] = targetKeys.size;
+    result[`${reconciliationPrefix}_missing_keys`] = missing.length;
     missingTotal += missing.length;
     if (missing.length) {
       console.error(`[db:copy] Missing ${missing.length} source keys in ${spec.target}; sample: ${missing.slice(0, 10).join(', ')}`);
