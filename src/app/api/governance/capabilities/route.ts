@@ -31,7 +31,7 @@ const GrantInput = z.object({
   agentId: z.string().trim().min(1).max(128),
   capability: z.string().refine(isAgentCapability, 'Unsupported capability'),
   resourceScope: z.string().trim().min(1).max(256).default('*')
-    .refine((value) => !/[\\r\\n\\0]/.test(value), 'Invalid resource scope'),
+    .refine((value) => !/[\r\n\0]/.test(value), 'Invalid resource scope'),
   expiresAt: z.string().datetime().optional(),
   reason: z.string().trim().max(500).optional(),
 });
