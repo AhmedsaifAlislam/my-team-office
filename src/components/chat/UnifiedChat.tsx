@@ -258,27 +258,63 @@ export function UnifiedChat({
         }
 
         // Update local messages immediately
-        setMessages(prev => {
-          const newMsgs = [];
-          if (activeDiscussionId !== "team" && result.human) {
-            newMsgs.push(result.human);
+        setMessages((previous) => {
+          const nextMessages: DiscussionMessage[] = [];
+          if (result.human) {
+            nextMessages.push(activeDiscussionId === "team"
+              ? {
+                  id: result.human.id,
+                  discussionId: "team",
+                  agentId: result.human.senderId ?? "saif-user",
+                  role: "user",
+                  content: result.human.content,
+                  seq: 0,
+                  createdAt: result.human.createdAt,
+                }
+              : result.human);
           }
           if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId: activeDiscussionId ?? "",
-              agentId: targetAgentId,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
-              seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agents.find(a => a.id === targetAgentId)?.name,
-              agentColor: agents.find(a => a.id === targetAgentId)?.color,
-              agentRoleCode: agents.find(a => a.id === targetAgentId)?.role,
-            });
+            nextMessages.push(activeDiscussionId === "team" && result.agent
+              ? {
+                  id: result.agent.id,
+                  discussionId: "team",
+                  agentId: result.agent.senderId ?? targetAgentId,
+                  role: "assistant",
+                  content: result.agent.content,
+                  seq: 0,
+                  createdAt: result.agent.createdAt,
+                  agentName: agents.find((agent) => agent.id === targetAgentId)?.name,
+                  agentColor: agents.find((agent) => agent.id === targetAgentId)?.color,
+                  agentRoleCode: agents.find((agent) => agent.id === targetAgentId)?.role,
+                }
+              : result.agent ?? {
+                  id: `msg-a-${Date.now()}`,
+                  discussionId: activeDiscussionId ?? "",
+                  agentId: targetAgentId,
+                  role: "assistant",
+                  content: result.reply ?? "",
+                  seq: 0,
+                  createdAt: new Date().toISOString(),
+                });
           }
-          return [...prev, ...newMsgs];
+          return [...previous, ...nextMessages];
         });
+
+        if (activeDiscussionId === "team") {
+          const channelData = await api.messages("team");
+          setMessages(channelData.messages.map((message: Message) => ({
+            id: message.id,
+            discussionId: "team",
+            agentId: message.senderId ?? (message.senderType === "human" ? "saif-user" : "system"),
+            role: message.senderType === "human" ? "user" : message.senderType === "system" ? "system" : "assistant",
+            content: message.content,
+            seq: 0,
+            createdAt: message.createdAt,
+            agentName: agents.find((agent) => agent.id === message.senderId)?.name,
+            agentColor: agents.find((agent) => agent.id === message.senderId)?.color,
+            agentRoleCode: agents.find((agent) => agent.id === message.senderId)?.role,
+          })));
+        }
 
         await onChanged();
         if (activeDiscussionId !== "team") {
