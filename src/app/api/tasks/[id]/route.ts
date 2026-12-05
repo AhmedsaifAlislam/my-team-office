@@ -1,11 +1,40 @@
 import { NextRequest, NextResponse } from 'next/server';
+import { and, eq, or } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, tasksV2 } from '@/db/schema';
-import { eq } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { generateId } from '@/lib/utils';
+import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { canTransitionTask, isTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
+  return session.userType === 'owner' ||
+    session.userType === 'system' ||
+    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+}
+
+async function getTaskForActor(id: string, session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
+  const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
+  if (!task) return { task: null, forbidden: false };
+
+  if (canManageAllTasks(session)) return { task, forbidden: false };
+  if (session.userType !== 'agent') return { task: null, forbidden: true };
+
+  const canonicalId = await requireCanonicalAgentId(session.userId);
+  const allowed = task.assigneeId === canonicalId || task.createdBy === canonicalId;
+  return { task: allowed ? task : null, forbidden: !allowed };
+}
+
+function normalizeDueAt(value: unknown): string | null | undefined {
+  if (value === undefined) return undefined;
+  if (value === null || value === '') return null;
+  if (typeof value !== 'string') return undefined;
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 export async function GET(
@@ -17,17 +46,13 @@ export async function GET(
 
   try {
     const { id } = await context.params;
-    const task = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
-    if (!task[0]) {
-      return NextResponse.json({ ok: false, error: 'Task not found' }, { status: 404 });
-    }
-    return NextResponse.json({ ok: true, task: task[0] });
+    const result = await getTaskForActor(id, auth.session!);
+    if (result.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
+    if (!result.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    return NextResponse.json({ ok: true, task: result.task });
   } catch (error) {
     console.error('GET /api/tasks/[id] error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to fetch task', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to fetch task' }, { status: 500 });
   }
 }
 
@@ -35,59 +60,130 @@ export async function PATCH(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_CREATE_TASKS);
+  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
     const { id } = await context.params;
-    const body = await req.json().catch(() => ({})) as any;
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const session = auth.session!;
+    const manager = canManageAllTasks(session);
+    const access = await getTaskForActor(id, session);
+    if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
+    if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    const current = access.task;
 
-    if (body.assigneeId !== undefined) {
-      const assigneeId = typeof body.assigneeId === 'string' ? body.assigneeId.trim() : body.assigneeId;
-      if (assigneeId !== null && assigneeId !== '') {
-        if (typeof assigneeId !== 'string') {
-          return NextResponse.json({ ok: false, error: 'Invalid assigneeId' }, { status: 400 });
-        }
-        const assignee = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
-        if (!assignee[0]) {
-          return NextResponse.json({ ok: false, error: 'Assignee not found', assigneeId }, { status: 422 });
-        }
-        body.assigneeId = assigneeId;
-      } else {
-        body.assigneeId = null;
+    if (!manager) {
+      const allowedFields = new Set(['status', 'evidence', 'nextAction']);
+      if (Object.keys(body).some((field) => !allowedFields.has(field))) {
+        return NextResponse.json({ ok: false, error: 'TASK_UPDATE_REQUIRES_MANAGER' }, { status: 403 });
       }
     }
 
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
-    const allowedFields = [
-      'title', 'description', 'project', 'assigneeId', 'status', 'priority',
-      'dueAt', 'evidence', 'nextAction'
-    ];
-
-    for (const field of allowedFields) {
-      if (body[field] !== undefined) {
-        patch[field] = body[field];
+    let nextAssignee = current.assigneeId;
+    if (body.assigneeId !== undefined) {
+      if (!manager) return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
+      if (body.assigneeId === null || body.assigneeId === '') {
+        nextAssignee = null;
+      } else if (typeof body.assigneeId === 'string' && body.assigneeId.trim()) {
+        nextAssignee = body.assigneeId.trim();
+        const [assignee] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, nextAssignee)).limit(1);
+        if (!assignee) return NextResponse.json({ ok: false, error: 'ASSIGNEE_NOT_FOUND', assigneeId: nextAssignee }, { status: 422 });
+      } else {
+        return NextResponse.json({ ok: false, error: 'INVALID_ASSIGNEE_ID' }, { status: 400 });
       }
+      patch.assigneeId = nextAssignee;
     }
 
-    if (body.status === 'DONE' || body.status === 'COMPLETED') {
-      patch.completedAt = nowIso();
+    if (body.title !== undefined) {
+      if (!manager || typeof body.title !== 'string' || !body.title.trim()) {
+        return NextResponse.json({ ok: false, error: 'INVALID_TITLE' }, { status: 400 });
+      }
+      patch.title = body.title.trim();
+    }
+    for (const field of ['description', 'project', 'evidence', 'nextAction'] as const) {
+      if (body[field] === undefined) continue;
+      if (body[field] !== null && typeof body[field] !== 'string') {
+        return NextResponse.json({ ok: false, error: `INVALID_${field.toUpperCase()}` }, { status: 400 });
+      }
+      patch[field] = typeof body[field] === 'string' ? body[field] : null;
     }
 
-    await db.update(tasksV2).set(patch).where(eq(tasksV2.id, id));
-
-    const updated = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
-    if (!updated[0]) {
-      return NextResponse.json({ ok: false, error: 'Task not found' }, { status: 404 });
+    if (body.priority !== undefined) {
+      if (!manager || !isTaskPriority(body.priority)) {
+        return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
+      }
+      patch.priority = body.priority;
     }
 
-    return NextResponse.json({ ok: true, task: updated[0] });
+    if (body.dueAt !== undefined) {
+      if (!manager) return NextResponse.json({ ok: false, error: 'TASK_DUE_DATE_REQUIRES_MANAGER' }, { status: 403 });
+      const dueAt = normalizeDueAt(body.dueAt);
+      if (dueAt === undefined) return NextResponse.json({ ok: false, error: 'INVALID_DUE_DATE' }, { status: 400 });
+      patch.dueAt = dueAt;
+    }
+
+    let nextStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    if (body.status !== undefined) {
+      const requestedStatus = normalizeTaskStatus(body.status);
+      if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+      nextStatus = requestedStatus;
+    } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
+      nextStatus = 'ASSIGNED';
+    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+      nextStatus = 'INBOX';
+    }
+
+    if (!canTransitionTask(normalizeTaskStatus(current.status) ?? 'INBOX', nextStatus)) {
+      return NextResponse.json({
+        ok: false,
+        error: 'INVALID_TASK_TRANSITION',
+        from: current.status,
+        to: nextStatus,
+      }, { status: 409 });
+    }
+
+    if (body.status !== undefined || nextStatus !== current.status) patch.status = nextStatus;
+    if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
+    else if (current.status === 'DONE') patch.completedAt = null;
+
+    const sessionAgentId = session.userType === 'agent'
+      ? await requireCanonicalAgentId(session.userId)
+      : null;
+    const now = String(patch.updatedAt);
+    const eventType = body.status !== undefined && nextStatus !== current.status
+      ? 'task_status_changed'
+      : body.assigneeId !== undefined
+        ? 'task_assigned'
+        : 'task_updated';
+
+    const updated = await db.transaction(async (tx) => {
+      const rows = await tx.update(tasksV2).set(patch).where(eq(tasksV2.id, id)).returning();
+      if (!rows[0]) return null;
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: sessionAgentId,
+        eventType,
+        zone: 'tasks',
+        summary: `تم تحديث المهمة: ${rows[0].title}`,
+        payloadJson: JSON.stringify({
+          taskId: id,
+          fromStatus: current.status,
+          toStatus: rows[0].status,
+          previousAssigneeId: current.assigneeId,
+          assigneeId: rows[0].assigneeId,
+        }),
+        createdAt: now,
+      });
+      return rows[0];
+    });
+
+    if (!updated) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    return NextResponse.json({ ok: true, task: updated });
   } catch (error) {
     console.error('PATCH /api/tasks/[id] error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to update task', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to update task' }, { status: 500 });
   }
 }
 
@@ -100,16 +196,38 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const result = await db.delete(tasksV2).where(eq(tasksV2.id, id));
-    if ((result as any).changes === 0) {
-      return NextResponse.json({ ok: false, error: 'Task not found' }, { status: 404 });
-    }
-    return NextResponse.json({ ok: true, deleted: true });
+    const [current] = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
+    if (!current) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    if (current.status === 'ARCHIVED') return NextResponse.json({ ok: true, task: current, archived: true });
+
+    const session = auth.session!;
+    const actorAgentId = session.userType === 'agent'
+      ? await requireCanonicalAgentId(session.userId)
+      : null;
+    const now = nowIso();
+
+    const archived = await db.transaction(async (tx) => {
+      const [task] = await tx.update(tasksV2)
+        .set({ status: 'ARCHIVED', updatedAt: now })
+        .where(eq(tasksV2.id, id))
+        .returning();
+      if (!task) return null;
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: actorAgentId,
+        eventType: 'task_archived',
+        zone: 'tasks',
+        summary: `تمت أرشفة المهمة: ${task.title}`,
+        payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status }),
+        createdAt: now,
+      });
+      return task;
+    });
+
+    if (!archived) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    return NextResponse.json({ ok: true, task: archived, archived: true });
   } catch (error) {
     console.error('DELETE /api/tasks/[id] error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to delete task', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to archive task' }, { status: 500 });
   }
 }
