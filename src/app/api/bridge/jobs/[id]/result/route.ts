@@ -21,18 +21,30 @@ export async function POST(
 
   const { id } = await params;
   const job = await getBridgeJobById(id);
-  if (!job) {
-    return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+  if (!job) return NextResponse.json({ ok: false, error: "NOT_FOUND" }, { status: 404 });
+  if (job.status !== 'claimed') {
+    return NextResponse.json({ ok: false, error: "JOB_NOT_CLAIMED" }, { status: 409 });
   }
 
   const body = (await req.json().catch(() => ({}))) as {
     result?: Record<string, unknown>;
     error?: string | null;
+    claimToken?: string;
   };
+  if (typeof body.claimToken !== 'string' || !/^[a-f0-9]{64}$/i.test(body.claimToken)) {
+    return NextResponse.json({ ok: false, error: "CLAIM_TOKEN_REQUIRED" }, { status: 401 });
+  }
+
   const result = body.result ?? {};
   const error = body.error ?? null;
+  if (JSON.stringify(result).length > 200_000) {
+    return NextResponse.json({ ok: false, error: "RESULT_TOO_LARGE" }, { status: 413 });
+  }
 
-  await completeBridgeJob(id, result, error);
+  const completed = await completeBridgeJob(id, body.claimToken, result, error);
+  if (!completed) {
+    return NextResponse.json({ ok: false, error: "CLAIM_INVALID_OR_EXPIRED" }, { status: 409 });
+  }
 
   if (job.type === "erp_inject") {
     let jobPayload: Record<string, unknown> = {};
