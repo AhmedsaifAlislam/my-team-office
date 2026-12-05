@@ -648,7 +648,7 @@ export async function handleMaintenanceResult(
   return getOrder(order.id);
 }
 
-export async function createInjectionJob(orderId: string, actor = "human"): Promise<{
+export async function createInjectionJob(orderId: string, actor: string): Promise<{
   jobId?: string;
   error?: string;
 }> {
