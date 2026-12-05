@@ -190,6 +190,7 @@ async function patchTask(
           toStatus: rows[0].status,
           previousAssigneeId: current.assigneeId,
           assigneeId: rows[0].assigneeId,
+          actor: { type: session.userType, id: session.userId },
         }),
         createdAt: now,
       });
@@ -204,6 +205,7 @@ async function patchTask(
           previousStatus: current.status,
           status: rows[0].status,
           priority: rows[0].priority,
+          actor: { type: session.userType, id: session.userId },
         }),
         correlationId: rows[0].id,
         dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
@@ -267,9 +269,39 @@ async function deleteTask(
         eventType: 'task_archived',
         zone: 'tasks',
         summary: `تمت أرشفة المهمة: ${task.title}`,
-        payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status }),
+        payloadJson: JSON.stringify({
+          taskId: id,
+          previousStatus: current.status,
+          status: 'ARCHIVED',
+          assigneeId: task.assigneeId,
+          actor: { type: session.userType, id: session.userId },
+        }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_updated',
+        payloadJson: JSON.stringify({
+          taskId: task.id,
+          title: task.title,
+          assigneeId: task.assigneeId,
+          previousAssigneeId: task.assigneeId,
+          previousStatus: current.status,
+          status: 'ARCHIVED',
+          actor: { type: session.userType, id: session.userId },
+        }),
+        correlationId: task.id,
+        dedupeKey: `task-change:${task.id}:${task.updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return task;
     });
 
