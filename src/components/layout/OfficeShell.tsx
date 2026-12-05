@@ -77,7 +77,7 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
             {children}
           </main>
         </div>
-        <StatusBar />
+        <StatusBar agents={agents} />
         <ChatDock agents={agents} />
       </ChatDockProvider>
     </>
