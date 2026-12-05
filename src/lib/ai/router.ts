@@ -48,7 +48,9 @@ function buildAgentSystemPrompt(
   const isShort = isShortProbeMessage(userPrompt);
   const persona = clipText(agent.personaPrompt ?? '', MAX_PERSONA_CHARS);
   const lens = clipText(agent.criticalLens ?? '', MAX_LENS_CHARS);
-  const memoryContext = clipText(agent.memoryContext ?? '', MAX_MEMORY_CONTEXT_CHARS);
+  const memoryContext = clipText(agent.memoryContext ?? '', MAX_MEMORY_CONTEXT_CHARS)
+    .replace(/</g, '‹')
+    .replace(/>/g, '›');
 
   const rules = [
     '1) اكتب بالعربية المصرية المهنية فقط؛ المصطلحات التقنية بالإنجليزية مسموحة.',
