@@ -184,7 +184,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - The full chat UI sent team-channel messages through the per-agent direct-chat endpoint with a `channelId` field that the server did not honor; this could write a team message into a private direct thread. Team messages now use `POST /api/messages` and persist to `messages_v2`.
 - The deprecated `/api/chat` route returns 410; the active team UI no longer uses the legacy `api.chat(...)` path. Remaining consumers still require a final repository-wide caller audit.
-- Direct-chat POST previously allowed an agent with discussion permission to write into another agent's direct conversation. It now requires an agent session to match the target agent identity.
+- Direct-chat POST previously allowed an agent with discussion permission to write into another agent's direct conversation. It now requires an agent session to match the target agent identity; deterministic discussion creation now uses conflict-safe insert and re-reads the canonical thread to handle concurrent first messages.
 - Channel messages had no sequence column; new migration `0008` adds `messages_v2.seq`, with atomic sequence allocation for channel writes and history reads ordered chronologically.
 - Discussion message sequence allocation previously occurred outside a transaction; inserts, sequence allocation, discussion timestamps, and activity events now commit together.
 - Direct/group message IDs previously depended on timestamps and could collide under concurrent sends; new writes use generated IDs.
@@ -198,7 +198,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Every user/agent message write is represented in the activity stream with a conversation correlation ID.
 - No active consumer depends on the deprecated 410 endpoint.
 
-**Current status:** `IMPLEMENTED — CORE ROUTING` (team-channel routing, direct-chat isolation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains split between discussion_messages_v2 and messages_v2, deprecated endpoint caller audit and full chat regression remain open).
+**Current status:** `IMPLEMENTED — CORE ROUTING AND DIRECT-THREAD SAFETY` (team-channel routing, direct-chat identity isolation, race-safe canonical thread creation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains separated between discussion_messages_v2 and messages_v2 by conversation type; full repository-wide deprecated-endpoint caller audit and browser chat regression remain open).
 
 ---
 
