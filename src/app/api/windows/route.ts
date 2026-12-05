@@ -46,7 +46,7 @@ export async function POST(req: NextRequest) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = await resolveWindowUserId(auth.session!);
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     if (typeof body.id !== 'string' || !body.id.trim() || typeof body.type !== 'string' || !body.type.trim()) {
       return NextResponse.json({ ok: false, error: 'Window id and type are required' }, { status: 400 });
