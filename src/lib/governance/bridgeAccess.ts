@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { verifyBridgeTokenHeader } from '@/lib/auth/bridge';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
-import { authorizeAgentCapability } from './capabilities';
+import { authorizeAgentCapability, hasSessionCapability } from './capabilities';
 
 type BridgeOperation = 'read' | 'write';
 
@@ -26,7 +26,11 @@ export async function authorizeBridgeJobAccess(
     const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_BRIDGE);
     if (!auth.authorized) return auth.response!;
     const session = auth.session!;
-    if (session.userType === 'owner' || session.userType === 'system') return null;
+    if (session.userType === 'owner' || session.userType === 'system') {
+      const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
+      await hasSessionCapability(session, capability, `bridge.jobs/${jobType}`);
+      return null;
+    }
     if (session.userType !== 'agent') {
       return NextResponse.json({ ok: false, error: 'BRIDGE_CAPABILITY_FORBIDDEN' }, { status: 403 });
     }
