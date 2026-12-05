@@ -2,7 +2,7 @@
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
-> **Active implementation:** Stage 8 governance on `fix/stage-8-governance-capabilities`; Stage 7 baseline: `fix/stage-7-runtime-reliability`  
+> **Active implementation:** Stage 8 governance on `fix/stage-8-capability-governance` (PR #19); Stage 7 baseline: `fix/stage-7-runtime-reliability`  
 > **Roadmap update branch:** `docs/roadmap-progress-2026-12-05`  
 > **Protected branch:** `main` — no direct changes or merges without explicit owner approval  
 > **Last updated:** 2026-12-05
@@ -275,7 +275,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (owner-session hardening and discussion/channel/memory/task access boundaries exist across PRs #4, #7, #16, and #18. A complete route/action permission matrix, approval policy enforcement, capability manifests/grants in runtime, tamper-evident governance coverage, and broker-level SSRF/path/resource controls remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (PR #19 adds persistent hashed-key login throttling/lockout, fresh database-backed permission checks for sensitive writes, and canonical ownership checks for agent windows; PRs #4, #7, #16, and #18 provide earlier session and resource-boundary controls. Complete route/action permission inventory, approval policy enforcement, capability manifests/grants in runtime, tamper-evident governance coverage, and broker-level SSRF/path/resource controls remain outstanding. PR #19 migration 0011 is authored but not executed; login proxy-header trust and rate-limit atomicity require final validation).
 
 ---
 
@@ -385,6 +385,8 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-041 | Direct chat and team/private channel messages use separate persistence tables | 5 | Explicit compatibility boundary remains: `discussion_messages_v2` vs `messages_v2`; decide whether consolidation/backfill is required (PR #18) |
 | F-042 | Durable runtime migration and deployment mode are not yet verified | 7, 10 | PR #17 authors migration 0010 and scheduler/worker controls; migration not executed and deployment host mode not selected |
 | F-043 | Delegated handoff and durable delivery/retries across external side effects remain incomplete | 5, 7, 8 | Queue is at-least-once with idempotent internal handlers; external adapters still require idempotency and handoff contract integration |
+| F-044 | Login throttling depends on proxy-derived client address headers | 8 | PR #19 hashes the selected address before persistence; confirm trusted-proxy behavior so clients cannot spoof `X-Forwarded-For`/`X-Real-IP` and evade or poison rate limits |
+| F-045 | Sensitive route authorization may use stale JWT permission snapshots | 8 | PR #19 adds fresh DB-backed permission checks to selected sensitive mutations; complete route inventory and ensure no privileged mutation remains on stale snapshots |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -479,3 +481,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 6 follow-up (PR #16): added scoped private/team/project memory, provenance, lifecycle metadata, access controls, bounded lexical retrieval, audit/access tracking, and chat/discussion integration. Automatic extraction, semantic search, canonical project ACLs, permanent deletion, and migration validation remain open.
 - **2026-12-05:** Stage 7 follow-up (PR #17): added durable runtime outbox, bounded queue claims, leases/recovery, retries/dead-letter, transactional event producers, idempotent handlers, worker controls, and runtime token auth. Migration 0010 and deployment/runtime race tests remain deferred.
 - **2026-12-05:** Roadmap reconciled against current GitHub PRs/branches. All ten stage statuses and issue tracking updated; open Draft PRs, superseded PRs #11/#12, alternate Stage 6 PR #15, and unexecuted migrations/tests explicitly recorded. No PR merged and `main` unchanged.
+- **2026-12-05:** Stage 8 follow-up (PR #19): added persistent hashed-key owner-login throttling/lockout, fresh database-backed permission checks for sensitive mutation routes, and canonical ownership checks for agent window preferences. Migration 0011 remains unexecuted; proxy-header trust, concurrent rate-limit behavior, and complete route/action coverage remain deferred.
