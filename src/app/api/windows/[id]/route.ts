@@ -23,7 +23,7 @@ export async function GET(
 
   try {
     const { id } = await context.params;
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = auth.session?.userType === 'owner' ? 'owner' : auth.session!.userId;
     const window = await db
       .select()
       .from(windowsV2)
