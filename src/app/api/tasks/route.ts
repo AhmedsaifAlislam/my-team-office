@@ -225,7 +225,7 @@ export async function POST(req: NextRequest) {
       }
     });
 
-    return NextResponse.json({ ok: true, task }, { status: 201 });
+    return NextResponse.json({ ok: true, task, executionQueued: Boolean(task.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });
