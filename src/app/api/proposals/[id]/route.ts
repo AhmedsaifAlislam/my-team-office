@@ -4,6 +4,7 @@ import { proposals, activityEvents } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { createTask } from '@/db';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export async function PATCH(
   req: NextRequest,
