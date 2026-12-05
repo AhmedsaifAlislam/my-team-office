@@ -1,7 +1,11 @@
 /**
- * In-memory Event Bus for Autonomous Runtime
- * Replaces polling-based AutonomousHeartbeat with event-driven architecture
+ * Durable event enqueueing and in-process dispatch for the autonomous runtime.
+ * Event delivery is backed by runtime_events_v2; this module does not rely on
+ * process memory as the source of truth.
  */
+import { db } from '@/db';
+import { runtimeEventsV2 } from '@/db/schema';
+import { generateId } from '@/lib/utils';
 
 export type AutonomousEventType =
   | 'task_created'
@@ -16,6 +20,7 @@ export type AutonomousEventType =
   | 'schedule_tick';
 
 export interface AutonomousEvent {
+  id?: string;
   type: AutonomousEventType;
   payload: Record<string, unknown>;
   timestamp: string;
@@ -25,93 +30,81 @@ export interface AutonomousEvent {
 type EventHandler = (event: AutonomousEvent) => Promise<void>;
 
 class EventBus {
-  private handlers: Map<string, EventHandler[]> = new Map();
+  private handlers: Map<AutonomousEventType, EventHandler[]> = new Map();
   private tickInterval?: NodeJS.Timeout;
   private isRunning = false;
 
-  /**
-   * Subscribe to an event type
-   */
   subscribe(eventType: AutonomousEventType, handler: EventHandler): () => void {
     const handlers = this.handlers.get(eventType) || [];
     handlers.push(handler);
     this.handlers.set(eventType, handlers);
-
-    // Return unsubscribe function
     return () => {
-      const currentHandlers = this.handlers.get(eventType) || [];
-      const index = currentHandlers.indexOf(handler);
-      if (index !== -1) {
-        currentHandlers.splice(index, 1);
-        this.handlers.set(eventType, currentHandlers);
-      }
+      const current = this.handlers.get(eventType) || [];
+      const index = current.indexOf(handler);
+      if (index !== -1) current.splice(index, 1);
+      if (current.length === 0) this.handlers.delete(eventType);
+      else this.handlers.set(eventType, current);
     };
   }
 
-  /**
-   * Emit an event to all subscribers
-   */
   async emit(event: AutonomousEvent): Promise<void> {
     const handlers = this.handlers.get(event.type) || [];
-    const promises = handlers.map(handler =>
-      handler(event).catch(error => {
-        console.error(`[EventBus] Handler error for ${event.type}:`, error);
-      })
-    );
-    await Promise.allSettled(promises);
+    const results = await Promise.allSettled(handlers.map((handler) => handler(event)));
+    const failures = results.filter((result): result is PromiseRejectedResult => result.status === 'rejected');
+    if (failures.length > 0) {
+      throw new AggregateError(failures.map((failure) => failure.reason), `Handlers failed for ${event.type}`);
+    }
   }
 
-  /**
-   * Start the scheduler (replaces AutonomousHeartbeat polling)
-   */
   startScheduler(intervalMs = 4 * 60 * 1000): void {
     if (this.isRunning) return;
     this.isRunning = true;
-
-    this.tickInterval = setInterval(() => {
-      this.emit({
-        type: 'schedule_tick',
-        payload: {},
-        timestamp: new Date().toISOString(),
-      });
-    }, intervalMs);
-
-    console.log('[EventBus] Scheduler started:', intervalMs, 'ms interval');
+    const enqueueTick = () => {
+      const bucket = Math.floor(Date.now() / intervalMs);
+      void emitAutonomousEvent('schedule_tick', {}, undefined, `schedule-tick:${bucket}`)
+        .catch((error) => console.error('[EventBus] Failed to enqueue schedule tick:', error));
+    };
+    enqueueTick();
+    this.tickInterval = setInterval(enqueueTick, intervalMs);
+    console.log('[EventBus] Durable scheduler started:', intervalMs, 'ms interval');
   }
 
-  /**
-   * Stop the scheduler
-   */
   stopScheduler(): void {
-    if (this.tickInterval) {
-      clearInterval(this.tickInterval);
-      this.tickInterval = undefined;
-    }
+    if (this.tickInterval) clearInterval(this.tickInterval);
+    this.tickInterval = undefined;
     this.isRunning = false;
-    console.log('[EventBus] Scheduler stopped');
   }
 
-  /**
-   * Check if scheduler is running
-   */
   get running(): boolean {
     return this.isRunning;
   }
 }
 
-// Singleton instance
 export const autonomousEventBus = new EventBus();
 
-// Helper function to emit events
 export async function emitAutonomousEvent(
   type: AutonomousEventType,
   payload: Record<string, unknown>,
-  correlationId?: string
-): Promise<void> {
-  await autonomousEventBus.emit({
-    type,
-    payload,
-    timestamp: new Date().toISOString(),
-    correlationId,
-  });
+  correlationId?: string,
+  dedupeKey?: string,
+): Promise<string> {
+  const now = new Date().toISOString();
+  const id = generateId('runtime-event');
+  await db.insert(runtimeEventsV2).values({
+    id,
+    eventType: type,
+    payloadJson: JSON.stringify(payload),
+    correlationId: correlationId ?? null,
+    dedupeKey: dedupeKey ?? null,
+    status: 'pending',
+    attempts: 0,
+    availableAt: now,
+    leaseOwner: null,
+    leaseExpiresAt: null,
+    lastError: null,
+    createdAt: now,
+    updatedAt: now,
+    processedAt: null,
+  }).onConflictDoNothing();
+  return id;
 }
