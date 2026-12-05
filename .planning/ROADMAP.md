@@ -2,7 +2,7 @@
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
-> **Working branch:** `fix/stage-8-capability-governance` with focused child branches for Stages 9–10  
+> **Working branch:** `work/stage8-governance-hardening-20261205` (created from the Stage 8 + Stage 9 + Stage 10 integration candidate)  
 > **Protected branch:** `main` — no direct changes or merges without explicit owner approval  
 > **Last updated:** 2026-12-05
 
@@ -422,7 +422,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-052 | The current application audit table is mutable and not tamper-evident | 8 | Open: design append-only/hash-chained or externally anchored records for grants, approvals, handoffs, and external effects |
 | F-053 | The approval system has endpoint-specific flows but no generic risk-based action broker | 8 | Open: centralize action classification, approval policy, one-time authorization, expiry, and execution linkage |
 | F-054 | Runtime has no general-purpose tool executor; network/filesystem/subprocess capability names are not backed by a secure broker | 7, 8 | Open: do not expose these tools until SSRF, path, resource, timeout, and approval controls exist at a broker boundary |
-| F-055 | Login throttling still depends on deployment proxy-derived client address headers | 8 | Open: verify trusted-proxy configuration and reject spoofable forwarded headers before relying on the address for abuse controls |
+| F-055 | Login throttling still depends on deployment proxy-derived client address headers | 8 | Partially mitigated in code: production now requires `TRUSTED_PROXY_SHARED_SECRET`; client-IP headers are trusted only when the matching proof is present. Deployment proxy overwrite rules, origin network restriction, and live spoofing verification remain open; see `docs/TRUSTED_PROXY_CONFIGURATION.md` |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -486,12 +486,12 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | Item | Current state |
 |---|---|
 | `main` | Protected from this work; no merge performed |
-| `fix/p1-architecture-unification` | P1 architecture branch |
-| `fix/p1-runtime-data-recovery` | Current recovery branch |
+| `fix/p1-architecture-unification` | Historical local P1 architecture branch; ancestry reconciled to the remote development line |
+| `fix/p1-runtime-data-recovery` | Historical recovery branch; changes already represented in the integrated development history |
 | PR #3 | Draft/open; not merged |
 | Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
 | Task assignee validation | API-level validation added; UI/lifecycle remains |
-| Tests and stage approvals | Deferred until all ten stages are implemented |
+| `work/stage8-governance-hardening-20261205` | Active Stage 8 hardening branch created from PR #29 head; no merge to `main` |\n| Tests and stage approvals | Deferred until all ten stages are implemented |
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
 
@@ -516,3 +516,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 8 authorization follow-up: split human order-decision authority from proposal approval. The order approval endpoint now loads the pending approval record, accepts only `order_review`/`erp_injection` targets with an order ID, and requires `orders.approve` for that exact order. Updated the permission matrix and grant runbook. No tests or builds were run.
 
 - **2026-12-05:** Stage 10 operations baseline ported onto the current Stage 8 + Stage 9 integration candidate: persisted analytics endpoint/dashboard, database readiness health check, live StatusBar values, and request correlation IDs. Request latency/error metrics remain deferred. No tests, builds, or migrations were run.
+
+- **2026-12-05:** Created `work/stage8-governance-hardening-20261205` from PR #29 head without touching `main`. Stage 8 security batch partially mitigates F-055: login throttling no longer trusts client-supplied IP headers without a constant-time shared proxy proof; production login fails closed when `TRUSTED_PROXY_SHARED_SECRET` is missing/short. Added `docs/TRUSTED_PROXY_CONFIGURATION.md` describing proxy overwrite and origin-isolation requirements. Deployment configuration and live spoofing verification remain pending. No tests, builds, or migrations were run.
