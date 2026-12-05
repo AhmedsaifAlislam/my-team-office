@@ -62,6 +62,9 @@ export async function POST(req: NextRequest) {
     }
 
     const manifest = CAPABILITY_MANIFEST[capability];
+    if (taskId && !manifest.taskScoped) {
+      return NextResponse.json({ ok: false, error: 'TASK_SCOPE_NOT_SUPPORTED_FOR_CAPABILITY' }, { status: 400 });
+    }
     if (!resource.startsWith(manifest.resourcePrefix)) {
       return NextResponse.json({ ok: false, error: 'RESOURCE_SCOPE_MISMATCH' }, { status: 400 });
     }
