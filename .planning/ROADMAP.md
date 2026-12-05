@@ -207,9 +207,14 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Handle incremental updates, stale embeddings, deduplication, and memory conflict resolution.
 - Support approved SOPs, lessons learned, and structured operational knowledge.
 
+**Known findings to resolve**
+- The original memory table had no scope, provenance, project, retention, or archive lifecycle fields.
+- Memory APIs did not provide a complete scoped create/update/archive/retrieval contract or a management UI.
+- Direct chat and multi-agent discussions did not inject agent-scoped memory into the model context.
+- Project membership currently derives from active assigned tasks because no canonical project-membership entity exists.
+
 **Existing architecture assets to reconcile**
-- Current memory schema and APIs.
-- `context-retrieval.ts` and `shared-memory.ts`.
+- `context-retrieval.ts` and `shared-memory.ts` remain candidates for comparison; the current retrieval service uses bounded lexical relevance, importance, and recency scoring.
 - Architecture blueprint requirements for hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
 
 **Acceptance evidence (deferred)**
@@ -217,7 +222,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL` (added private/team/project scopes, provenance, tags, source, retention, archive status, audit records, CRUD/retrieval APIs, a searchable memory workspace, lexical relevance/importance/recency ranking, bounded untrusted prompt context, and agent-scoped retrieval in direct/channel chat and multi-agent discussions. Automated memory extraction, vector/hybrid retrieval, permanent deletion/forgetting policy, and canonical project membership remain outstanding; validation deferred).
 
 ---
 
@@ -387,6 +392,13 @@ These findings remain open until explicitly mapped to an implementation item and
 
 | F-043 | Direct conversations and team/private channels still persist in two separate canonical message stores | 5, 6, 7 | OPEN — unify storage or document an explicit compatibility boundary and migration/backfill plan before stage sign-off |
 
+| F-044 | Memory capture is currently manual; no approved automatic extraction pipeline exists for conversations/tasks | 6, 7 | OPEN — design provenance-aware candidate extraction with human approval and deduplication before automatic writes |
+| F-045 | Retrieval is lexical + importance + recency; embeddings/vector or hybrid retrieval are not active | 6, 10 | OPEN — benchmark lexical retrieval first, then choose vector infrastructure based on deployment capability and measured relevance |
+| F-046 | Project memory access derives from active task assignments rather than an explicit project membership/ACL model | 6, 8 | OPEN — introduce canonical project membership and resource-level ACLs before broad project-memory sharing |
+| F-047 | Memory retention currently hides expired records and supports soft archive, but no retention cleanup or permanent forget workflow exists | 6, 8 | OPEN — define reversible archive, expiration policy, source deletion propagation, and auditable permanent erasure |
+
+| F-048 | Memory input screening uses credential-pattern heuristics; there is no full classification/sanitization pipeline for prompt-injection and sensitive-data handling | 6, 8 | OPEN — keep retrieved content explicitly untrusted; define classification, secret/PII scanning, provenance verification, and human review before broad automated sharing |
+
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
 ---
@@ -458,8 +470,10 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #6 | Draft/open; not merged |
 | `fix/stage-4-task-lifecycle` | Stage 4 task lifecycle work |
 | PR #7 | Draft/open; not merged |
-| `fix/stage-5-communication-routing-v2` | Current Stage 5 implementation branch |
+| `fix/stage-5-communication-routing-v2` | Stage 5 communication and private-channel branch |
 | PR #14 | Draft/open; not merged |
+| `fix/stage-6-memory-knowledge-v2` | Current Stage 6 memory and retrieval branch |
+| PR #16 | Draft/open; not merged |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 | Open Stage 5 issue | F-043: direct and group/private conversations still use separate message stores |
 
@@ -478,3 +492,5 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 - **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
 
 - **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat through the typed API client; reconciled both human and agent messages in full chat; aligned DockedChatWindow to the same transport and response contract; added private channel directory and creation with canonical participant IDs; enforced participant and responding-agent membership; stabilized channel history ordering; added discussion title migration/backfill; made discussion creation and message persistence atomic with activity events; bounded message length and rejected unsupported actor types. Validation remains deferred.
+
+- **2026-12-05:** Stage 6 implementation batch: added memory scope/provenance/tags/source/retention/archive/access metadata and migration 0009; expanded dual-source memory recovery for legacy `memories` and `memories_v2`; added scoped memory CRUD/search/archive APIs and `/memory` workspace; enforced private/team/project read-write policy and shared-memory manager gate; added bounded lexical relevance/importance/recency retrieval with query-hash audit and access counters; injected per-agent retrieved memory into direct/channel chat and multi-agent discussions as explicitly untrusted context. No migration or tests were run. Automated extraction, vector search, canonical project ACLs, and permanent forget semantics remain open.
