@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (auth.session!.userType !== 'owner' && auth.session!.userType !== 'system') {
+    return NextResponse.json({ ok: false, error: 'SETTINGS_SECRET_OWNER_ONLY' }, { status: 403 });
+  }
 
   const extensionId = (await getSetting("elaraby_extension_id")) ?? "";
   const bridgeToken = await getBridgeToken();
