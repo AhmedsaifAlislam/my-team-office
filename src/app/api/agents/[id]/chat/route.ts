@@ -192,6 +192,7 @@ export async function POST(
           degraded,
           reason: reason ?? null,
         }),
+        correlationId: activeDiscussionId,
         createdAt: replyTime,
       });
       await tx.update(discussions).set({ updatedAt: replyTime }).where(eq(discussions.id, activeDiscussionId));
