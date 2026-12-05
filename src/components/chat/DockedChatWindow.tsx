@@ -111,6 +111,31 @@ export function DockedChatWindow({
     return () => window.removeEventListener("agent-discussion-updated", syncMessages);
   }, [discussionId]);
 
+  // Keep open dock windows current when another browser/session posts to this thread.
+  useEffect(() => {
+    if (minimized) return;
+    let alive = true;
+    const refresh = async () => {
+      try {
+        const response = await fetch(`/api/discussions/${encodeURIComponent(discussionId)}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!alive) return;
+        setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
+          ...message,
+          role: message.role === "owner" ? "user" : message.role,
+        })));
+      } catch {
+        // Retain the last known messages on transient failures.
+      }
+    };
+    const interval = window.setInterval(() => { void refresh(); }, 12000);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+    };
+  }, [discussionId, minimized]);
+
   // Auto-scroll
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });

@@ -84,7 +84,8 @@ export interface Message {
   senderType: "human" | "agent" | "system";
   senderId: string | null;
   content: string;
-  meta: Record<string, unknown> | null;
+  meta: Record<string, unknown> | string | null;
+  seq?: number;
   createdAt: string;
 }
 

@@ -1,7 +1,7 @@
 import { createClient } from '@libsql/client';
 import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
-import { eq, desc, asc, and, or, sql } from 'drizzle-orm';
+import { eq, desc, asc, and, or, sql, max } from 'drizzle-orm';
 import crypto from 'node:crypto';
 import type {
   MaintenanceResult,
@@ -336,15 +336,23 @@ export async function getMessagesByChannel(channelId: string, limit = 60) {
     .select()
     .from(schema.messagesV2)
     .where(eq(schema.messagesV2.channelId, channelId))
-    .orderBy(desc(schema.messagesV2.createdAt))
+    .orderBy(desc(schema.messagesV2.createdAt), desc(schema.messagesV2.seq), desc(schema.messagesV2.id))
     .limit(limit);
 }
 
 export async function createMessage(data: schema.NewMessageV2) {
   const now = new Date().toISOString();
-  const message = { ...data, createdAt: now };
-  await db.insert(schema.messagesV2).values(message);
-  return message;
+  return db.transaction(async (tx) => {
+    const [sequence] = await tx.select({ maxSeq: max(schema.messagesV2.seq) })
+      .from(schema.messagesV2)
+      .where(eq(schema.messagesV2.channelId, data.channelId));
+    const [message] = await tx.insert(schema.messagesV2).values({
+      ...data,
+      seq: data.seq ?? (sequence?.maxSeq ?? 0) + 1,
+      createdAt: now,
+    }).returning();
+    return message;
+  });
 }
 
 // ============================================

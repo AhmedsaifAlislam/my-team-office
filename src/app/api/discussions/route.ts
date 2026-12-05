@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -22,7 +23,7 @@ export async function GET(req: Request) {
       .select()
       .from(discussions)
       .orderBy(desc(discussions.createdAt));
-    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
+    const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt), asc(messages.seq), asc(messages.id));
     const session = auth.session!;
 
     if (session.userType === 'owner' || session.userType === 'system') {
@@ -69,19 +70,31 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'موضوع النقاش مطلوب' }, { status: 400 });
     }
 
+    const session = auth.session!;
+    const initiatorAgentId = session.userType === 'agent'
+      ? await requireCanonicalAgentId(session.userId)
+      : null;
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
-    const selectedAgents = (
-      body.participantIds && body.participantIds.length > 0
-        ? team.filter((a) => body.participantIds?.includes(a.id))
+    const requestedParticipants = Array.isArray(body.participantIds)
+      ? [...new Set(body.participantIds.filter((id): id is string => typeof id === 'string' && id.trim()).map((id) => id.trim()))]
+      : [];
+    let selectedAgents = (
+      requestedParticipants.length > 0
+        ? team.filter((agent) => requestedParticipants.includes(agent.id))
         : team
     ).slice(0, 6);
+    if (initiatorAgentId) {
+      const initiator = team.find((agent) => agent.id === initiatorAgentId);
+      if (!initiator) return NextResponse.json({ error: 'DISCUSSION_INITIATOR_NOT_FOUND' }, { status: 403 });
+      selectedAgents = [initiator, ...selectedAgents.filter((agent) => agent.id !== initiatorAgentId)].slice(0, 6);
+    }
 
     if (selectedAgents.length === 0) {
       return NextResponse.json({ error: 'لا يوجد موظفون مشاركون' }, { status: 400 });
     }
 
     const now = new Date().toISOString();
-    const discussionId = `disc-${Date.now()}`;
+    const discussionId = generateId('disc');
     const zone = body.locationZone || 'boardroom';
 
     await db.insert(discussions).values({
@@ -91,7 +104,7 @@ export async function POST(req: Request) {
       locationZone: zone,
       status: 'open',
       currentPhase: 'proposal',
-      initiatorId: selectedAgents[0].id,
+      initiatorId: initiatorAgentId ?? selectedAgents[0].id,
       createdAt: now,
       updatedAt: now,
     });
@@ -129,7 +142,7 @@ export async function POST(req: Request) {
         degraded = true;
       }
 
-      const msgId = `msg-${Date.now()}-${member.id}`;
+      const msgId = generateId('msg');
       const stance = threadLog.length === 0 ? 'proposal' : 'critique';
 
       await db.insert(messages).values({
@@ -141,6 +154,7 @@ export async function POST(req: Request) {
         stance,
         content: replyText,
         risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        seq: threadLog.length + 1,
         createdAt: new Date().toISOString(),
       });
 
@@ -153,7 +167,7 @@ export async function POST(req: Request) {
     }
 
     await db.insert(activityEvents).values({
-      id: `evt-${Date.now()}`,
+      id: generateId('evt'),
       agentId: selectedAgents[0].id,
       eventType: 'message_posted',
       zone,
@@ -162,6 +176,7 @@ export async function POST(req: Request) {
         discussionId,
         participants: selectedAgents.map((a) => a.id),
       }),
+      correlationId: discussionId,
       createdAt: new Date().toISOString(),
     });
 

@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq, desc } from 'drizzle-orm';
+import { eq, desc, max } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, discussions, discussionMessages as messages, activityEvents } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function POST(
   req: Request,
@@ -53,6 +54,9 @@ export async function POST(
     } else if (session.userType === 'system') {
       actorRole = 'system';
     }
+    if (session.userType === 'agent' && actorAgentId !== agent.id) {
+      return NextResponse.json({ ok: false, error: 'DIRECT_CHAT_ACCESS_FORBIDDEN' }, { status: 403 });
+    }
 
     const now = new Date().toISOString();
     const activeDiscussionId = `disc-direct-${agent.id}`;
@@ -87,22 +91,40 @@ export async function POST(
       .select()
       .from(messages)
       .where(eq(messages.discussionId, activeDiscussionId))
-      .orderBy(desc(messages.createdAt), desc(messages.id))
+      .orderBy(desc(messages.createdAt), desc(messages.seq), desc(messages.id))
       .limit(12);
     const historyRows = [...recentRows].reverse();
 
-    const userMessageId = `msg-u-${Date.now()}`;
-    await db.insert(messages).values({
-      id: userMessageId,
-      discussionId: activeDiscussionId,
-      agentId: actorAgentId,
-      role: actorRole,
-      replyToMessageId: null,
-      phase: 'proposal',
-      stance: 'proposal',
-      content: cleanText,
-      risksFound: '[]',
-      createdAt: now,
+    const userMessageId = generateId('msg');
+    const humanMessage = await db.transaction(async (tx) => {
+      const [sequence] = await tx.select({ maxSeq: max(messages.seq) })
+        .from(messages)
+        .where(eq(messages.discussionId, activeDiscussionId));
+      const [inserted] = await tx.insert(messages).values({
+        id: userMessageId,
+        discussionId: activeDiscussionId,
+        agentId: actorAgentId,
+        role: actorRole,
+        replyToMessageId: null,
+        phase: 'proposal',
+        stance: 'proposal',
+        content: cleanText,
+        risksFound: '[]',
+        seq: (sequence?.maxSeq ?? 0) + 1,
+        createdAt: now,
+      }).returning();
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: actorAgentId,
+        eventType: 'message_posted',
+        zone: agent.zone,
+        summary: `رسالة جديدة في المحادثة المباشرة مع ${agent.name}`,
+        payloadJson: JSON.stringify({ discussionId: activeDiscussionId, messageId: userMessageId, role: actorRole }),
+        correlationId: activeDiscussionId,
+        createdAt: now,
+      });
+      await tx.update(discussions).set({ updatedAt: now }).where(eq(discussions.id, activeDiscussionId));
+      return inserted;
     });
 
     const conversation = [
@@ -139,57 +161,50 @@ export async function POST(
     }
 
     const replyTime = new Date().toISOString();
-    const assistantMessageId = `msg-a-${Date.now() + 1}`;
-
-    await db.insert(messages).values({
-      id: assistantMessageId,
-      discussionId: activeDiscussionId,
-      agentId: agent.id,
-      role: 'assistant',
-      replyToMessageId: userMessageId,
-      phase: 'proposal',
-      stance: 'analysis',
-      content: replyContent,
-      risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
-      createdAt: replyTime,
-    });
-
-    await db.insert(activityEvents).values({
-      id: `evt-${Date.now() + 2}`,
-      agentId: agent.id,
-      eventType: 'message_posted',
-      zone: agent.zone,
-      summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
-      payloadJson: JSON.stringify({
+    const assistantMessageId = generateId('msg');
+    const assistantMessage = await db.transaction(async (tx) => {
+      const [sequence] = await tx.select({ maxSeq: max(messages.seq) })
+        .from(messages)
+        .where(eq(messages.discussionId, activeDiscussionId));
+      const [inserted] = await tx.insert(messages).values({
+        id: assistantMessageId,
         discussionId: activeDiscussionId,
-        modelUsed: aiReply.modelUsed,
-        usedFallback: aiReply.usedFallback,
-        degraded,
-        reason: reason ?? null,
-      }),
-      createdAt: replyTime,
+        agentId: agent.id,
+        role: 'assistant',
+        replyToMessageId: userMessageId,
+        phase: 'proposal',
+        stance: 'analysis',
+        content: replyContent,
+        risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        seq: (sequence?.maxSeq ?? 0) + 1,
+        createdAt: replyTime,
+      }).returning();
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: agent.id,
+        eventType: 'message_posted',
+        zone: agent.zone,
+        summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
+        payloadJson: JSON.stringify({
+          discussionId: activeDiscussionId,
+          modelUsed: aiReply.modelUsed,
+          usedFallback: aiReply.usedFallback,
+          degraded,
+          reason: reason ?? null,
+        }),
+        correlationId: activeDiscussionId,
+        createdAt: replyTime,
+      });
+      await tx.update(discussions).set({ updatedAt: replyTime }).where(eq(discussions.id, activeDiscussionId));
+      return inserted;
     });
 
     return NextResponse.json({
       ok: true,
       discussionId: activeDiscussionId,
-      human: {
-        id: userMessageId,
-        discussionId: activeDiscussionId,
-        agentId: actorAgentId,
-        role: actorRole,
-        content: cleanText,
-        seq: 0,
-        createdAt: now,
-      },
+      human: humanMessage,
       agent: {
-        id: assistantMessageId,
-        discussionId: activeDiscussionId,
-        agentId: agent.id,
-        role: 'assistant',
-        content: replyContent,
-        seq: 0,
-        createdAt: replyTime,
+        ...assistantMessage,
         agentName: agent.name,
         agentColor: agent.color,
         agentRoleCode: agent.roleCode,

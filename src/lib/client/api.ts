@@ -112,6 +112,12 @@ export const api = {
       `/api/messages?channelId=${encodeURIComponent(channelId)}`,
     ),
 
+  postMessage: (input: { channelId: string; content: string }) =>
+    request<{ ok: true; message: Message }>("/api/messages", {
+      method: "POST",
+      body: JSON.stringify(input),
+    }),
+
   brief: () => request<{ ok: true; text: string }>("/api/brief", { method: "POST" }),
 
   reflection: () =>
