@@ -3,9 +3,16 @@ import { db, upsertWindow } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
   return new Date().toISOString();
+}
+
+async function resolveWindowUserId(session: NonNullable<ReturnType<typeof requirePermission>['session']>): Promise<string> {
+  if (session.userType === 'agent') return requireCanonicalAgentId(session.userId);
+  if (session.userType === 'system') return 'system';
+  return 'owner';
 }
 
 function toJsonText(value: unknown): string | null {
@@ -19,7 +26,7 @@ export async function GET(req: NextRequest) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    const userId = auth.session?.agentId ?? 'owner';
+    const userId = await resolveWindowUserId(auth.session!);
     const windows = await db
       .select()
       .from(windowsV2)
