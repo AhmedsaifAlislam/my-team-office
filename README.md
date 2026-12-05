@@ -46,3 +46,169 @@ FREELLM_MODEL=free-router
 - لفحص موديل قبل اعتماده: `FREELLM_API_KEY=... node scripts/test-freellm.mjs <model>`.
 - حالة النموذج تظهر في تذييل المكتب وفي «غرفة القيادة».
 
+---
+
+## 2. خط التشغيل
+
+```
+Messenger (لصق / رفع صور / زر التقاط)
+        ↓
+Inbox  →  استخراج (قواعد + LLM)  →  بطاقة طلب + ثقة + نواقص + تعارضات
+        ↓
+تحليل صورة الملصق (اختياري) → تطبيق «مساعد الصيانة الذكي» عبر postMessage
+        ↓
+موافقة بشرية (QA Gate)
+        ↓
+مهمة جسر erp_inject
+        ↓
+إضافة MY TEAM → chrome.runtime.sendMessageExternal → إضافة العربي ديف
+        ↓
+START_QUEUE → حقن في بوابة العربي ديف → قراءة النتيجة
+        ↓
+تحديث الطلب: injected / verified / failed + سجل + ذاكرة
+```
+
+### قواعد صارمة مطبقة
+
+- لا حقن بدون: `erpOrderId` (CAS) + سيريال + ماركة + موديل + حالة `approved`.
+- لا اعتماد تلقائي عند وجود تعارض أو نقص في حقول حرجة أو ثقة أقل من `AUTO_APPROVE_CONFIDENCE`.
+- التحقق بعد الحقن يقارن السيريال المقروء من ERP بالسيريال المتوقع.
+- فشل الحقن يفتح موافقة عالية الخطورة ويكتب تصحيحًا في ذاكرة سامي.
+- الوكلاء لا يرسلون رسائل خارجية ولا يغيّرون حالة نهائية بدون موافقة.
+
+### الذاكرة
+
+- **Case memory:** ملخص كل طلب (CAS، العميل، الجهاز، الثقة).
+- **Corrections:** أخطاء الحقن واختلاف السيريال.
+- **SOPs:** 4 إجراءات تشغيل مزروعة عند أول تشغيل (حقن، تعارض، ملصقات، ملخص).
+- **Reflection:** ملخص يومي + انعكاس أسبوعي (زر «أسبوعي» في غرفة القيادة).
+
+---
+
+## 3. المتغيرات البيئية
+
+| المتغير | الافتراضي | الوظيفة |
+|---|---|---|
+| `DATABASE_PATH` | `./data/office.db` | مسار SQLite |
+| `BRIDGE_TOKEN` | يُولّد ويُحفظ في DB | مصادقة كل طلبات الجسر |
+| `FREELLM_BASE_URL` | `http://127.0.0.1:31415/v1` | FreeLLMAPI (أولوية أولى) |
+| `FREELLM_API_KEY` | — | مفتاح FreeLLMAPI الموحّد |
+| `FREELLM_MODEL` | `free-router` | موديل FreeLLMAPI |
+| `GEMINI_API_KEY` | — | Gemini (بديل ثانٍ) |
+| `GEMINI_MODEL` | `gemini-2.0-flash` | موديل Gemini |
+| `OLLAMA_URL` | `http://localhost:11434` | Ollama المحلي |
+| `OLLAMA_MODEL` | `qwen2.5:7b` | موديل Ollama |
+| `LLM_MOCK` | `false` | إجبار الوضع الوهمي |
+| `AUTO_APPROVE_CONFIDENCE` | `0.85` | حد الاعتماد التلقائي |
+| `SEED_DEMO` | `true` | زرع عنصر تجريبي في الـ Inbox |
+| `OFFICE_URL` | `http://localhost:3000` | عنوان المكتب |
+
+---
+
+## 4. إضافة المتصفح (الجسر)
+
+المجلد: `extension/`
+
+- **معرف ثابت:** `jdpinnemnegniohkbkgplcnedhaiiklf` (مثبت عبر `key` في المانيفست).
+- الصلاحيات: `storage`, `alarms` فقط. لا وصول لـ ERP.
+- الملفات:
+  - `manifest.json`
+  - `background.js` — الاقتراع على المكتب، عميل العربي ديف، تمرير طلبات الصيانة.
+  - `content/messenger.js` — زر «التقاط إلى المكتب» (لا يقرأ شيئًا قبل الضغط).
+  - `content/maintenance.js` — جسر `postMessage` مع تطبيق الصيانة.
+
+### التركيب
+
+1. `chrome://extensions` → **وضع المطور** → **تحميل غير مضغوط** → اختر مجلد `extension`.
+2. افتح المكتب → **غرفة القيادة → جسر** → اضغط **فحص** للتأكد من الاتصال.
+3. الصق **معرف إضافة العربي ديف** (32 حرفًا) → **حفظ ومزامنة**.
+4. ثبّت إضافة العربي ديف بعد تطبيق التعديلين المذكورين في `docs/elarabydev-bridge.md`:
+   - `manifest.json`: إضافة `externally_connectable.ids`.
+   - `background.js`: إضافة كتلة الجسر (`docs/elarabydev-bridge-snippet.js`).
+
+> لا تُعدّل إضافة العربي ديف من هنا مباشرة. سلّم الملفين لمبرمجها.
+
+---
+
+## 5. جسر تطبيق الصيانة
+
+التطبيق يحتاج إضافة ليسنر `postMessage` واحد فقط. العقد الكامل والكود الجاهز في:
+
+- `docs/maintenance-app-bridge.md`
+
+المكتب يرسل `MT_ANALYZE_REQUEST`، والتطبيق يرد بـ `MT_ACCEPTED` ثم `MT_ANALYZE_RESULT`.
+
+---
+
+## 6. واجهة المكتب
+
+| المنطقة | الوظيفة |
+|---|---|
+| **المكتب 2D** | مكتبان + مؤشرات حالة + طابور كل وكيل. اضغط أي مكتب لفتح محادثته. |
+| **غرفة القيادة** | ملخص يومي، إحصاءات، حالة النماذج، إعداد الجسر، حدود الفريق. |
+| **Inbox** | لصق رسائل، رفع صور ملصقات، معالجة فردية أو جماعية. |
+| **خط الطلبات** | قائمة الطلبات + Inspector كامل + Payload + نتيجة الحقن + تبويب الموافقات. |
+| **غرفة المحادثة** | فريق / DM مع نور أو سامي. |
+
+---
+
+## 7. واجهات API
+
+| المسار | الوظيفة |
+|---|---|
+| `GET /api/state` | حالة المكتب الكاملة |
+| `GET/POST /api/inbox` | قراءة/إضافة رسائل |
+| `POST /api/process` | استخراج الطلبات (`itemId` اختياري) |
+| `POST /api/approvals/:id` | اعتماد/رفض |
+| `POST /api/inject` | تجهيز مهمة حقن |
+| `POST /api/chat` | محادثة وكيل |
+| `POST /api/brief` | ملخص يومي |
+| `POST /api/reflection` | انعكاس أسبوعي |
+| `GET /api/health` | حالة النماذج |
+| `GET/POST /api/settings` | معرف العربي ديف |
+| `GET /api/bridge/config` | Bootstrap للإضافة (توكن + معرف) |
+| `GET /api/bridge/jobs` | مهام الجسر المعلقة (يتطلب `x-bridge-token`) |
+| `POST /api/bridge/jobs/:id/claim` | سحب مهمة |
+| `POST /api/bridge/jobs/:id/result` | إرجاع النتيجة |
+
+---
+
+## 8. البنية
+
+```
+src/
+  app/                 # Next.js App Router + API routes
+  components/
+    OfficeApp.tsx      # الهيكل العام + polling + toasts
+    office/            # المكتب 2D + PixelAgent
+    panels/            # Inbox / Orders / Chat / Brief
+    ui/                # عناصر بكسل مشتركة
+  lib/
+    db/                # SQLite schema + migrations + queries
+    pipeline/          # extract + process
+    agents/            # personas + chat runtime
+    llm.ts             # FreeLLM → Gemini → Ollama → mock
+    arabic.ts          # تطبيع عربي
+extension/             # إضافة الجسر (وسيط فقط)
+docs/                  # عقود الجسر مع العربي ديف وتطبيق الصيانة
+scripts/               # اختبارات استخراج سريعة
+```
+
+---
+
+## 9. اختبارات سريعة
+
+```bash
+npm run typecheck
+npm run build
+npx tsx scripts/test-extract.ts
+node --check extension/background.js
+FREELLM_API_KEY=... node scripts/test-freellm.mjs free-router
+FREELLM_API_KEY=... FREELLM_MODEL=free-router npx tsx scripts/test-llm-extract.ts
+```
+
+---
+
+## 10. خارج النطاق حاليًا
+
+3D، اجتماعات صوتية، Bland AI، وكلاء HR/Security/CFO، n8n، knowledge graph، قراءة ERP من المكتب مباشرة.
