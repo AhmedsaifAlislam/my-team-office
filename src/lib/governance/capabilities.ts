@@ -48,6 +48,9 @@ export async function authorizeAgentCapability(input: {
   capability: AgentCapability;
   resource: string;
 }): Promise<{ allowed: boolean; grantId?: string; reason: string }> {
+  if (!isAgentCapability(input.capability)) {
+    return { allowed: false, reason: 'UNSUPPORTED_CAPABILITY' };
+  }
   const now = new Date().toISOString();
   const grants = await db.select().from(capabilityGrantsV2).where(and(
     eq(capabilityGrantsV2.agentId, input.agentId),
