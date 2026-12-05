@@ -10,7 +10,7 @@ import {
   isDegenerateReply,
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
@@ -54,7 +54,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
 
   try {
