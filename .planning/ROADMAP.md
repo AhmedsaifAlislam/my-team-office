@@ -135,7 +135,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Drag/move, zone change, desk assignment, and window arrangement persist across reload and sessions as designed.
 - No overlap, clipping, inaccessible controls, or stale employee identity.
 
-**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
+**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, duplicate legacy-alias filtering, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, employee-map keyboard/touch coverage, reload and responsive validation remain open).
 
 ---
 
