@@ -29,8 +29,7 @@ export async function resolveMemoryActorContext(
   }
 
   const canManageShared = isOwner || sessionHasAnyPermission(session, [
-    Permission.CAN_MANAGE_DISCUSSIONS,
-    Permission.CAN_CREATE_TASKS,
+    Permission.CAN_MANAGE_AGENTS,
   ]);
   const projectIds = await getAgentProjectIds(agentId);
   return { agentId, isOwner, canManageShared, projectIds };
