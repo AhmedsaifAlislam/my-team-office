@@ -429,6 +429,26 @@ async function claimRuntimeEvents(limit = 5) {
 }
 
 async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Promise<void> {
+  let leaseOwned = true;
+  const renewLease = async () => {
+    const now = new Date().toISOString();
+    const leaseExpiresAt = new Date(Date.now() + 120_000).toISOString();
+    const [renewed] = await db.update(runtimeEventsV2).set({
+      leaseExpiresAt,
+      updatedAt: now,
+    }).where(and(
+      eq(runtimeEventsV2.id, row.id),
+      eq(runtimeEventsV2.status, 'processing'),
+      eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID),
+    )).returning({ id: runtimeEventsV2.id });
+    if (!renewed) leaseOwned = false;
+  };
+  const heartbeat = setInterval(() => {
+    void renewLease().catch((error) => {
+      console.error('[AutonomousWorker] Lease renewal failed', { id: row.id, error });
+    });
+  }, 30_000);
+
   try {
     const payload = JSON.parse(row.payloadJson || '{}') as Record<string, unknown>;
     await autonomousEventBus.emit({
@@ -438,29 +458,48 @@ async function processRuntimeEvent(row: typeof runtimeEventsV2.$inferSelect): Pr
       timestamp: row.createdAt,
       correlationId: row.correlationId ?? undefined,
     });
+    if (!leaseOwned) {
+      console.warn('[AutonomousWorker] Event handler completed after lease ownership was lost', { id: row.id });
+      return;
+    }
     const now = new Date().toISOString();
-    await db.update(runtimeEventsV2).set({
+    const [completed] = await db.update(runtimeEventsV2).set({
       status: 'completed',
       leaseOwner: null,
       leaseExpiresAt: null,
       lastError: null,
       processedAt: now,
       updatedAt: now,
-    }).where(and(eq(runtimeEventsV2.id, row.id), eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID)));
+    }).where(and(
+      eq(runtimeEventsV2.id, row.id),
+      eq(runtimeEventsV2.status, 'processing'),
+      eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID),
+    )).returning({ id: runtimeEventsV2.id });
+    if (!completed) {
+      console.warn('[AutonomousWorker] Event completion skipped because lease ownership changed', { id: row.id });
+    }
   } catch (error) {
     const now = new Date();
     const exhausted = row.attempts >= MAX_EVENT_ATTEMPTS;
     const backoffMs = Math.min(15 * 60_000, 30_000 * (2 ** Math.max(0, row.attempts - 1)));
     const lastError = (error instanceof Error ? error.message : String(error)).slice(0, 1200);
-    await db.update(runtimeEventsV2).set({
-      status: exhausted ? 'dead' : 'pending',
-      availableAt: exhausted ? row.availableAt : new Date(now.getTime() + backoffMs).toISOString(),
-      leaseOwner: null,
-      leaseExpiresAt: null,
-      lastError,
-      updatedAt: now.toISOString(),
-    }).where(and(eq(runtimeEventsV2.id, row.id), eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID)));
+    if (leaseOwned) {
+      await db.update(runtimeEventsV2).set({
+        status: exhausted ? 'dead' : 'pending',
+        availableAt: exhausted ? row.availableAt : new Date(now.getTime() + backoffMs).toISOString(),
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError,
+        updatedAt: now.toISOString(),
+      }).where(and(
+        eq(runtimeEventsV2.id, row.id),
+        eq(runtimeEventsV2.status, 'processing'),
+        eq(runtimeEventsV2.leaseOwner, RUNTIME_WORKER_ID),
+      ));
+    }
     console.error('[AutonomousWorker] Event failed', { id: row.id, type: row.eventType, attempts: row.attempts, exhausted, error });
+  } finally {
+    clearInterval(heartbeat);
   }
 }
 
