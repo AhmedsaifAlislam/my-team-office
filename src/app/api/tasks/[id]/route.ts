@@ -171,7 +171,7 @@ export async function PATCH(
 
     const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
     const assignmentChanged = nextAssignee !== current.assigneeId;
-    const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
+    const newlyExecutable = (isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus)) || (currentStatus === 'ASSIGNED' && nextStatus === 'IN_PROGRESS');
     const assignmentVersion = (current.assignmentVersion ?? 0) + (assignmentChanged || newlyExecutable ? 1 : 0);
     if (assignmentChanged || newlyExecutable) patch.assignmentVersion = assignmentVersion;
     const shouldEnqueueExecution = Boolean(nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable));
