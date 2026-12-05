@@ -4,6 +4,7 @@ import { discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, asc, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function GET(
   req: NextRequest,
@@ -15,6 +16,9 @@ export async function GET(
   try {
     const { id } = await params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'discussions.read', `discussions/${id}`))) {
+      return NextResponse.json({ error: 'DISCUSSION_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const [discussion] = await db.select().from(discussions).where(eq(discussions.id, id)).limit(1);
     if (!discussion) return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
 
