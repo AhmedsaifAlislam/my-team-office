@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { discussionMessages, discussions, agents } from '@/db/schema';
-import { eq, desc, max } from 'drizzle-orm';
+import { eq, desc, max, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
@@ -40,15 +40,12 @@ export async function POST(
       const isInitiator = discussion[0].initiatorId === agentId;
       const [participation] = await db.select({ id: discussionMessages.id })
         .from(discussionMessages)
-        .where(eq(discussionMessages.discussionId, id))
+        .where(and(
+          eq(discussionMessages.discussionId, id),
+          eq(discussionMessages.agentId, agentId),
+        ))
         .limit(1);
-      const isMessageParticipant = participation
-        ? (await db.select({ id: discussionMessages.id })
-            .from(discussionMessages)
-            .where(eq(discussionMessages.agentId, agentId))
-            .limit(1)).length > 0
-        : false;
-      if (!isInitiator && !isMessageParticipant) {
+      if (!isInitiator && !participation) {
         return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
       }
     }
