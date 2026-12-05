@@ -29,11 +29,10 @@ export async function GET(req: Request) {
     const requestedLimit = Number(url.searchParams.get('limit') || '100');
     const limit = Number.isFinite(requestedLimit) ? Math.min(200, Math.max(1, Math.floor(requestedLimit))) : 100;
 
-    const baseQuery = db.select().from(activityEvents).orderBy(desc(activityEvents.createdAt)).limit(limit);
-
-    const rows = agentId
-      ? await baseQuery.where(eq(activityEvents.agentId, agentId))
-      : await baseQuery;
+    const rows = await db.select().from(activityEvents)
+      .where(agentId ? eq(activityEvents.agentId, agentId) : undefined)
+      .orderBy(desc(activityEvents.createdAt))
+      .limit(limit);
 
     return NextResponse.json({ events: rows });
   } catch (error) {
