@@ -190,7 +190,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Direct/group chat works from all entry points with consistent persisted history.
 - No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
 
-**Current status:** `IMPLEMENTED` (direct/team/private chat now share the typed API client; private channel listing/creation and participant-scoped history are wired into the chat UI; responding-agent membership is enforced; discussion titles and transactional discussion/message activity are persisted. Delegated handoff orchestration and full consumer inventory/validation remain outstanding).
+**Current status:** `IMPLEMENTED — PARTIAL` (direct/team/private chat now share the typed API client; private channel listing/creation and participant-scoped history are wired into the chat UI; responding-agent membership is enforced; discussion titles and transactional discussion/message activity are persisted. Direct conversations still persist in `discussion_messages_v2` while team/private channels persist in `messages_v2`; storage consolidation, delegated handoff orchestration, complete legacy-consumer inventory, and final validation remain outstanding).
 
 ---
 
@@ -384,6 +384,8 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-040 | Discussions had no separate title field and creation/message activity could be partially persisted | 5 | Added title migration/backfill and transactional discussion/message + activity writes |
 | F-041 | Discussion endpoints attempted canonical-agent resolution for non-agent session types | 5, 8 | Explicitly reject unsupported non-agent/non-owner session types on scoped discussion reads/writes |
 | F-042 | Channel history ordering could be unstable when messages shared a timestamp | 5 | Add message ID as deterministic secondary ordering key |
+
+| F-043 | Direct conversations and team/private channels still persist in two separate canonical message stores | 5, 6, 7 | OPEN — unify storage or document an explicit compatibility boundary and migration/backfill plan before stage sign-off |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
