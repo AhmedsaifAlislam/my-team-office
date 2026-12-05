@@ -73,8 +73,8 @@ export async function POST(
       ? body.clientMessageId
       : generateId('client');
     const actorKey = session.userId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48);
-    const userMessageId = `direct-user-${actorKey}-${clientMessageId}`;
-    const assistantMessageId = `direct-agent-${actorKey}-${clientMessageId}`;
+    const userMessageId = `direct-user-${actorKey}-${agent.id}-${clientMessageId}`;
+    const assistantMessageId = `direct-agent-${actorKey}-${agent.id}-${clientMessageId}`;
 
     let [human] = await db.select().from(messages).where(eq(messages.id, userMessageId)).limit(1);
     if (human && (human.content !== cleanText || human.agentId !== actorAgentId)) {
@@ -158,25 +158,25 @@ export async function POST(
 
     const replyTime = new Date().toISOString();
     const assistantSeq = (human?.seq ?? 0) + 1;
-    const [createdAssistant] = await db.insert(messages).values({
-      id: assistantMessageId,
-      discussionId: activeDiscussionId,
-      agentId: agent.id,
-      role: 'assistant',
-      replyToMessageId: userMessageId,
-      phase: 'proposal',
-      stance: 'analysis',
-      content: replyContent,
-      risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
-      seq: assistantSeq,
-      createdAt: replyTime,
-    }).onConflictDoNothing().returning();
+    existingAssistant = await db.transaction(async (tx) => {
+      const [createdAssistant] = await tx.insert(messages).values({
+        id: assistantMessageId,
+        discussionId: activeDiscussionId,
+        agentId: agent.id,
+        role: 'assistant',
+        replyToMessageId: userMessageId,
+        phase: 'proposal',
+        stance: 'analysis',
+        content: replyContent,
+        risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        seq: assistantSeq,
+        createdAt: replyTime,
+      }).onConflictDoNothing().returning();
 
-    existingAssistant = createdAssistant ??
-      (await db.select().from(messages).where(eq(messages.id, assistantMessageId)).limit(1))[0];
-
-    await db.transaction(async (tx) => {
+      const persisted = createdAssistant ??
+        (await tx.select().from(messages).where(eq(messages.id, assistantMessageId)).limit(1))[0];
       await tx.update(discussions).set({ updatedAt: replyTime }).where(eq(discussions.id, activeDiscussionId));
+
       if (createdAssistant) {
         await tx.insert(activityEvents).values({
           id: generateId('evt'),
@@ -195,6 +195,7 @@ export async function POST(
           createdAt: replyTime,
         });
       }
+      return persisted;
     });
 
     return NextResponse.json({
