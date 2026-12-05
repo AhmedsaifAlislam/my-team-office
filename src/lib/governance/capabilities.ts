@@ -88,7 +88,18 @@ export async function hasSessionCapability(
   capability: AgentCapability,
   resource: string,
 ): Promise<boolean> {
-  if (session.userType === 'owner' || session.userType === 'system') return true;
+  if (session.userType === 'owner' || session.userType === 'system') {
+    const now = new Date().toISOString();
+    await db.insert(auditLogV2).values({
+      id: generateId('audit'),
+      actor: session.userId,
+      action: 'capability_owner_override',
+      target: `${capability}:${resource}`,
+      details: JSON.stringify({ capability, resource, principalType: session.userType }),
+      createdAt: now,
+    });
+    return true;
+  }
   if (session.userType !== 'agent') return false;
   const agentId = await requireCanonicalAgentId(session.userId);
   const decision = await authorizeAgentCapability({ agentId, capability, resource });
