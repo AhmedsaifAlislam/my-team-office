@@ -147,7 +147,7 @@ export function DockedChatWindow({
         const res = await fetch(`/api/agents/${agent.id}/chat`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, discussionId }),
+          body: JSON.stringify({ message, discussionId, clientMessageId }),
           signal: controller.signal,
         });
 
