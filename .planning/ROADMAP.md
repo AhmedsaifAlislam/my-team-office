@@ -379,6 +379,10 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-037 | Team chat sent messages to the per-agent discussion route while passing an ignored `channelId`, so the team stream was not persisted | 5 | Added `/api/messages/team`, persistent team messages, agent replies, and channel creation on demand |
 | F-038 | Direct/team chat retries could duplicate human messages and model responses | 5, 7 | Added client message IDs, deterministic persisted message IDs, duplicate response lookup, and atomic reply/event writes |
 | F-039 | Group discussions omitted the initiating prompt from message history and did not assign ordered sequence values | 5 | Persisted the prompt as a human/agent actor message and assigned ordered reply sequence values |
+| F-040 | Memory model lacked private/shared/project scopes, provenance, retention, and access history | 6 | Added scoped schema fields, migration `0008`, source-aware copy, CRUD, soft archive, and audit metadata |
+| F-041 | Agent chat did not retrieve persistent memory, and external memory prototypes targeted a different DB stack | 6, 7 | Added native libSQL lexical retrieval and prompt context for direct/team/group chat; external Supabase prototypes remain unused |
+| F-042 | Memory retrieval needed to prevent cross-agent/private-memory leakage | 6, 8 | Enforced private owner, team-shared, and assigned-project visibility; added retrieval audit and untrusted-context guardrails |
+| F-043 | No confirmed embedding provider exists for semantic/vector retrieval | 6, 10 | Deferred vector indexing; current retrieval uses lexical relevance, importance, recency, and metadata filters until provider is selected |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
