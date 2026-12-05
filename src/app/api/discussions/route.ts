@@ -70,15 +70,24 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: 'موضوع النقاش مطلوب' }, { status: 400 });
     }
 
+    const session = auth.session!;
+    const initiatorAgentId = session.userType === 'agent'
+      ? await requireCanonicalAgentId(session.userId)
+      : null;
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
     const requestedParticipants = Array.isArray(body.participantIds)
       ? [...new Set(body.participantIds.filter((id): id is string => typeof id === 'string' && id.trim()).map((id) => id.trim()))]
       : [];
-    const selectedAgents = (
+    let selectedAgents = (
       requestedParticipants.length > 0
         ? team.filter((agent) => requestedParticipants.includes(agent.id))
         : team
     ).slice(0, 6);
+    if (initiatorAgentId) {
+      const initiator = team.find((agent) => agent.id === initiatorAgentId);
+      if (!initiator) return NextResponse.json({ error: 'DISCUSSION_INITIATOR_NOT_FOUND' }, { status: 403 });
+      selectedAgents = [initiator, ...selectedAgents.filter((agent) => agent.id !== initiatorAgentId)].slice(0, 6);
+    }
 
     if (selectedAgents.length === 0) {
       return NextResponse.json({ error: 'لا يوجد موظفون مشاركون' }, { status: 400 });
@@ -95,7 +104,7 @@ export async function POST(req: Request) {
       locationZone: zone,
       status: 'open',
       currentPhase: 'proposal',
-      initiatorId: selectedAgents[0].id,
+      initiatorId: initiatorAgentId ?? selectedAgents[0].id,
       createdAt: now,
       updatedAt: now,
     });
