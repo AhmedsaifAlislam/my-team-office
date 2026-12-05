@@ -31,6 +31,9 @@ export async function GET(
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'memory.read', `memory/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getMemoryForActor(id, auth.session!);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'MEMORY_SCOPE_FORBIDDEN' }, { status: 403 });
     if (!access.memory) return NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 });
