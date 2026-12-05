@@ -25,10 +25,6 @@ export const AGENT_CAPABILITIES = [
   'windows.read',
   'agents.manage',
   'settings.manage',
-  'network.http',
-  'filesystem.read',
-  'filesystem.write',
-  'subprocess.exec',
 ] as const;
 
 export type AgentCapability = (typeof AGENT_CAPABILITIES)[number];
