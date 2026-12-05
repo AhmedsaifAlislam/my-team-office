@@ -496,7 +496,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #23 | Draft/open; Stage 10 observability baseline, based on `fix/stage-9-ui-ux`; unmerged |
 | PR #24 | Draft/open; Stage 8 scoped capability grants and external-action gates, based on `fix/stage-10-observability-release`; unmerged |
 | PR #25 | Draft/open; Stage 10 request metrics and selected-route latency instrumentation, based on `fix/stage-8-capability-grants`; unmerged |
-| PR #26 | Stage 1 source/target DB authentication and canonical legacy identity recovery; being prepared on `fix/stage-1-legacy-db-source` |
+| PR #27 | Draft/open; Stage 1 source/target DB authentication and canonical legacy identity recovery, based on `fix/stage-10-request-metrics`; unmerged |
 | Stage 3–8 implementation | Source-level implementation batches exist; acceptance and runtime validation remain deferred |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
