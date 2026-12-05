@@ -88,7 +88,8 @@ export async function POST(req: Request) {
       !ownerPassword ||
       ownerPassword.length < 12 ||
       ownerPassword.length > 256 ||
-      (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32))
+      (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32)) ||
+      (process.env.NODE_ENV === 'production' && (process.env.TRUSTED_PROXY_SHARED_SECRET?.length ?? 0) < 32)
     ) {
       return NextResponse.json(
         { ok: false, error: 'AUTH_CONFIGURATION_REQUIRED' },
