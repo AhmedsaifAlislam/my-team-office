@@ -3,7 +3,7 @@ import { asc, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { generateId } from '@/lib/utils';
 import { agents, desks, activityEvents } from '@/db/schema';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -17,8 +17,24 @@ export async function GET(req: Request) {
       .orderBy(asc(agents.createdAt));
     const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
 
+    const session = auth.session!;
+    const canReadAgentConfiguration = session.userType === 'owner' || session.userType === 'system' || sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
+    const visibleAgents = canReadAgentConfiguration ? allAgents : allAgents.map((agent) => ({
+      id: agent.id,
+      name: agent.name,
+      roleTitle: agent.roleTitle,
+      roleCode: agent.roleCode,
+      zone: agent.zone,
+      status: agent.status,
+      energy: agent.energy,
+      morale: agent.morale,
+      color: agent.color,
+      createdAt: agent.createdAt,
+      updatedAt: agent.updatedAt,
+    }));
+
     return NextResponse.json({
-      agents: allAgents,
+      agents: visibleAgents,
       desks: allDesks,
       totalDesks: allDesks.length,
     });
