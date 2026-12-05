@@ -322,17 +322,25 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Keep employee windows, chat, task board, and office scene behavior consistent.
 
 **Known findings to resolve**
-- Sidebar visibility and menu overlap were reported in prior visual reviews.
-- The menu was observed overlapping content; source-only review did not isolate the actual stacking-context cause.
-- Chat input/send controls were reported compressed in narrow view.
-- Office scene and window registry were not fully connected.
+- Sidebar visibility was affected by conflicting `hidden sm:block` and inline `display:flex` rules; the inline override is removed for the closed mobile state, and an explicit mobile drawer trigger/overlay/escape dismissal is now implemented.
+- The ChatDock width always subtracted 266px for the desktop Sidebar, even when the Sidebar is absent on mobile; width is now viewport-bounded on mobile and reserves sidebar space only at larger breakpoints.
+- Docked composer controls lacked a minimum-width contract; the textarea now has `min-w-0`, full available width, and a non-shrinking touch-sized send control.
+- The full-page chat composer already switches to a vertical layout on narrow screens; responsive browser verification is still required.
+- The reported menu/content overlap has not yet been traced to a confirmed stacking-context/portal root cause. No arbitrary z-index escalation was applied.
+- Office window Registry integration and the complete touch/keyboard interaction audit remain open.
+
+**Implemented in this batch**
+- Add a mobile navigation trigger in TopBar and a dismissible Sidebar drawer with backdrop, dialog semantics, close-on-navigation, and Escape handling.
+- Correct the Sidebar's inline display override so the closed drawer is hidden below the desktop breakpoint while remaining visible on desktop.
+- Correct ChatDock width calculations so mobile no longer loses 266px of usable width to a Sidebar that is not present.
+- Prevent dock composer textarea/button flex shrink and provide a usable minimum touch target.
 
 **Acceptance evidence (deferred)**
 - Critical workflows are usable at 375, 768, 1024, and 1440 px widths.
 - No blocking overlay, clipped content, inaccessible primary action, or broken keyboard flow.
 - Theme changes preserve contrast and component state.
 
-**Current status:** `NOT STARTED — SOURCE REVIEW REQUIRED` (prior screenshots report Sidebar visibility, menu/content overlap, and compressed chat composer; no source-level root cause or verified remediation is recorded in this roadmap yet).
+**Current status:** `IMPLEMENTED — RESPONSIVE BASELINE PARTIAL` (mobile Sidebar drawer/visibility, ChatDock viewport width, and dock composer sizing corrected at source level; menu/content overlap root cause, broader overlay/stacking audit, Window Registry integration, theme consistency, keyboard/touch coverage, and 375/768/1024/1440 browser validation remain open).
 
 ---
 
@@ -403,11 +411,19 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-033 | Task status changes lacked a shared lifecycle and allowed arbitrary values/transitions | 4 | Added canonical statuses, transition rules, legacy status/priority normalization, and migration `0007` |
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
-| F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |\n| F-037 | Team chat posted through the direct-agent endpoint and could place team messages in a private thread | 5 | Team sends now use the canonical channel-message endpoint and persist to the team channel |\n| F-038 | Agent sessions with discussion permission could write into another agent's direct conversation | 5, 8 | Direct-chat writes now require the authenticated agent to match the target agent |\n| F-039 | Channel/discussion history lacked stable sequence allocation and consistent cross-session refresh | 5 | Added channel sequence migration, transactional message sequencing, chronological reads, and bounded refresh polling |
+| F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
+| F-037 | Team chat posted through the direct-agent endpoint and could place team messages in a private thread | 5 | Team sends now use the canonical channel-message endpoint and persist to the team channel |
+| F-038 | Agent sessions with discussion permission could write into another agent's direct conversation | 5, 8 | Direct-chat writes now require the authenticated agent to match the target agent |
+| F-039 | Channel/discussion history lacked stable sequence allocation and consistent cross-session refresh | 5 | Added channel sequence migration, transactional message sequencing, chronological reads, and bounded refresh polling |
 | F-040 | Memory API was read-only and the schema lacked provenance, expiry, revision, and deletion semantics | 6 | Added memory governance migration, scoped CRUD, audit records, revision snapshots, expiry, and soft deletion |
 | F-041 | Standalone Supabase/pgvector retrieval prototypes were not integrated with the active libSQL runtime | 6 | Added bounded local keyword retrieval; vector/hybrid retrieval remains deferred until deployment capabilities are verified |
 | F-042 | Retrieved memory content could be interpreted as executable prompt instructions | 6, 8 | Memory context is labeled untrusted reference data in direct chat, group discussions, and autonomous ticks |
-| F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |\n| F-044 | Autonomous EventBus was process-memory-only and lost queued work on restart | 7 | Added persistent runtime_events_v2 outbox/queue and restart-safe lease recovery |\n| F-045 | Multi-instance schedulers and worker initialization could duplicate autonomous execution | 7 | Added deduplicated schedule ticks, global initialization guards, bounded atomic claims, and leases |\n| F-046 | Task/inbox/approval/proposal mutations were not consistently connected to runtime handlers | 4, 7 | Added transactional outbox events for those source mutations |\n| F-047 | Runtime failures had no retry/backoff/dead-letter inspection or operator retry path | 7, 10 | Added bounded retry policy, dead-letter state, owner/system inspection, and audited retry endpoint |\n| F-048 | Runtime timers were not configurable for serverless deployment topology | 7 | Added external scheduler/worker modes, one-shot endpoint, and timing-safe runtime token |
+| F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |
+| F-044 | Autonomous EventBus was process-memory-only and lost queued work on restart | 7 | Added persistent runtime_events_v2 outbox/queue and restart-safe lease recovery |
+| F-045 | Multi-instance schedulers and worker initialization could duplicate autonomous execution | 7 | Added deduplicated schedule ticks, global initialization guards, bounded atomic claims, and leases |
+| F-046 | Task/inbox/approval/proposal mutations were not consistently connected to runtime handlers | 4, 7 | Added transactional outbox events for those source mutations |
+| F-047 | Runtime failures had no retry/backoff/dead-letter inspection or operator retry path | 7, 10 | Added bounded retry policy, dead-letter state, owner/system inspection, and audited retry endpoint |
+| F-048 | Runtime timers were not configurable for serverless deployment topology | 7 | Added external scheduler/worker modes, one-shot endpoint, and timing-safe runtime token |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -470,12 +486,14 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 
 | Item | Current state |
 |---|---|
-| `main` | Protected from this work; no merge performed |
-| `fix/p1-architecture-unification` | P1 architecture branch |
-| `fix/p1-runtime-data-recovery` | Current recovery branch |
-| PR #3 | Draft/open; not merged |
-| Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
-| Task assignee validation | API-level validation added; UI/lifecycle remains |
+| `main` | Protected; one roadmap-only commit was unintentionally written during the latest progress update (see owner decision required below); no application-code merge was performed |
+| PR #4–#7 | Draft/open; Stages 1–4 implementation branches, unmerged |
+| PR #8 | Draft/open; earlier Stage 5 implementation branch, unmerged |
+| PR #9–#10 | Draft/open; earlier Stage 6–7 implementation lineage, unmerged |
+| PR #13–#18 | Draft/open; parallel Stage 5–7 refinement branches, unmerged; review branch ancestry before selecting a single integration chain |
+| PR #19 | Draft/open; Stage 8 authorization hardening, based on `fix/stage-7-runtime-reliability`; unmerged |
+| PR #20 | Stage 9 responsive UI batch; being prepared on `fix/stage-9-ui-ux` |
+| Stage 3–8 implementation | Source-level implementation batches exist; acceptance and runtime validation remain deferred |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
@@ -492,4 +510,9 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 4 implementation batch: separated `CAN_CREATE_TASKS` from global management (now based on agent-management authority), restricted non-manager task creation to self-assignment, scoped archive operations through the same task actor resolver used by GET/PATCH, exposed `canCreateTasks` independently in the API, and aligned `/tasks` create/archive/status controls with those permissions and allowed transitions. No tests were run.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
-- **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.\n- **2026-12-05:** Stage 5 communication batch: routed team-channel sends to `POST /api/messages` instead of the direct-agent chat route; added channel-message sequence migration `0008`; made direct-chat writes agent-target scoped; added transactionally allocated sequence numbers and activity events for direct/group messages; ordered history reads by persisted sequence; added bounded refresh polling for active full-page and dock conversations. No tests or migrations were run.
+- **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
+- **2026-12-05:** Stage 5 communication batch: routed team-channel sends to `POST /api/messages` instead of the direct-agent chat route; added channel-message sequence migration `0008`; made direct-chat writes agent-target scoped; added transactionally allocated sequence numbers and activity events for direct/group messages; ordered history reads by persisted sequence; added bounded refresh polling for active full-page and dock conversations. No tests or migrations were run.
+- **2026-12-05:** Stage 6 memory governance batch (PR #15/#16): added provenance, revisions, expiry, soft deletion, duplicate checks, bounded lexical retrieval, and scoped memory context integration. Automatic extraction, permanent forget/retention cleanup, semantic search, and canonical project ACL remain open.
+- **2026-12-05:** Stage 7 runtime reliability batch (PR #17): added durable event outbox, transactional producers, leased claims, bounded retries/dead-letter, replay-safe handlers, lifecycle guards, and external worker controls. Deployment-specific supervision and final validation remain open.
+- **2026-12-05:** Stage 8 governance batch (PR #19): added persistent owner-login rate limiting and fresh permission checks for sensitive operations; full capability grants, approval policies, route/action audit, and broker security remain open.
+- **2026-12-05:** Stage 9 responsive UI batch (`fix/stage-9-ui-ux`): added mobile Sidebar drawer/escape dismissal, corrected mobile ChatDock width, and stabilized dock composer sizing. Menu overlap root cause, broader responsive/accessibility/theme audit, and browser validation remain open.
