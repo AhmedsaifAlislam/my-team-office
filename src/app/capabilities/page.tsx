@@ -24,7 +24,6 @@ export default function CapabilitiesPage() {
   const [agentId, setAgentId] = useState('');
   const [capability, setCapability] = useState('bridge.erp.inject');
   const [resource, setResource] = useState('');
-  const [taskId, setTaskId] = useState('');
   const [expiresAt, setExpiresAt] = useState(expiryDefault);
   const [maxUses, setMaxUses] = useState('1');
   const [reason, setReason] = useState('');
@@ -71,7 +70,6 @@ export default function CapabilitiesPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           agentId,
-          taskId: taskId.trim() || null,
           capability,
           resource,
           expiresAt: new Date(expiresAt).toISOString(),
@@ -82,7 +80,6 @@ export default function CapabilitiesPage() {
       const result = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(result.error || 'تعذر إنشاء التفويض');
       setResource('');
-      setTaskId('');
       setReason('');
       setNotice('تم إنشاء التفويض وتسجيله في سجل المراجعة');
       await load();
@@ -140,10 +137,6 @@ export default function CapabilitiesPage() {
             <span className="text-fg-secondary">المورد المحدد</span>
             <input required value={resource} onChange={(e) => setResource(e.target.value)} placeholder={selected ? selected.resourcePrefix + 'internal-id' : 'order:<id>'} className="w-full rounded-lg border border-border-primary bg-bg-primary p-2 text-sm" dir="ltr" />
             {selected && <span className="block text-[10px] text-fg-tertiary">يجب أن يبدأ بـ {selected.resourcePrefix} — مستوى الخطورة: {selected.risk}</span>}
-          </label>
-          <label className="space-y-1 text-xs">
-            <span className="text-fg-secondary">معرّف المهمة (اختياري)</span>
-            <input value={taskId} onChange={(e) => setTaskId(e.target.value)} placeholder="task-id" className="w-full rounded-lg border border-border-primary bg-bg-primary p-2 text-sm" dir="ltr" />
           </label>
           <label className="space-y-1 text-xs">
             <span className="text-fg-secondary">ينتهي التفويض في</span>
