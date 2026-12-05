@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { hasRuntimeWorkerToken } from '@/lib/auth/runtime';
 import { runRuntimeQueueOnce } from '@/lib/runtime/autonomousWorker';
 
 export async function POST(req: Request) {
   const tokenAuthorized = hasRuntimeWorkerToken(req);
-  const auth = tokenAuthorized ? null : requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
+  const auth = tokenAuthorized ? null : await requireFreshPermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
   if (!tokenAuthorized && !auth?.authorized) return auth?.response ?? NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
 
   try {
