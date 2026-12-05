@@ -93,7 +93,7 @@ START_QUEUE → حقن في بوابة العربي ديف → قراءة الن
 | `DATABASE_PATH` | `./data/office.db` | مصدر SQLite القديم للقراءة أثناء نسخ البيانات؛ لا يُكتب فيه |
 | `DATABASE_BACKUP_CONFIRMED` | `false` | تأكيد وجود نسخة احتياطية عند ترحيل قاعدة بعيدة |
 | `OWNER_PASSWORD` | مطلوب، بلا قيمة افتراضية | كلمة مرور دخول المالك (12 حرفًا على الأقل) |
-| `SESSION_SECRET` | مطلوب، بلا قيمة افتراضية | سر توقيع JWT بطول 32 حرفًا على الأقل |
+| `SESSION_SECRET` | مطلوب في Production | سر توقيع JWT بطول 32 حرفًا على الأقل؛ التطوير يستخدم سرًا محليًا مخصصًا |
 | `ALLOW_PRODUCTION_MIGRATIONS` | `false` | موافقة صريحة لتشغيل migrations في بيئة Production |
 | `BRIDGE_TOKEN` | يُولّد ويُحفظ في DB | مصادقة كل طلبات الجسر |
 | `FREELLM_BASE_URL` | `http://127.0.0.1:31415/v1` | FreeLLMAPI (أولوية أولى) |
