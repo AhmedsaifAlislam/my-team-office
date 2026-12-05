@@ -311,12 +311,28 @@ async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise
   if (!Object.keys(result).length) {
     const stats = await gatherWorkspaceStats();
     const snapshot = buildAgentContext(agent.id, stats);
+    const jobPayload = parseJson<Record<string, unknown>>(job.payloadJson, {});
+    let focusDetails = '';
+    if (typeof jobPayload.focusInboxId === 'string') {
+      const [inboxItem] = await db.select().from(inboxItemsV2)
+        .where(eq(inboxItemsV2.id, jobPayload.focusInboxId)).limit(1);
+      if (inboxItem) {
+        focusDetails = [
+          `مصدر الوارد: ${inboxItem.source}`,
+          `حالة الوارد: ${inboxItem.status}`,
+          `النص: ${clipText(inboxItem.rawText ?? '', 1800)}`,
+        ].join('\n');
+      }
+    }
+    if (typeof jobPayload.focusSummary === 'string') {
+      focusDetails = [focusDetails, clipText(jobPayload.focusSummary, 900)].filter(Boolean).join('\n');
+    }
     let memoryContext = '';
     try {
       const projectIds = await getAgentProjectIds(agent.id);
       memoryContext = (await retrieveAgentMemories(
         { agentId: agent.id, isOwner: false, projectIds },
-        snapshot.summaryFact,
+        `${snapshot.summaryFact}\n${focusDetails}`,
         { limit: 4, maxChars: 1800 },
       )).context;
     } catch (error) {
@@ -327,16 +343,23 @@ async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise
       { ...agent, memoryContext },
       [{
         role: 'user',
-        content: `راجع حالة العمل الحالية: ${snapshot.summaryFact}\nالإجراء المقترح: ${snapshot.proposedAction}\nاكتب ملاحظة تشغيلية قصيرة، ولا تنفذ أي إجراء خارجي.`,
+        content: [
+          `راجع حالة العمل الحالية: ${snapshot.summaryFact}`,
+          `الإجراء المقترح: ${snapshot.proposedAction}`,
+          jobPayload.focusEventType ? `الحدث المطلوب مراجعته: ${jobPayload.focusEventType}` : '',
+          focusDetails,
+          'اكتب ملاحظة تشغيلية قصيرة وخطوة تالية قابلة للمراجعة، ولا تنفذ أي إجراء خارجي.',
+        ].filter(Boolean).join('\n'),
       }],
-      { maxTokens: 250 },
+      { maxTokens: 350 },
     );
     result = {
-      summary: clipText(generated.content, 400),
+      summary: clipText(generated.content, 600),
       riskLevel: snapshot.riskLevel,
       zone: snapshot.zone,
       modelUsed: generated.modelUsed,
       degraded: Boolean(generated.degraded),
+      focusEventType: jobPayload.focusEventType ?? null,
       stats,
       generatedAt: new Date().toISOString(),
     };
@@ -370,6 +393,43 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
     if (taskId) {
       const [task] = await db.select().from(tasksV2).where(eq(tasksV2.id, taskId)).limit(1);
       if (task?.status === 'ASSIGNED' && task.assigneeId) await enqueueTaskExecution(task);
+    }
+  }
+
+  const followupRole: Record<string, { preferredId: string; roleCode: string; priority: number }> = {
+    inbox_item_new: { preferredId: 'ops', roleCode: 'ops_lead', priority: 2 },
+    order_injection_queued: { preferredId: 'ops', roleCode: 'ops_lead', priority: 4 },
+    order_injected: { preferredId: 'ops', roleCode: 'ops_lead', priority: 4 },
+    order_failed: { preferredId: 'ops', roleCode: 'ops_lead', priority: 1 },
+    approval_decided: { preferredId: 'sultan', roleCode: 'elaraby_sys', priority: 3 },
+    proposal_created: { preferredId: 'sultan', roleCode: 'elaraby_sys', priority: 5 },
+    proposal_decided: { preferredId: 'ops', roleCode: 'ops_lead', priority: 4 },
+  };
+  const followup = followupRole[eventType];
+  if (followup) {
+    const [preferred] = await db.select({ id: agents.id }).from(agents)
+      .where(eq(agents.id, followup.preferredId)).limit(1);
+    const [roleAgent] = preferred ? [preferred] : await db.select({ id: agents.id }).from(agents)
+      .where(eq(agents.roleCode, followup.roleCode)).limit(1);
+    if (roleAgent) {
+      await enqueueAgentJob({
+        kind: 'autonomous_tick',
+        agentId: roleAgent.id,
+        payload: {
+          focusEventType: eventType,
+          focusInboxId: typeof payload.inboxId === 'string' ? payload.inboxId : null,
+          focusSummary: typeof payload.orderId === 'string'
+            ? `رقم الطلب المرتبط بالحدث: ${payload.orderId}`
+            : typeof payload.approvalId === 'string'
+              ? `رقم الموافقة المرتبطة بالحدث: ${payload.approvalId}`
+              : typeof payload.proposalId === 'string'
+                ? `رقم المقترح المرتبط بالحدث: ${payload.proposalId}`
+                : '',
+        },
+        idempotencyKey: `event-followup:${job.id}:${roleAgent.id}`,
+        priority: followup.priority,
+        maxAttempts: 2,
+      });
     }
   }
 
