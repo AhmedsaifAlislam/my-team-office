@@ -29,7 +29,7 @@ export interface OfficeDeskItem {
 interface OfficeMapProps {
   agents: OfficeAgentItem[];
   desks: OfficeDeskItem[];
-  onMoveAgent?: (agentId: string, targetZone: string) => Promise<void> | void;
+  onMoveAgent?: (agentId: string, targetZone: string, position?: { x: number; y: number }) => Promise<void> | void;
   onOpenChat?: (agentId: string) => void;
 }
 
@@ -81,6 +81,46 @@ function getDeskGridLayout(totalDesks: number) {
   return { cols, rows, areaX, areaY, areaW, areaH, padX, padY, gapX, gapY, deskW, deskH };
 }
 
+type SvgPoint = { x: number; y: number };
+
+function isoPoints(x: number, y: number, w: number, h: number): SvgPoint[] {
+  return [
+    toIso(x, y),
+    toIso(x + w, y),
+    toIso(x + w, y + h),
+    toIso(x, y + h),
+  ];
+}
+
+function pointInPolygon(point: SvgPoint, polygon: SvgPoint[]): boolean {
+  let inside = false;
+  for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+    const a = polygon[i];
+    const b = polygon[j];
+    const intersects =
+      (a.y > point.y) !== (b.y > point.y) &&
+      point.x < ((b.x - a.x) * (point.y - a.y)) / ((b.y - a.y) || 0.000001) + a.x;
+    if (intersects) inside = !inside;
+  }
+  return inside;
+}
+
+function fromIso(point: SvgPoint): SvgPoint {
+  const dx = (point.x - 475) / 0.866;
+  const dy = (point.y - 72) / 0.5;
+  return { x: (dx + dy) / 2, y: (dy - dx) / 2 };
+}
+
+function getDropZone(point: SvgPoint): string | null {
+  const zones = [
+    { id: 'desk', polygon: isoPoints(36, 136, 228, 166) },
+    { id: 'cafeteria', polygon: isoPoints(28, 28, 185, 96) },
+    { id: 'boardroom', polygon: isoPoints(224, 28, 218, 102) },
+    { id: 'lazy_room', polygon: isoPoints(274, 142, 168, 160) },
+  ];
+  return zones.find((zone) => pointInPolygon(point, zone.polygon))?.id ?? null;
+}
+
 const ZONE_LABELS: Record<string, string> = {
   desk: 'المكتب',
   boardroom: 'طاولة الاجتماعات',
@@ -101,6 +141,8 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
   );
   const [zoneFilter, setZoneFilter] = useState<string>('all');
   const [movingId, setMovingId] = useState<string | null>(null);
+  const [draggingAgentId, setDraggingAgentId] = useState<string | null>(null);
+  const [dragPoint, setDragPoint] = useState<SvgPoint | null>(null);
   const { openChat } = useChatDock();
 
   const selectedAgent =
@@ -121,7 +163,10 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
     if (agent.zone === 'desk') {
       const deskIdx = desks.findIndex((d) => d.agentId === agent.id);
       const targetIdx = deskIdx >= 0 ? deskIdx : idx;
-      const origin = getDeskGridOrigin(targetIdx);
+      const desk = desks.find((item) => item.agentId === agent.id);
+      const origin = desk
+        ? { gx: desk.x, gy: desk.y }
+        : getDeskGridOrigin(targetIdx);
       const center = toIso(
         origin.gx + layout.deskW * 0.5,
         origin.gy + layout.deskH * 0.55
@@ -138,6 +183,42 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
     }
     const center = toIso(305 + (idx % 3) * 42, 225 + Math.floor(idx / 3) * 32);
     return { x: center.x, y: center.y - 10 };
+  };
+
+  const getSvgPoint = (event: React.PointerEvent<SVGSVGElement>): SvgPoint => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    return {
+      x: ((event.clientX - rect.left) / rect.width) * 960,
+      y: ((event.clientY - rect.top) / rect.height) * 510,
+    };
+  };
+
+  const handleSvgPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingAgentId) return;
+    setDragPoint(getSvgPoint(event));
+  };
+
+  const handleSvgPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
+    if (!draggingAgentId) return;
+    const point = getSvgPoint(event);
+    const zone = getDropZone(point);
+    if (zone && onMoveAgent) {
+      let position: { x: number; y: number } | undefined;
+      if (zone === 'desk') {
+        const gridPoint = fromIso(point);
+        const minX = layout.areaX + layout.padX;
+        const minY = layout.areaY + layout.padY;
+        const maxX = layout.areaX + layout.areaW - layout.deskW - layout.padX;
+        const maxY = layout.areaY + layout.areaH - layout.deskH - 10;
+        position = {
+          x: Math.max(minX, Math.min(maxX, Math.round(gridPoint.x - layout.deskW / 2))),
+          y: Math.max(minY, Math.min(maxY, Math.round(gridPoint.y - layout.deskH / 2))),
+        };
+      }
+      void onMoveAgent(draggingAgentId, zone, position);
+    }
+    setDraggingAgentId(null);
+    setDragPoint(null);
   };
 
   const handleMove = async (targetZone: string) => {
@@ -303,7 +384,11 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
           viewBox="0 0 960 510"
           className="h-auto w-full rounded-xl bg-[#070a12]"
           role="img"
-          aria-label="المكتب الأيزومترك التفاعلي"
+          aria-label="المكتب الأيزومترك التفاعلي — اسحب الموظف إلى المنطقة المطلوبة"
+          onPointerMove={handleSvgPointerMove}
+          onPointerUp={handleSvgPointerUp}
+          onPointerCancel={() => { setDraggingAgentId(null); setDragPoint(null); }}
+          style={{ touchAction: 'none' }}
         >
           <defs>
             <linearGradient id="floorBase" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -377,7 +462,9 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
 
           {/* المكاتب الديناميكية داخل حدود منطقة المكاتب */}
           {desks.map((desk, idx) => {
-            const origin = getDeskGridOrigin(idx);
+            const origin = desk.x >= layout.areaX && desk.y >= layout.areaY
+              ? { gx: desk.x, gy: desk.y }
+              : getDeskGridOrigin(idx);
             const deskPoly = isoPolygon(
               origin.gx,
               origin.gy,
@@ -483,8 +570,23 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                 key={agent.id}
                 transform={`translate(${pos.x}, ${pos.y})`}
                 onClick={() => setSelectedAgentId(agent.id)}
-                className="cursor-pointer"
-                style={{ transition: "transform 700ms cubic-bezier(0.22, 1, 0.36, 1)" }}
+                onPointerDown={(event) => {
+                  setSelectedAgentId(agent.id);
+                  if (!onMoveAgent) return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  setDraggingAgentId(agent.id);
+                  setDragPoint(getSvgPoint(event as unknown as React.PointerEvent<SVGSVGElement>));
+                  event.currentTarget.setPointerCapture(event.pointerId);
+                }}
+                className={onMoveAgent ? (draggingAgentId === agent.id ? 'cursor-grabbing' : 'cursor-grab') : 'cursor-pointer'}
+                style={{
+                  transform: draggingAgentId === agent.id && dragPoint
+                    ? `translate(${dragPoint.x}px, ${dragPoint.y}px)`
+                    : undefined,
+                  transition: draggingAgentId === agent.id ? 'none' : 'transform 700ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  touchAction: 'none',
+                }}
               >
                 {isSelected && (
                   <circle
