@@ -69,6 +69,17 @@ async function persistMetric(input: {
   }
 }
 
+/** Record a bounded internal operation without request payloads or user-controlled labels. */
+export async function recordInternalMetric(operation: 'memory_retrieval', durationMs: number, statusCode = 200) {
+  await persistMetric({
+    method: 'INTERNAL',
+    route: `internal/${operation}`,
+    statusCode,
+    durationMs: Math.max(0, Math.round(durationMs)),
+    correlationId: null,
+  });
+}
+
 /** Persist selected route latency/status data and expose handler time via Server-Timing. */
 export function withApiMetrics<T extends ApiHandler>(handler: T): T {
   return (async (request: NextRequest, ...args: any[]) => {
