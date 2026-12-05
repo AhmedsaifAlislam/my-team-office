@@ -722,7 +722,7 @@ export async function decideApproval(id: string, decision: 'approved' | 'rejecte
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.update(schema.approvalsV2)
       .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-      .where(eq(schema.approvalsV2.id, id)).returning();
+      .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending'))).returning();
     if (!row) return null;
     await tx.insert(schema.activityEvents).values({
       id: `evt-approval-decision-${id}-${now}`,
@@ -932,7 +932,7 @@ export async function completeBridgeJob(id: string, resultData: Record<string, u
         error: error ?? null,
         updatedAt: now,
       })
-      .where(eq(schema.bridgeJobsV2.id, id)).returning();
+      .where(and(eq(schema.bridgeJobsV2.id, id), eq(schema.bridgeJobsV2.status, 'claimed'))).returning();
     if (!row) return null;
     if (row.type === 'erp_inject') {
       const eventType = error ? 'order_failed' : 'order_injected';
