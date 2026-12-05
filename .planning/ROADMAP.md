@@ -2,7 +2,8 @@
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
-> **Working branch:** `fix/stage-5-chat-routing` with focused child branches for Stages 6–10  
+> **Active implementation:** Stage 8 governance on `fix/stage-8-governance-capabilities`; Stage 7 baseline: `fix/stage-7-runtime-reliability`  
+> **Roadmap update branch:** `docs/roadmap-progress-2026-12-05`  
 > **Protected branch:** `main` — no direct changes or merges without explicit owner approval  
 > **Last updated:** 2026-12-05
 
@@ -68,7 +69,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - State, agent directory, and office data APIs agree on the same canonical workforce.
 - Migration is repeatable/idempotent, preserves legacy records, and has a tested rollback path.
 
-**Current status:** `ANALYSIS` / `IMPLEMENTED` (partial; not accepted).
+**Current status:** `IMPLEMENTED — PARTIAL` (dual-database recovery, canonical identity/role hardening, migration safeguards, and owner-session hardening are present across PRs #3–#4; independent security, migration, and legacy-data reconciliation remain deferred).
 
 ---
 
@@ -102,7 +103,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - All data models and migrations agree; old data is accounted for.
 - All API callers use canonical contracts; compatibility shims are explicitly documented and have removal criteria.
 
-**Current status:** `IMPLEMENTED` (migration and API contract corrections are in this batch; service-boundary and consumer reconciliation remains; validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL` (migration/schema corrections and API contract fixes are present in PR #5 and follow-up branches; full service-boundary consolidation, activity producer/consumer inventory, and legacy DB caller retirement remain open; validation deferred).
 
 ---
 
@@ -132,7 +133,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Drag/move, zone change, desk assignment, and window arrangement persist across reload and sessions as designed.
 - No overlap, clipping, inaccessible controls, or stale employee identity.
 
-**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
+**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (PR #6 adds persisted employee drag/drop, desk positioning, collision/capacity handling, atomic agent+desk creation, window drag ordering, canonical profile IDs, and unified `/` + `/office`; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
 
 ---
 
@@ -159,7 +160,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Invalid/nonexistent assignees are rejected; unassignment works intentionally.
 - Every material task change is visible in activity history and has correct authorization.
 
-**Current status:** `IMPLEMENTED` (task workspace, assignment validation, lifecycle transitions, scoped access, soft archive, evidence/next-action, and activity events are in place; validation deferred).
+**Current status:** `IMPLEMENTED — CORE WORKFLOW` (PR #7 adds canonical eight-state lifecycle, scoped assignment/access, concurrency guards, activity history, idempotent assignment notifications, and `/tasks` create/update/archive UI; dedicated task detail/review workspace and durable event delivery remain open; validation deferred).
 
 ---
 
@@ -189,7 +190,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Direct/group chat works from all entry points with consistent persisted history.
 - No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
 
-**Current status:** `IMPLEMENTED — CORE ROUTING` (direct, team-channel, and group discussion persistence/routing; canonical target resolution; human/agent role preservation; sequence ordering; idempotent direct/team retries; participant-scoped access; and Dock/full-chat actor reconciliation implemented. Full chat regression and cross-entry-point validation deferred).
+**Current status:** `IMPLEMENTED — CORE ROUTING` (PR #18 consolidates Stage 5 follow-up: typed transport across full chat, Dock and legacy ChatPanel; direct/team/private channel history and creation; participant/responding-agent authorization; transactional discussion/activity writes; sequence/reply links; and concurrent first-send handling. Direct and channel storage remain split between `discussion_messages_v2` and `messages_v2` (F-041); `/api/chat` remains HTTP 410 pending final consumer inventory; handoff orchestration and durable delivery remain open. Validation deferred).
 
 ---
 
@@ -216,7 +217,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Corrections update future behavior without silently rewriting historical evidence.
 - Memory failures degrade safely and do not block basic chat/task operations.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — SCOPED MEMORY FOUNDATION` (PR #16 adds private/team/project scopes, provenance, retention/archive/update fields, access controls, CRUD/search, bounded lexical retrieval, audit/access tracking, and chat/discussion integration. Automatic extraction, vector/hybrid retrieval, canonical project ACLs, permanent deletion/retention cleanup, and retrieval-quality validation remain open; migration 0009 not executed; validation deferred).
 
 ---
 
@@ -246,7 +247,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Runtime survives restart/failure without losing or duplicating critical work.
 - Agent actions obey permissions, capability grants, approval requirements, and execution budgets.
 
-**Current status:** `ANALYSIS` (partial runtime foundation exists).
+**Current status:** `IMPLEMENTED — DURABLE QUEUE FOUNDATION` (PR #17 adds `runtime_events_v2`, transactional outbox producers, bounded claims, leases/recovery, exponential retries/dead-letter, idempotent handlers, worker/manual tick endpoints, runtime token auth, and lifecycle guards. Deployment scheduler/worker mode, end-to-end crash/race testing, and capability/handoff integration remain open; migration 0010 not executed; validation deferred).
 
 ---
 
@@ -274,7 +275,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED` (owner login hardening and discussion/channel/memory authorization corrections are in place; full permission matrix and capability/runtime integration remain outstanding; validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (owner-session hardening and discussion/channel/memory/task access boundaries exist across PRs #4, #7, #16, and #18. A complete route/action permission matrix, approval policy enforcement, capability manifests/grants in runtime, tamper-evident governance coverage, and broker-level SSRF/path/resource controls remain outstanding; validation deferred).
 
 ---
 
@@ -304,7 +305,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - No blocking overlay, clipped content, inaccessible primary action, or broken keyboard flow.
 - Theme changes preserve contrast and component state.
 
-**Current status:** `ANALYSIS` (partial visual fixes exist; known defects remain).
+**Current status:** `ANALYSIS — PARTIAL FIXES` (prior sidebar/header/composer fixes and Stage 3 office interactions exist, but browser evidence is incomplete. Remaining work includes stacking-context root cause, responsive chat/Dock, Window Registry integration, keyboard/touch accessibility, theme consistency, and loading/error/empty/offline states; final viewport review deferred).
 
 ---
 
@@ -330,7 +331,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `NOT STARTED`.
+**Current status:** `NOT STARTED — IMPLEMENTATION PENDING` (operational analytics, observability/health, performance budgets, bridge hardening/runbooks, and final release workflow have not yet received a dedicated implementation batch).
 
 ---
 
@@ -346,15 +347,15 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-004 | `/api/state` returned unresolved async state | 1 | Await fix exists on recovery branch |
 | F-005 | P0 auth/permission implementation lacks independent final validation | 1, 8 | Validation deferred |
 | F-006 | Activity producers/consumers may still target different tables | 2, 7, 10 | Trace every producer and reader |
-| F-007 | Task API lacks complete operational UI/lifecycle | 4 | API foundation exists; UI outstanding |
-| F-008 | Assignee identity must be canonical and validated | 3, 4, 8 | POST/PATCH checks added; UI integration outstanding |
+| F-007 | Task API lacked complete operational UI/lifecycle | 4 | Core `/tasks` workflow and lifecycle implemented in PR #7; dedicated detail/review workspace and validation remain |
+| F-008 | Assignee identity must be canonical and validated | 3, 4, 8 | Canonical ID and server-side validation plus manager-only assignment implemented in PR #7; authorization matrix validation remains |
 | F-009 | Office scene does not use the audited OfficeMap path; drag movement absent | 3 | Implement in active scene |
 | F-010 | Employee windows still use legacy preferences API | 2, 3, 9 | Connect registry end-to-end |
-| F-011 | `/api/chat` deprecation may strand legacy callers | 5 | Inventory all consumers first |
-| F-012 | Runtime remains partly timer-driven and in-memory | 7 | Decide durability/deployment topology |
-| F-013 | Runtime worker concurrency and duplicate execution risk | 7 | Idempotency/leases/backpressure |
-| F-014 | Sidebar/menu stacking and responsive chat defects | 9 | Browser reproduction in final validation |
-| F-015 | Context retrieval, handoff, and capability systems are not fully integrated | 6, 7, 8 | Reconcile blueprint assets with runtime |
+| F-011 | `/api/chat` deprecation may strand legacy callers | 5 | Endpoint remains HTTP 410; final repository-wide consumer inventory is still required before removal |
+| F-012 | Runtime remained partly timer-driven and in-memory | 7 | Durable `runtime_events_v2` outbox/worker implemented in PR #17; host scheduler/worker mode and deployment configuration remain open |
+| F-013 | Runtime worker concurrency and duplicate execution risk | 7 | Bounded claims, leases, retries and idempotent handlers implemented in PR #17; multi-instance race/crash validation deferred |
+| F-014 | Sidebar/menu stacking and responsive chat defects | 9 | Some visual fixes exist; root-cause and 375/768/1024/1440 browser regression remain deferred |
+| F-015 | Context retrieval, handoff, and capability systems are not fully integrated | 6, 7, 8 | Scoped lexical retrieval and durable queue exist; automatic extraction, semantic retrieval, delegated handoff, and capability broker integration remain open |
 | F-016 | Monitoring may show mock/derived state rather than persisted metrics | 10 | Metrics provenance required |
 | F-017 | ElArabyDev and maintenance bridge contracts need end-to-end hardening | 8, 10 | Preserve existing integration boundaries |
 | F-018 | Unknown legacy role codes previously fell back to `ops_manager`, potentially granting excess permissions | 1, 8 | Added explicit role aliases and zero-permission `custom_agent` fallback; final security validation deferred |
@@ -371,14 +372,19 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-029 | `/` and `/office` rendered divergent office experiences with different employee interaction capabilities | 3, 9 | Both routes now reuse the canonical interactive office page |
 | F-030 | Sidebar name-based ID normalization could turn canonical database IDs into legacy profile slugs | 1, 3 | Profile navigation now preserves the ID returned by the canonical agents API |
 | F-031 | Agent office windows could only be reordered with buttons; no direct drag interaction existed | 3, 9 | Added drag-and-drop reordering while retaining arrow controls and persistence |
-| F-032 | Task APIs existed without an operational task UI, so assignment was not usable from the product | 4 | Added `/tasks` workspace with create, assign, status, evidence, next-action, and archive actions |
+| F-032 | Task APIs existed without an operational task UI, so assignment was not usable from the product | 4 | Resolved at implementation level: PR #7 adds `/tasks` create, assign, status, evidence, next-action, history, and soft-archive actions; final validation pending |
 | F-033 | Task status changes lacked a shared lifecycle and allowed arbitrary values/transitions | 4 | Added canonical statuses, transition rules, legacy status/priority normalization, and migration `0007` |
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
 | F-037 | Team chat sent messages to the per-agent discussion route while passing an ignored `channelId`, so the team stream was not persisted | 5 | Added `/api/messages/team`, persistent team messages, agent replies, and channel creation on demand |
 | F-038 | Direct/team chat retries could duplicate human messages and model responses | 5, 7 | Added client message IDs, deterministic persisted message IDs, duplicate response lookup, and atomic reply/event writes |
-| F-039 | Group discussions omitted the initiating prompt from message history and did not assign ordered sequence values | 5 | Persisted the prompt as a human/agent actor message and assigned ordered reply sequence values |
+| F-039 | Group discussions omitted the initiating prompt from message history and did not assign ordered sequence values | 5 | Resolved at implementation level: initiating prompt and ordered participant replies are persisted; validation pending |
+
+| F-040 | Private/team channel membership and responding-agent authorization could diverge | 5, 8 | PR #18 checks requester and responding-agent membership; authorization regression remains deferred |
+| F-041 | Direct chat and team/private channel messages use separate persistence tables | 5 | Explicit compatibility boundary remains: `discussion_messages_v2` vs `messages_v2`; decide whether consolidation/backfill is required (PR #18) |
+| F-042 | Durable runtime migration and deployment mode are not yet verified | 7, 10 | PR #17 authors migration 0010 and scheduler/worker controls; migration not executed and deployment host mode not selected |
+| F-043 | Delegated handoff and durable delivery/retries across external side effects remain incomplete | 5, 7, 8 | Queue is at-least-once with idempotent internal handlers; external adapters still require idempotency and handoff contract integration |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -442,11 +448,16 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | Item | Current state |
 |---|---|
 | `main` | Protected from this work; no merge performed |
-| `fix/p1-architecture-unification` | P1 architecture branch |
-| `fix/p1-runtime-data-recovery` | Current recovery branch |
-| PR #3 | Draft/open; not merged |
-| Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
-| Task assignee validation | API-level validation added; UI/lifecycle remains |
+| `fix/stage-3-workforce-office` / PR #6 | Draft/open; not merged; core office movement and window ordering implemented |
+| `fix/stage-4-task-lifecycle` / PR #7 | Draft/open; not merged; core task workflow implemented |
+| `fix/stage-5-communication-routing-v3` / PR #18 | Draft/open; not merged; latest chat/channel follow-up |
+| `fix/stage-6-memory-governance` / PR #16 | Draft/open; not merged; scoped memory foundation |
+| `fix/stage-7-runtime-reliability` / PR #17 | Draft/open; not merged; durable queue foundation |
+| PRs #1–#10 and #13–#18 | Open Draft PRs are not merged; review dependency/base-branch overlap before integration |
+| PRs #11 and #12 | Closed as superseded duplicates; do not count as delivered changes |
+| PR #15 | Open Draft alternate Stage 6 implementation; reconcile against PR #16 before integration; do not double-count |
+| Roadmap progress update | `docs/roadmap-progress-2026-12-05`; documentation only |
+| `main` | Protected; no direct changes or merges performed |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
@@ -464,4 +475,7 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 4 implementation batch (PR #7): canonical eight-state task lifecycle and priorities; task migration/copy normalization; scoped create/read/update/archive permissions; manager-only cross-agent assignment; legal transitions; actor/reason activity history; optimistic concurrency conflicts; post-commit runtime signals; idempotent assignment notifications; and task list/history UI. Dedicated detail/review workspace and durable runtime delivery remain open; validation remains deferred.
 - **2026-12-05:** Stage 5 implementation batch (PR #8): canonical direct/team/group message routing; ensured discussions/channels exist before first send; persisted human/agent roles and ordered sequence; idempotent message retry keys; atomic message/activity persistence; participant-scoped group access; and client routing/reconciliation across Dock and full chat. Validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
-- **2026-12-05:** Stage 5 implementation batch: added persisted team-channel messaging and agent replies; corrected direct-chat request contracts; added retry idempotency keys for direct/team sends; ensured assistant messages and activity events are written atomically; canonicalized agent targets; persisted the initiating group-discussion prompt and ordered participant replies; retained participant-scoped discussion/channel access. Validation remains deferred.
+- **2026-12-05:** Stage 5 follow-up (PR #18): unified typed chat transport across full chat, Dock, and legacy ChatPanel; added private channel creation/history with participant and responding-agent checks; added discussion title migration 0008, transactional discussion/activity writes, ordered replies, and concurrent first-send handling. Direct and channel storage remain separate; `/api/chat` remains 410 pending final consumer inventory. Validation deferred.
+- **2026-12-05:** Stage 6 follow-up (PR #16): added scoped private/team/project memory, provenance, lifecycle metadata, access controls, bounded lexical retrieval, audit/access tracking, and chat/discussion integration. Automatic extraction, semantic search, canonical project ACLs, permanent deletion, and migration validation remain open.
+- **2026-12-05:** Stage 7 follow-up (PR #17): added durable runtime outbox, bounded queue claims, leases/recovery, retries/dead-letter, transactional event producers, idempotent handlers, worker controls, and runtime token auth. Migration 0010 and deployment/runtime race tests remain deferred.
+- **2026-12-05:** Roadmap reconciled against current GitHub PRs/branches. All ten stage statuses and issue tracking updated; open Draft PRs, superseded PRs #11/#12, alternate Stage 6 PR #15, and unexecuted migrations/tests explicitly recorded. No PR merged and `main` unchanged.
