@@ -3,10 +3,11 @@
 import Link from 'next/link';
 import { ThemeToggle } from './ThemeToggle';
 
-export function TopBar() {
+export function TopBar({ onMenuClick }: { onMenuClick?: () => void }) {
   return (
     <header className="w-full h-[48px] border-b border-border-primary bg-bg-secondary px-4 flex items-center justify-between min-w-0">
-      <div className="flex items-center gap-3 flex-shrink-0 min-w-0">
+      <div className="flex items-center gap-2 sm:gap-3 flex-shrink-0 min-w-0">
+        <button type="button" onClick={onMenuClick} className="sm:hidden w-9 h-9 rounded-lg border border-border-primary text-fg-secondary hover:bg-bg-tertiary" aria-label="فتح القائمة الرئيسية" aria-haspopup="dialog">☰</button>
         <Link href="/" className="flex items-center gap-2 group flex-shrink-0">
           <div className="w-8 h-8 rounded-lg bg-brand-primary flex items-center justify-center text-bg-primary font-bold shadow-glow-primary group-hover:scale-105 transition-transform flex-shrink-0">
             MT
