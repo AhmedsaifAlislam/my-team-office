@@ -9,12 +9,28 @@ export const CAPABILITY_MANIFEST = {
     description: 'إرسال طلب معتمد إلى بوابة ERP لتنفيذ الحقن',
     resourcePrefix: 'order:',
     taskScoped: false,
+    resourceType: 'order',
   },
   'bridge.maintenance.analyze': {
     risk: 'medium',
     description: 'إرسال مرفقات طلب إلى خدمة تحليل الصيانة الخارجية',
     resourcePrefix: 'order:',
     taskScoped: false,
+    resourceType: 'order',
+  },
+  'bridge.jobs.read': {
+    risk: 'medium',
+    description: 'قراءة مهام Bridge المسموح بها',
+    resourcePrefix: 'bridge.jobs/',
+    taskScoped: false,
+    resourceType: 'bridge_job',
+  },
+  'bridge.jobs.write': {
+    risk: 'high',
+    description: 'استلام وإكمال مهام Bridge المسموح بها',
+    resourcePrefix: 'bridge.jobs/',
+    taskScoped: false,
+    resourceType: 'bridge_job',
   },
 } as const;
 
