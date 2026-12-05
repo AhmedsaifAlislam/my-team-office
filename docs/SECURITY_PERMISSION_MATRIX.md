@@ -55,7 +55,7 @@ This matrix records the server-side gates reviewed in the Stage 8 governance bra
 | `/api/proposals` | POST | Fresh `CAN_MANAGE_PROPOSALS` | `proposals.create` / `proposals/*` | |
 | `/api/proposals` | PATCH | Fresh `CAN_APPROVE` | `proposals.approve` / `proposals/*` | Only pending proposals can transition |
 | `/api/proposals/[id]` | PATCH | Fresh `CAN_APPROVE` | `proposals.approve` / `proposals/*` | Proposal approval and task conversion are atomic |
-| `/api/approvals/[id]` | POST | Fresh `CAN_APPROVE` | `proposals.approve` / `approvals/*` | Strict approved/rejected input; pending-only transition |
+| `/api/approvals/[id]` | POST | Fresh `CAN_APPROVE` | `orders.approve` / `orders/{orderId}/approve` | Only `order_review` and `erp_injection` approvals with an order ID are supported; unknown targets fail closed; pending-only transition |
 | `/api/orders/[orderId]` | PATCH | Fresh `CAN_INJECT` | `orders.auto_approve` / `orders/auto-approve` | Controls auto-approval setting |
 | `/api/inject` | POST | Fresh `CAN_INJECT` | Agent: `bridge.jobs.write` / `bridge.jobs/erp_inject` | Pipeline separately requires order status approved |
 

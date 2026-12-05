@@ -15,6 +15,7 @@ export const AGENT_CAPABILITIES = [
   'discussions.read',
   'proposals.create',
   'proposals.approve',
+  'orders.approve',
   'orders.auto_approve',
   'runtime.trigger',
   'bridge.jobs.read',
