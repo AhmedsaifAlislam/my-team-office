@@ -12,7 +12,7 @@ import { formatEventDateTime } from "@/lib/utils";
 interface DiscussionMessage {
   id: string;
   discussionId: string;
-  agentId: string;
+  agentId: string | null;
   role: string;
   content: string;
   seq: number;
@@ -73,7 +73,7 @@ export function DockedChatWindow({
         if (alive) {
           const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
             ...m,
-            role: m.agentId === 'saif-user' ? 'user' : 'assistant',
+            role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user',
           }));
           setMessages(msgs);
           setLoading(false);
@@ -101,7 +101,7 @@ export function DockedChatWindow({
           if (!data) return;
           setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
             ...message,
-            role: message.agentId === "saif-user" ? "user" : "assistant",
+            role: message.role === "assistant" ? "assistant" : message.role === "system" ? "system" : "user",
           })));
         })
         .catch(() => undefined);
@@ -131,7 +131,7 @@ export function DockedChatWindow({
     const optimisticMessage: DiscussionMessage = {
       id: optimisticId,
       discussionId,
-      agentId: "saif-user",
+      agentId: null,
       role: "user",
       content: message,
       seq: 0,
