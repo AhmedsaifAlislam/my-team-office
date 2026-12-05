@@ -13,6 +13,7 @@ import {
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -134,7 +135,9 @@ export async function POST(req: Request) {
       let degraded = false;
 
       try {
-        const result = await generateForAgent(member, [
+        const projectIds = await getAgentProjectIds(member.id);
+        const memoryContext = (await retrieveAgentMemories({ agentId: member.id, isOwner: false, projectIds }, topic)).context;
+        const result = await generateForAgent({ ...member, memoryContext }, [
           { role: 'user', content: clipText(priorContext, 3000) },
         ]);
         replyText = cleanReply(result.content, { maxChars: 1200 });
