@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { eq, desc } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, discussions, discussionMessages as messages, activityEvents } from '@/db/schema';
+import { agents, discussions, discussionMessages as messages, activityEvents, channelsV2, messagesV2 } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
 import {
   buildFallbackReply,
@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function POST(
   req: Request,
@@ -52,6 +53,140 @@ export async function POST(
       actorRole = 'agent';
     } else if (session.userType === 'system') {
       actorRole = 'system';
+    }
+
+    // Team/private channel messages use the canonical channel store, not the
+    // per-agent direct-discussion thread.
+    if (typeof body.channelId === 'string' && body.channelId.trim()) {
+      const channelId = body.channelId.trim();
+      let [channel] = await db.select().from(channelsV2).where(eq(channelsV2.id, channelId)).limit(1);
+
+      if (!channel && channelId === 'team') {
+        await db.insert(channelsV2).values({
+          id: 'team',
+          type: 'team',
+          name: 'الفريق',
+          participantIds: '[]',
+          createdAt: new Date().toISOString(),
+        }).onConflictDoNothing();
+        [channel] = await db.select().from(channelsV2).where(eq(channelsV2.id, channelId)).limit(1);
+      }
+      if (!channel) return NextResponse.json({ ok: false, error: 'CHANNEL_NOT_FOUND' }, { status: 404 });
+
+      const isTeamChannel = channel.type === 'team' || channel.id === 'team';
+      if (!isTeamChannel && session.userType !== 'owner' && session.userType !== 'system') {
+        if (session.userType !== 'agent') {
+          return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
+        }
+        let participantIds: string[];
+        try {
+          const parsed = JSON.parse(channel.participantIds || '[]');
+          if (!Array.isArray(parsed) || parsed.some((value) => typeof value !== 'string')) throw new Error('invalid participants');
+          participantIds = parsed;
+        } catch {
+          return NextResponse.json({ ok: false, error: 'INVALID_CHANNEL_MEMBERSHIP' }, { status: 403 });
+        }
+        const canonicalParticipants = await Promise.all(participantIds.map(async (participant) => {
+          try { return await requireCanonicalAgentId(participant); }
+          catch { return participant; }
+        }));
+        if (!actorAgentId || !canonicalParticipants.includes(actorAgentId)) {
+          return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
+        }
+      }
+
+      const recentChannelRows = await db.select().from(messagesV2)
+        .where(eq(messagesV2.channelId, channelId))
+        .orderBy(desc(messagesV2.createdAt), desc(messagesV2.id))
+        .limit(12);
+      const channelConversation = [...recentChannelRows].reverse().map((item) => ({
+        role: item.senderType === 'agent' ? 'assistant' as const : 'user' as const,
+        content: clipText(item.content, 1200),
+      }));
+      channelConversation.push({ role: 'user' as const, content: cleanText });
+
+      let channelReply;
+      try {
+        channelReply = await generateForAgent(agent, channelConversation);
+      } catch (error) {
+        console.error('[chat:channel] generation failed', error);
+        channelReply = {
+          content: buildFallbackReply(agent.name, 'offline'),
+          modelUsed: 'fallback',
+          usedFallback: false,
+          degraded: true,
+          reason: 'generation_failed',
+        };
+      }
+
+      let channelReplyText = cleanReply(channelReply.content, { maxChars: 1600 });
+      let channelDegraded = Boolean(channelReply.degraded);
+      let channelReason = channelReply.reason;
+      if (isDegenerateReply(channelReplyText, cleanText)) {
+        channelReplyText = buildFallbackReply(agent.name, 'weak');
+        channelDegraded = true;
+        channelReason = channelReason ?? 'weak_output';
+      }
+
+      const userTime = new Date().toISOString();
+      const replyTime = new Date(Date.now() + 1).toISOString();
+      const humanId = generateId('msg');
+      const assistantId = generateId('msg');
+      const humanMessage = {
+        id: humanId,
+        channelId,
+        senderType: 'human' as const,
+        senderId: actorAgentId,
+        content: cleanText,
+        meta: null,
+        createdAt: userTime,
+      };
+      const assistantMessage = {
+        id: assistantId,
+        channelId,
+        senderType: 'agent' as const,
+        senderId: agent.id,
+        content: channelReplyText,
+        meta: JSON.stringify({
+          modelUsed: channelReply.modelUsed,
+          usedFallback: channelReply.usedFallback,
+          degraded: channelDegraded,
+          reason: channelReason ?? null,
+        }),
+        createdAt: replyTime,
+      };
+
+      await db.transaction(async (tx) => {
+        await tx.insert(messagesV2).values(humanMessage);
+        await tx.insert(messagesV2).values(assistantMessage);
+        await tx.insert(activityEvents).values({
+          id: generateId('evt'),
+          agentId: agent.id,
+          eventType: 'message_posted',
+          zone: agent.zone,
+          summary: `${agent.name} رد في قناة ${channel.name || channel.id}`,
+          payloadJson: JSON.stringify({
+            channelId,
+            humanMessageId: humanId,
+            assistantMessageId: assistantId,
+            modelUsed: channelReply.modelUsed,
+            degraded: channelDegraded,
+          }),
+          createdAt: replyTime,
+        });
+      });
+
+      return NextResponse.json({
+        ok: true,
+        channelId,
+        human: humanMessage,
+        agent: assistantMessage,
+        reply: channelReplyText,
+        modelUsed: channelReply.modelUsed,
+        usedFallback: channelReply.usedFallback,
+        degraded: channelDegraded,
+        reason: channelReason ?? null,
+      });
     }
 
     const now = new Date().toISOString();
