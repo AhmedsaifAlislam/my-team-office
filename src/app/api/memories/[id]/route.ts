@@ -92,7 +92,7 @@ export async function PATCH(
     const now = String(patch.updatedAt);
     const contentChanged = typeof body.content === "string" && body.content.trim() !== current.content;
     const result = await db.transaction(async (tx) => {
-      let memory;
+      let memory: typeof memoriesV2.$inferSelect | undefined;
       if (contentChanged) {
         await tx.update(memoriesV2).set({ status: "superseded", updatedAt: now })
           .where(eq(memoriesV2.id, current.id));
