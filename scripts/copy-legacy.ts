@@ -102,8 +102,8 @@ const COPIES: CopySpec[] = [
   {
     target: 'messages_v2',
     source: 'messages',
-    targetColumns: ['id', 'channel_id', 'sender_type', 'sender_id', 'content', 'meta', 'created_at'],
-    select: ['id', 'channel_id', 'sender_type', 'sender_id', 'content', 'meta', 'created_at'],
+    targetColumns: ['id', 'channel_id', 'sender_type', 'sender_id', 'content', 'meta', 'seq', 'created_at'],
+    select: (columns) => ['id', 'channel_id', 'sender_type', 'sender_id', 'content', 'meta', columns.has('seq') ? 'COALESCE(seq, 0)' : '0', 'created_at'],
   },
   {
     target: 'inbox_items_v2',
