@@ -129,7 +129,8 @@ export async function PATCH(
       patch.dueAt = dueAt;
     }
 
-    let nextStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    let nextStatus = currentStatus;
     if (body.status !== undefined) {
       const requestedStatus = normalizeTaskStatus(body.status);
       if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
@@ -156,7 +157,6 @@ export async function PATCH(
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
     else if (current.status === 'DONE') patch.completedAt = null;
 
-    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
     const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
     const assignmentChanged = nextAssignee !== current.assigneeId;
     const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
