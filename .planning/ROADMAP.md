@@ -306,7 +306,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 
 ---
 
-### Stage 9 — UI/UX, navigation, responsive behavior, and accessibility
+- **2026-12-05:** Ported Trusted Proxy login hardening onto the current sequential Stage 10 candidate: timing-safe validation of `x-myteam-proxy-secret`, trust `x-forwarded-for`/`x-real-ip` only after proxy proof, fail-closed Production configuration check, global fallback rate-limit identity for untrusted requests, and deployment documentation plus `.env.example` entry. F-055 remains partially open until the deployed proxy overwrites the proof/IP headers, the origin is restricted, and spoofing/rotation checks are performed. No tests or deployment verification were run.\n\n### Stage 9 — UI/UX, navigation, responsive behavior, and accessibility
 
 **Objective:** Make all core workflows coherent, predictable, and usable across screen sizes.
 
@@ -424,7 +424,7 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-052 | The current application audit table is mutable and not tamper-evident | 8 | Partially implemented: new audit writes use a sequenced SHA-256 hash chain with unique predecessor enforcement, capability decisions use the shared writer, and an owner-only verifier detects chain inconsistencies; legacy rows remain unchained and external immutable head anchoring is still open |
 | F-053 | The approval system has endpoint-specific flows but no generic risk-based action broker | 8 | Partially implemented: central fail-closed broker supports `order_review` and `erp_injection`, enforces minimum risk levels, expires approvals by risk (low 7d / medium 72h / high 24h / critical 4h), atomically permits only one pending-to-decision transition, and links the decision to a deduplicated runtime event via approval correlation ID. General action types, externally issued one-time tokens, and downstream execution-completion linkage remain open |
 | F-054 | Runtime has no general-purpose tool executor; network/filesystem/subprocess capability names are not backed by a secure broker | 7, 8 | Closed by safe default-deny boundary: removed `network.http`, `filesystem.read`, `filesystem.write`, and `subprocess.exec` from grantable capabilities and added runtime rejection; no general-purpose executor is exposed. Reopen before implementing any such executor and require DNS/IP/redirect controls, canonical path/symlink confinement, resource limits, approval, and audit |
-| F-055 | Login throttling still depends on deployment proxy-derived client address headers | 8 | Open: verify trusted-proxy configuration and reject spoofable forwarded headers before relying on the address for abuse controls |
+| F-055 | Login throttling still depends on deployment proxy-derived client address headers | 8 | Code hardening implemented: only trust forwarded IP headers with a matching 32+ character `TRUSTED_PROXY_SHARED_SECRET`; otherwise use a global fallback bucket, and fail closed in Production when the secret is missing. Actual reverse-proxy overwrite rules, origin network restriction, spoofing tests, and secret rotation verification remain open until deployment evidence is supplied |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
