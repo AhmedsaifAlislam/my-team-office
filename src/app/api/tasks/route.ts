@@ -3,7 +3,7 @@ import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_CREATE_TASKS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_CREATE_TASKS);
   if (!auth.authorized) return auth.response!;
 
   try {
