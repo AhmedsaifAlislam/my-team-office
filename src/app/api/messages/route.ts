@@ -28,6 +28,9 @@ export async function GET(req: NextRequest) {
     const privilegedReader = session.userType === "owner" || session.userType === "system";
     const isTeamChannel = channel.type === "team" || channel.id === "team";
     if (!privilegedReader && !isTeamChannel) {
+      if (session.userType !== 'agent') {
+        return NextResponse.json({ ok: false, error: 'CHANNEL_ACCESS_FORBIDDEN' }, { status: 403 });
+      }
       let participants: string[] = [];
       try {
         const parsed = JSON.parse(channel.participantIds || "[]");
