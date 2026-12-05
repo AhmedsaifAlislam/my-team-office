@@ -11,6 +11,7 @@ import {
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -22,10 +23,25 @@ export async function GET(req: Request) {
       .from(discussions)
       .orderBy(desc(discussions.createdAt));
     const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
+    const session = auth.session!;
+
+    if (session.userType === 'owner' || session.userType === 'system') {
+      return NextResponse.json({ discussions: allDiscussions, messages: allMessages });
+    }
+
+    const canonicalAgentId = await requireCanonicalAgentId(session.userId);
+    const visibleDiscussionIds = new Set(
+      allDiscussions
+        .filter((discussion) => discussion.initiatorId === canonicalAgentId)
+        .map((discussion) => discussion.id),
+    );
+    for (const message of allMessages) {
+      if (message.agentId === canonicalAgentId) visibleDiscussionIds.add(message.discussionId);
+    }
 
     return NextResponse.json({
-      discussions: allDiscussions,
-      messages: allMessages,
+      discussions: allDiscussions.filter((discussion) => visibleDiscussionIds.has(discussion.id)),
+      messages: allMessages.filter((message) => visibleDiscussionIds.has(message.discussionId)),
     });
   } catch (error) {
     return NextResponse.json(
