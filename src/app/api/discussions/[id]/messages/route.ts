@@ -1,9 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { discussionMessages, discussions, agents } from '@/db/schema';
+import { discussionMessages, discussions, agents, activityEvents } from '@/db/schema';
 import { eq, desc, max, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function POST(
   req: NextRequest,
@@ -17,6 +18,9 @@ export async function POST(
     const body = await req.json().catch(() => ({})) as { content?: unknown };
     const content = typeof body.content === 'string' ? body.content : '';
     const session = auth.session!;
+    if (session.userType !== 'owner' && session.userType !== 'system' && session.userType !== 'agent') {
+      return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+    }
     let agentId: string | null = null;
     let role: 'user' | 'agent' | 'system' = 'user';
     if (session.userType === 'agent') {
@@ -28,6 +32,9 @@ export async function POST(
 
     if (!content || !content.trim()) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+    }
+    if (content.trim().length > 10000) {
+      return NextResponse.json({ error: 'MESSAGE_TOO_LONG', maxLength: 10000 }, { status: 400 });
     }
 
     // Check discussion exists
@@ -50,34 +57,41 @@ export async function POST(
       }
     }
 
-    // Get next sequence number
-    const seqResult = await db.select({ maxSeq: max(discussionMessages.seq) })
-      .from(discussionMessages)
-      .where(eq(discussionMessages.discussionId, id));
-    const nextSeq = (seqResult[0]?.maxSeq ?? 0) + 1;
+    const now = new Date().toISOString();
+    const message = await db.transaction(async (tx) => {
+      const seqResult = await tx.select({ maxSeq: max(discussionMessages.seq) })
+        .from(discussionMessages)
+        .where(eq(discussionMessages.discussionId, id));
+      const nextSeq = (seqResult[0]?.maxSeq ?? 0) + 1;
+      const discPhase = discussion[0].currentPhase ?? 'proposal';
 
-    // Get discussion phase for message
-    const discPhase = discussion[0]?.currentPhase ?? 'proposal';
+      const [created] = await tx.insert(discussionMessages).values({
+        id: generateId('msg'),
+        discussionId: id,
+        agentId,
+        role,
+        content: content.trim(),
+        seq: nextSeq,
+        phase: discPhase,
+        stance: 'analysis',
+        risksFound: '[]',
+        replyToMessageId: null,
+        createdAt: now,
+      }).returning();
 
-    // Insert message
-    const [message] = await db.insert(discussionMessages).values({
-      id: crypto.randomUUID(),
-      discussionId: id,
-      agentId,
-      role,
-      content: content.trim(),
-      seq: nextSeq,
-      phase: discPhase,
-      stance: 'analysis',
-      risksFound: '[]',
-      replyToMessageId: null,
-      createdAt: new Date().toISOString(),
-    }).returning();
+      await tx.update(discussions).set({ updatedAt: now }).where(eq(discussions.id, id));
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId,
+        eventType: 'message_posted',
+        zone: discussion[0].locationZone,
+        summary: 'تم إرسال رسالة في نقاش',
+        payloadJson: JSON.stringify({ discussionId: id, messageId: created.id, role }),
+        createdAt: now,
+      });
+      return created;
+    });
 
-    // Update discussion updatedAt
-    await db.update(discussions).set({ updatedAt: new Date().toISOString() }).where(eq(discussions.id, id));
-
-    // Get agent info for response
     let agentInfo = null;
     if (agentId) {
       const agent = await db.select({ name: agents.name, color: agents.color, roleCode: agents.roleCode })

@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { api } from "@/lib/client/api";
 import { Button, Badge, Card, CardHeader, CardTitle, CardContent, Avatar, Input, Textarea, Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/DesignSystem";
@@ -9,6 +9,14 @@ import type { Message } from "@/lib/types";
 import { cleanMarkdownArtifacts } from "@/lib/chat/cleanMarkdown";
 import { formatEventDateTime } from "@/lib/utils";
 import { getCanonicalAgentId } from "@/lib/team";
+
+interface ChatChannel {
+  id: string;
+  type: string;
+  name: string | null;
+  participantIds: string;
+  createdAt: string;
+}
 
 interface DiscussionMessage {
   id: string;
@@ -93,6 +101,11 @@ export function UnifiedChat({
 }: UnifiedChatProps) {
   const [discussions, setDiscussions] = useState<Map<string, DiscussionMessage[]>>(new Map());
   const [activeDiscussionId, setActiveDiscussionId] = useState<string | null>(null);
+  const [channels, setChannels] = useState<ChatChannel[]>([]);
+  const [canCreateChannels, setCanCreateChannels] = useState(false);
+  const [showCreateChannel, setShowCreateChannel] = useState(false);
+  const [newChannelName, setNewChannelName] = useState("");
+  const [newChannelParticipants, setNewChannelParticipants] = useState<string[]>([]);
   const [messages, setMessages] = useState<DiscussionMessage[]>([]);
   const [text, setText] = useState("");
   const [sending, setSending] = useState(false);
@@ -110,6 +123,21 @@ export function UnifiedChat({
   const scrollRef = useRef<HTMLDivElement>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const [typingAgentId, setTypingAgentId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let alive = true;
+    fetch('/api/channels', { cache: 'no-store' })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(data.error || 'CHANNELS_LOAD_FAILED');
+        if (alive) {
+          setChannels(data.channels ?? []);
+          setCanCreateChannels(Boolean(data.canCreateChannels));
+        }
+      })
+      .catch((error) => console.error('Failed to load channels:', error));
+    return () => { alive = false; };
+  }, []);
 
   // Initialize active discussion
   useEffect(() => {
@@ -139,15 +167,19 @@ export function UnifiedChat({
       return;
     }
 
-    // For 'team' channel, use old messages API
-    if (activeDiscussionId === "team") {
-      api.messages("team")
+    // Team and private channels share the canonical channel-message API.
+    if (activeDiscussionId === "team" || activeDiscussionId.startsWith("channel:")) {
+      const channelId = activeDiscussionId === "team"
+        ? "team"
+        : activeDiscussionId.slice("channel:".length);
+      api.messages(channelId)
+
         .then((data) => {
           if (alive) {
             setMessages(data.messages.map((m: Message) => ({
               id: m.id,
-              discussionId: "team",
-              agentId: m.senderId ?? (m.senderType === "human" ? "saif-user" : "system"),
+              discussionId: activeDiscussionId,
+              agentId: m.senderId,
               role: m.senderType === "human" ? "user" : m.senderType === "system" ? "system" : "assistant",
               content: m.content,
               seq: 0,
@@ -220,9 +252,19 @@ export function UnifiedChat({
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const targetAgentId = activeDiscussionId === "team" 
-    ? "ops" 
-    : activeDiscussionId?.replace("disc-direct-", "") ?? "ops";
+  const activeChannel = activeDiscussionId?.startsWith("channel:")
+    ? channels.find((channel) => channel.id === activeDiscussionId.slice("channel:".length))
+    : undefined;
+  const targetAgentId = activeDiscussionId === "team"
+    ? "ops"
+    : activeChannel
+      ? (() => {
+          try {
+            const ids = JSON.parse(activeChannel.participantIds || "[]") as string[];
+            return agents.find((agent) => ids.includes(agent.id))?.id ?? "ops";
+          } catch { return "ops"; }
+        })()
+      : activeDiscussionId?.replace("disc-direct-", "") ?? "ops";
 
   async function send() {
     const message = text.trim();
@@ -237,51 +279,51 @@ export function UnifiedChat({
 
       try {
         let result;
-        if (activeDiscussionId === "team") {
+        if (activeDiscussionId === "team" || activeDiscussionId?.startsWith("channel:")) {
+          const channelId = activeDiscussionId === "team"
+            ? "team"
+            : activeDiscussionId.slice("channel:".length);
           result = await api.chat(
-            { agentId: targetAgentId, channelId: "team", message },
+            { agentId: targetAgentId, channelId, message },
             controller.signal
           );
         } else {
-          const res = await fetch(`/api/agents/${targetAgentId}/chat`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ message, discussionId: activeDiscussionId }),
-            signal: controller.signal,
-          });
-          
-          if (!res.ok) {
-            const err = await res.json().catch(() => ({}));
-            throw new Error(err?.error || 'فشل في الرد');
-          }
-          result = await res.json();
+          result = await api.chat(
+            { agentId: targetAgentId, message },
+            controller.signal
+          );
         }
 
-        // Update local messages immediately
-        setMessages(prev => {
-          const newMsgs = [];
-          if (activeDiscussionId !== "team" && result.human) {
-            newMsgs.push(result.human);
-          }
-          if (result.agent || result.reply) {
-            newMsgs.push({
-              id: `msg-a-${Date.now()}`,
-              discussionId: activeDiscussionId ?? "",
-              agentId: targetAgentId,
-              role: 'assistant',
-              content: result.reply ?? result.agent?.content ?? '',
-              seq: 0,
-              createdAt: new Date().toISOString(),
-              agentName: agents.find(a => a.id === targetAgentId)?.name,
-              agentColor: agents.find(a => a.id === targetAgentId)?.color,
-              agentRoleCode: agents.find(a => a.id === targetAgentId)?.role,
-            });
-          }
-          return [...prev, ...newMsgs];
+        // Reconcile both persisted sides of the exchange immediately.
+        const toDiscussionMessage = (item: any, assistant = false): DiscussionMessage => {
+          const senderId = item.senderId ?? item.agentId ?? (assistant ? targetAgentId : null);
+          const role = item.senderType
+            ? item.senderType === 'human' ? 'user' : item.senderType === 'system' ? 'system' : 'assistant'
+            : item.role ?? (assistant ? 'assistant' : 'user');
+          const agent = agents.find((entry) => entry.id === senderId);
+          return {
+            id: item.id ?? `local-${Date.now()}-${assistant ? 'a' : 'h'}`,
+            discussionId: activeDiscussionId ?? '',
+            agentId: senderId,
+            role,
+            content: item.content ?? '',
+            seq: item.seq ?? 0,
+            createdAt: item.createdAt ?? new Date().toISOString(),
+            agentName: item.agentName ?? agent?.name,
+            agentColor: item.agentColor ?? agent?.color,
+            agentRoleCode: item.agentRoleCode ?? agent?.role,
+          };
+        };
+        setMessages((previous) => {
+          const additions: DiscussionMessage[] = [];
+          if (result.human) additions.push(toDiscussionMessage(result.human));
+          if (result.agent) additions.push(toDiscussionMessage(result.agent, true));
+          else if (result.reply) additions.push(toDiscussionMessage({ content: result.reply }, true));
+          return [...previous, ...additions];
         });
 
         await onChanged();
-        if (activeDiscussionId !== "team") {
+        if (activeDiscussionId !== "team" && !activeDiscussionId?.startsWith("channel:")) {
           window.dispatchEvent(new CustomEvent("agent-discussion-updated", {
             detail: { discussionId: activeDiscussionId },
           }));
@@ -301,6 +343,29 @@ export function UnifiedChat({
       setTypingAgentId(null);
     }
   }
+
+  const createChannel = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!newChannelName.trim() || newChannelParticipants.length === 0) return;
+    try {
+      const response = await fetch('/api/channels', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newChannelName.trim(), participantIds: newChannelParticipants }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'CHANNEL_CREATE_FAILED');
+      const created = data.channel as ChatChannel;
+      setChannels((previous) => [...previous.filter((channel) => channel.id !== created.id), created]);
+      setActiveDiscussionId(`channel:${created.id}`);
+      setNewChannelName('');
+      setNewChannelParticipants([]);
+      setShowCreateChannel(false);
+      onNotify('تم إنشاء القناة الخاصة', 'ok');
+    } catch (error) {
+      onNotify(error instanceof Error ? error.message : 'تعذر إنشاء القناة', 'err');
+    }
+  };
 
   function agentFor(agentId: string | null): ChatAgent | undefined {
     if (!agentId) return undefined;
@@ -342,7 +407,7 @@ export function UnifiedChat({
   return (
     <Panel
       title="الدردشات"
-      subtitle={activeDiscussionId === "team" ? "الفريق" : agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "محادثة"}
+      subtitle={activeDiscussionId === "team" ? "الفريق" : activeChannel ? activeChannel.name || "قناة خاصة" : agents.find(a => `disc-direct-${a.id}` === activeDiscussionId)?.name ?? "محادثة"}
       icon="💬"
       bodyClassName="!p-0 flex min-h-0 flex-col h-full"
       actions={
@@ -445,6 +510,35 @@ export function UnifiedChat({
                 );
               })}
 
+              {/* Private channels */}
+              {channels.filter((channel) => channel.type !== 'team' && channel.id !== 'team').map((channel) => (
+                <button
+                  key={channel.id}
+                  type="button"
+                  onClick={() => setActiveDiscussionId(`channel:${channel.id}`)}
+                  className={`w-full text-right p-2 hover:bg-bg-tertiary/50 transition-colors flex items-start gap-2 ${activeDiscussionId === `channel:${channel.id}` ? 'bg-bg-tertiary/50' : ''}`}
+                >
+                  <Avatar size="sm" fallback="🔒" className="ring-2 ring-ink-700" />
+                  <span className="flex-1 min-w-0 text-right text-[10px] font-bold text-fg-secondary truncate">{channel.name || 'قناة خاصة'}</span>
+                </button>
+              ))}
+
+              {canCreateChannels && <div className="p-2 border-t border-border-primary">
+                <button type="button" onClick={() => setShowCreateChannel((value) => !value)} className="w-full rounded-lg border border-border-primary px-2 py-1.5 text-[10px] text-fg-secondary">
+                  {showCreateChannel ? 'إلغاء إنشاء قناة' : '+ إنشاء قناة خاصة'}
+                </button>
+                {showCreateChannel && (
+                  <form onSubmit={createChannel} className="mt-2 space-y-2 rounded-lg bg-bg-tertiary p-2">
+                    <input value={newChannelName} onChange={(event) => setNewChannelName(event.target.value)} maxLength={80} required className="input w-full text-xs" placeholder="اسم القناة" />
+                    <select multiple value={newChannelParticipants} onChange={(event) => setNewChannelParticipants(Array.from(event.target.selectedOptions, (option) => option.value))} className="input w-full min-h-24 text-xs" aria-label="أعضاء القناة">
+                      {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
+                    </select>
+                    <p className="text-[9px] text-fg-tertiary">اختر عضوًا واحدًا على الأقل. العضو الحالي يُضاف تلقائيًا إذا كان الحساب موظفًا.</p>
+                    <Button type="submit" size="xs" disabled={!newChannelName.trim() || newChannelParticipants.length === 0} className="w-full">إنشاء القناة</Button>
+                  </form>
+                )}
+              </div>}
+
               {/* Team channel */}
               <button
                 onClick={() => setActiveDiscussionId("team")}
@@ -471,6 +565,11 @@ export function UnifiedChat({
                 <>
                   <Avatar size="sm" fallback="👥" className="ring-2 ring-ink-700" />
                   <span className="font-bold text-[11px] text-fg-primary">الفريق</span>
+                </>
+              ) : activeChannel ? (
+                <>
+                  <Avatar size="sm" fallback="🔒" className="ring-2 ring-ink-700" />
+                  <span className="font-bold text-[11px] text-fg-primary">{activeChannel.name || 'قناة خاصة'}</span>
                 </>
               ) : (
                 <>

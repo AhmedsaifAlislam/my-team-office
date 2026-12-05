@@ -144,42 +144,36 @@ export function DockedChatWindow({
       const timeoutId = setTimeout(() => controller.abort(), 90000);
 
       try {
-        const res = await fetch(`/api/agents/${agent.id}/chat`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ message, discussionId }),
-          signal: controller.signal,
-        });
-
-        if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          console.error("[chat:dock] Agent chat request failed", {
-            status: res.status,
-            error: err?.error,
-            details: err?.details,
-          });
-          throw new Error(err?.error || 'فشل في الرد');
-        }
-
-        const result = await res.json();
+        const result = await api.chat(
+          { agentId: agent.id, message },
+          controller.signal
+        );
 
         // Replace the optimistic user message with its persisted server version.
         setMessages((prev) => {
-          const confirmedHuman = result.human ?? optimisticMessage;
+          const confirmedHuman: DiscussionMessage = {
+            id: result.human.id,
+            discussionId,
+            agentId: result.human.agentId ?? result.human.senderId ?? null,
+            role: result.human.role ?? (result.human.senderType === 'system' ? 'system' : result.human.senderType === 'agent' ? 'assistant' : 'user'),
+            content: result.human.content,
+            seq: result.human.seq ?? 0,
+            createdAt: result.human.createdAt,
+          };
           const withoutOptimistic = prev.map((item) =>
             item.id === optimisticId ? confirmedHuman : item
           );
-          const assistant = result.agent ?? {
-            id: "msg-a-" + Date.now(),
+          const assistant: DiscussionMessage = {
+            id: result.agent.id,
             discussionId,
-            agentId: agent.id,
-            role: "assistant",
-            content: result.reply ?? "",
-            seq: 0,
-            createdAt: new Date().toISOString(),
-            agentName: agent.name,
-            agentColor: agent.color,
-            agentRoleCode: agent.role,
+            agentId: result.agent.agentId ?? result.agent.senderId ?? agent.id,
+            role: result.agent.role ?? 'assistant',
+            content: result.agent.content,
+            seq: result.agent.seq ?? 0,
+            createdAt: result.agent.createdAt,
+            agentName: result.agent.agentName ?? agent.name,
+            agentColor: result.agent.agentColor ?? agent.color,
+            agentRoleCode: result.agent.agentRoleCode ?? agent.role,
           };
           return [...withoutOptimistic, assistant];
         });
