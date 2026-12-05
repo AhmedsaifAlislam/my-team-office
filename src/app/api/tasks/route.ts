@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -147,6 +148,11 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const reason = body.reason === undefined || body.reason === null ? null : typeof body.reason === 'string' ? body.reason.trim() : undefined;
+    if (reason === undefined || (reason && reason.length > 1000)) {
+      return NextResponse.json({ ok: false, error: 'INVALID_TASK_REASON' }, { status: 400 });
+    }
+
     const actor = await actorContext(session);
     const now = nowIso();
     const task = {
@@ -174,10 +180,21 @@ export async function POST(req: NextRequest) {
         eventType: 'task_created',
         zone: 'tasks',
         summary: `تم إنشاء المهمة: ${task.title}`,
-        payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority }),
+        payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority, actorId: session.userId, actorType: session.userType, reason }),
         createdAt: now,
       });
     });
+
+    await emitAutonomousEvent('task_created', {
+      taskId: task.id,
+      title: task.title,
+      assigneeId,
+      createdBy: actor.createdBy,
+      actorId: session.userId,
+      actorType: session.userType,
+      priority,
+      dueAt: task.dueAt,
+    }, task.id).catch((error) => console.error('[tasks] Runtime task_created signal failed:', error));
 
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (error) {
