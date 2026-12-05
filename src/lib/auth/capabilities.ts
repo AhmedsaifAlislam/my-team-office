@@ -40,6 +40,31 @@ export function isCapabilityName(value: unknown): value is CapabilityName {
   return typeof value === 'string' && Object.prototype.hasOwnProperty.call(CAPABILITY_MANIFEST, value);
 }
 
+export async function hasActiveCapabilityGrant(input: {
+  agentId: string;
+  capability: CapabilityName;
+  resource: string;
+  taskId?: string | null;
+}): Promise<boolean> {
+  const now = new Date().toISOString();
+  const conditions = [
+    eq(capabilityGrantsV2.agentId, input.agentId),
+    eq(capabilityGrantsV2.capability, input.capability),
+    eq(capabilityGrantsV2.resource, input.resource),
+    eq(capabilityGrantsV2.status, 'active'),
+    isNull(capabilityGrantsV2.revokedAt),
+    lte(capabilityGrantsV2.startsAt, now),
+    gt(capabilityGrantsV2.expiresAt, now),
+    sql`${capabilityGrantsV2.usedCount} < ${capabilityGrantsV2.maxUses}`,
+  ];
+  conditions.push(input.taskId
+    ? eq(capabilityGrantsV2.taskId, input.taskId)
+    : isNull(capabilityGrantsV2.taskId));
+  const [grant] = await db.select({ id: capabilityGrantsV2.id }).from(capabilityGrantsV2)
+    .where(and(...conditions)).limit(1);
+  return Boolean(grant);
+}
+
 export async function consumeCapabilityGrant(input: {
   agentId: string;
   capability: CapabilityName;
