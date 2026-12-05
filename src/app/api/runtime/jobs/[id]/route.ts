@@ -50,6 +50,9 @@ export async function DELETE(
     const { id } = await context.params;
     const authorized = await authorizeJob(req, id, Permission.CAN_TRIGGER_AUTONOMOUS);
     if ('response' in authorized) return authorized.response;
+    if (authorized.job.kind === 'task_execution') {
+      return NextResponse.json({ ok: false, error: 'CANCEL_TASK_VIA_TASK_STATUS' }, { status: 409 });
+    }
     const cancelled = await cancelAgentJob(id);
     if (!cancelled) {
       return NextResponse.json({ ok: false, error: 'JOB_NOT_CANCELLABLE' }, { status: 409 });
@@ -84,6 +87,9 @@ export async function POST(
     const { id } = await context.params;
     const authorized = await authorizeJob(req, id, Permission.CAN_TRIGGER_AUTONOMOUS);
     if ('response' in authorized) return authorized.response;
+    if (authorized.job.kind === 'task_execution') {
+      return NextResponse.json({ ok: false, error: 'REOPEN_OR_REASSIGN_TASK_TO_RETRY' }, { status: 409 });
+    }
     const retried = await retryDeadAgentJob(id);
     if (!retried) return NextResponse.json({ ok: false, error: 'JOB_NOT_RETRYABLE' }, { status: 409 });
     const now = new Date().toISOString();
