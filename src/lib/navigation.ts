@@ -3,6 +3,7 @@ export const APP_ROUTES = [
   { label: 'المحادثات', href: '/chat', icon: '💬' },
   { label: 'صندوق الوارد', href: '/inbox', icon: '📥' },
   { label: 'الطلبات', href: '/orders', icon: '🧾' },
+  { label: 'المهام', href: '/tasks', icon: '📌' },
   { label: 'غرفة الاجتماعات', href: '/boardroom', icon: '🤝' },
   { label: 'الموظفون', href: '/agents', icon: '👥' },
   { label: 'المكتب', href: '/office', icon: '🏢' },
