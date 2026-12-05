@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     if (!(await hasSessionCapability(session, 'tasks.write', 'tasks/*'))) {
       return NextResponse.json({ ok: false, error: 'TASK_CAPABILITY_NOT_GRANTED' }, { status: 403 });
     }
-    const manager = canManageAllTasks(session);
+    const manager = await canManageAllTasks(session);
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim()) {
