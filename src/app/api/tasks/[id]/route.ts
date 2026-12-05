@@ -7,6 +7,7 @@ import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 import { enqueueTaskExecution } from '@/lib/runtime/queue';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -220,6 +221,8 @@ export async function PATCH(
         console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
       }
     }
+    const emittedType = updated.status === 'DONE' ? 'task_completed' : 'task_updated';
+    await emitAutonomousEvent(emittedType, { taskId: id, assigneeId: updated.assigneeId, status: updated.status }, `task:${id}:${updated.updatedAt}`).catch((eventError) => console.error('[tasks] event enqueue failed', eventError));
     return NextResponse.json({ ok: true, executionQueued, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
@@ -270,6 +273,7 @@ export async function DELETE(
     });
 
     if (!archived) return NextResponse.json({ ok: false, error: 'TASK_MODIFIED_CONCURRENTLY', message: 'تم تعديل المهمة من جلسة أخرى؛ أعد تحميلها قبل الأرشفة' }, { status: 409 });
+    await emitAutonomousEvent('task_updated', { taskId: id, status: 'ARCHIVED' }, `task:${id}:${archived.updatedAt}`).catch((eventError) => console.error('[tasks] archive event enqueue failed', eventError));
     return NextResponse.json({ ok: true, task: {
       ...archived,
       status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',
