@@ -173,7 +173,7 @@ export function UnifiedChat({
           if (alive) {
             const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
               ...m,
-              role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user',
+              role: m.role === 'owner' ? 'user' : m.role,
             }));
             setMessages(msgs);
             setDiscussions(prev => new Map(prev).set(activeDiscussionId, msgs));
@@ -203,7 +203,7 @@ export function UnifiedChat({
           if (!data) return;
           const nextMessages = (data.messages ?? []).map((message: DiscussionMessage) => ({
             ...message,
-            role: message.role === "assistant" ? "assistant" : message.role === "system" ? "system" : "user",
+            role: message.role === "owner" ? "user" : message.role,
           }));
           setMessages(nextMessages);
           setDiscussions((previous) => new Map(previous).set(activeDiscussionId, nextMessages));
@@ -522,7 +522,7 @@ export function UnifiedChat({
               <>
                 {filteredMessages.map((message, idx) => {
                   const agent = agentFor(message.agentId);
-                  const isHuman = message.role !== "assistant" && message.role !== "system";
+                  const isHuman = message.role === "user" || message.role === "owner";
                   const isSystem = message.role === "system";
 
                   if (isSystem) {
@@ -538,7 +538,7 @@ export function UnifiedChat({
                   // Check if previous message is from same sender for grouping
                   const prevMsg = filteredMessages[idx - 1];
                   const isSameSender = prevMsg && 
-                    ((isHuman && prevMsg.role !== "assistant" && prevMsg.role !== "system") ||
+                    ((isHuman && (prevMsg.role === "user" || prevMsg.role === "owner")) ||
                      (!isHuman && prevMsg.agentId === message.agentId));
 
                   return (
