@@ -9,6 +9,7 @@ import { eq, desc, sql, and, inArray } from 'drizzle-orm';
 import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
 import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
+import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -136,6 +137,12 @@ function buildAgentContext(
 async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowIso: string) {
   const snap = buildAgentContext(agentId, stats);
   let note = snap.proposedAction;
+  const memories = await retrieveAgentMemories(
+    agentId,
+    `${snap.summaryFact} ${snap.proposedAction}`,
+    { limit: 3, maxChars: 1400 },
+  );
+  const memoryContext = formatMemoryContext(memories);
 
   try {
     const result = await callFreeLlmWithFallback(
@@ -145,7 +152,8 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
         {
           role: 'system',
           content:
-            'أنت موظف في مكتب افتراضي. اكتب جملة عربية واحدة كاملة فقط (10-25 كلمة) توضح ما رصدته أو ما ستفعله الآن. بدون مقدمات وبدون نجوم أو Markdown أو JSON.',
+            'أنت موظف في مكتب افتراضي. اكتب جملة عربية واحدة كاملة فقط (10-25 كلمة) توضح ما رصدته أو ما ستفعله الآن. بدون مقدمات وبدون نجوم أو Markdown أو JSON.' +
+            (memoryContext ? `\\n\\n${memoryContext}` : ''),
         },
         {
           role: 'user',
