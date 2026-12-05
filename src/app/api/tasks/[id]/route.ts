@@ -84,7 +84,7 @@ export async function PATCH(
       }
     }
 
-    const patch: Record<string, unknown> = { updatedAt: nowIso() };
+    const patch: Partial<typeof tasksV2.$inferInsert> = { updatedAt: nowIso() };
     let nextAssignee = current.assigneeId;
     if (body.assigneeId !== undefined) {
       if (!manager) return NextResponse.json({ ok: false, error: 'TASK_ASSIGNMENT_REQUIRES_MANAGER' }, { status: 403 });
