@@ -126,8 +126,8 @@ export async function POST(req: NextRequest) {
     if (status !== 'INBOX' && status !== 'ASSIGNED') {
       return NextResponse.json({ ok: false, error: 'TASK_MUST_START_IN_INBOX_OR_ASSIGNED' }, { status: 400 });
     }
-    if (status === 'ASSIGNED' && !assigneeId) {
-      return NextResponse.json({ ok: false, error: 'ASSIGNEE_REQUIRED_FOR_ASSIGNED_TASK' }, { status: 400 });
+    if ((status === 'ASSIGNED' && !assigneeId) || (status === 'INBOX' && assigneeId)) {
+      return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 400 });
     }
     const requestedPriority = body.priority === undefined ? 'medium' : body.priority;
     if (!isTaskPriority(requestedPriority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
