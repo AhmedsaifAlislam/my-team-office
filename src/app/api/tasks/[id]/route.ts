@@ -233,7 +233,7 @@ export async function DELETE(
     const archived = await db.transaction(async (tx) => {
       const [task] = await tx.update(tasksV2)
         .set({ status: 'ARCHIVED', updatedAt: now })
-        .where(and(eq(tasksV2.id, id), eq(tasksV2.updatedAt, current.updatedAt)))
+        .where(and(eq(tasksV2.id, id), eq(tasksV2.status, current.status), eq(tasksV2.updatedAt, current.updatedAt)))
         .returning();
       if (!task) return null;
       await tx.insert(activityEvents).values({
