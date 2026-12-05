@@ -202,6 +202,7 @@ export interface RetrievedMemory {
   source: string;
   createdAt: string;
   tags: string[];
+  accessCount: number;
   score: number;
   relevance: number;
 }
@@ -235,6 +236,7 @@ export async function retrieveAgentMemories(
       source: memory.source,
       createdAt: memory.createdAt,
       tags,
+      accessCount: memory.accessCount,
       score,
       relevance,
     };
