@@ -9,6 +9,15 @@ interface Agent {
   roleTitle: string;
 }
 
+interface MemoryRevision {
+  id: string;
+  previousContent: string;
+  newContent: string;
+  reason: string | null;
+  revisedBy: string | null;
+  createdAt: string;
+}
+
 interface Memory {
   id: string;
   agentId: string;
@@ -48,6 +57,8 @@ export default function MemoriesPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editContent, setEditContent] = useState('');
   const [editReason, setEditReason] = useState('');
+  const [revisionMemoryId, setRevisionMemoryId] = useState<string | null>(null);
+  const [revisions, setRevisions] = useState<MemoryRevision[]>([]);
 
   const load = useCallback(async (requestedAgentId?: string) => {
     setLoading(true);
@@ -120,6 +131,23 @@ export default function MemoriesPage() {
       await load(agentId);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحديث الذاكرة');
+    }
+  };
+
+  const toggleRevisions = async (memory: Memory) => {
+    if (revisionMemoryId === memory.id) {
+      setRevisionMemoryId(null);
+      setRevisions([]);
+      return;
+    }
+    try {
+      const response = await fetch(`/api/memories/${encodeURIComponent(memory.id)}`, { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحميل سجل التصحيحات');
+      setRevisionMemoryId(memory.id);
+      setRevisions(data.revisions ?? []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل سجل التصحيحات');
     }
   };
 
@@ -228,9 +256,22 @@ export default function MemoriesPage() {
               )}
               {parseTags(memory.tags).length > 0 && <div className="flex flex-wrap gap-1">{parseTags(memory.tags).map((tag) => <span key={tag} className="rounded-full bg-bg-tertiary px-2 py-0.5 text-[10px] text-fg-secondary">{tag}</span>)}</div>}
               {editingId !== memory.id && (
-                <div className="flex gap-2 border-t border-border-primary pt-2">
+                <div className="flex flex-wrap gap-2 border-t border-border-primary pt-2">
                   <Button size="xs" variant="secondary" onClick={() => { setEditingId(memory.id); setEditContent(memory.content); }}>تصحيح</Button>
+                  <Button size="xs" variant="ghost" onClick={() => void toggleRevisions(memory)}>سجل التصحيحات</Button>
                   <Button size="xs" variant="ghost" onClick={() => void deleteMemory(memory)}>إخفاء من الذاكرة</Button>
+                </div>
+              )}
+              {revisionMemoryId === memory.id && (
+                <div className="space-y-2 rounded-lg bg-bg-tertiary p-3">
+                  <p className="text-xs font-bold text-fg-secondary">سجل التصحيحات</p>
+                  {revisions.length === 0 ? <p className="text-xs text-fg-tertiary">لا توجد تصحيحات سابقة.</p> : revisions.map((revision) => (
+                    <div key={revision.id} className="space-y-1 border-b border-border-primary pb-2 last:border-0">
+                      <p className="text-[10px] text-fg-tertiary">{new Date(revision.createdAt).toLocaleString('ar-EG')} {revision.reason ? `· ${revision.reason}` : ''}</p>
+                      <p className="whitespace-pre-wrap text-xs text-fg-secondary">السابق: {revision.previousContent}</p>
+                      <p className="whitespace-pre-wrap text-xs text-fg-primary">الجديد: {revision.newContent}</p>
+                    </div>
+                  ))}
                 </div>
               )}
             </CardContent>
