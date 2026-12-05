@@ -53,7 +53,7 @@ export async function GET(
     const historyRows = await db.select().from(activityEvents)
       .where(sql`CASE WHEN json_valid(${activityEvents.payloadJson}) THEN json_extract(${activityEvents.payloadJson}, '$.taskId') ELSE NULL END = ${id}`)
       .orderBy(desc(activityEvents.createdAt)).limit(100);
-    return NextResponse.json({ ok: true, executionQueued: shouldEnqueueExecution, task: {
+    return NextResponse.json({ ok: true, task: {
       ...result.task,
       status: normalizeTaskStatus(result.task.status) ?? 'INBOX',
       priority: normalizeTaskPriority(result.task.priority),
@@ -270,7 +270,7 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
-    return NextResponse.json({ ok: true, task: {
+    return NextResponse.json({ ok: true, executionQueued: shouldEnqueueExecution, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
       priority: normalizeTaskPriority(updated.priority),
