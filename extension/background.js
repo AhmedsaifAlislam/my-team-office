@@ -7,6 +7,25 @@
    ============================================================================ */
 
 const DEFAULT_OFFICE_URL = "http://localhost:3000";
+const ALLOWED_OFFICE_ORIGINS = new Set([new URL(DEFAULT_OFFICE_URL).origin]);
+
+function normalizeOfficeUrl(value) {
+  let parsed;
+  try {
+    parsed = new URL(String(value || DEFAULT_OFFICE_URL));
+  } catch (_) {
+    throw new Error("INVALID_OFFICE_URL");
+  }
+  if (
+    !ALLOWED_OFFICE_ORIGINS.has(parsed.origin) ||
+    parsed.username || parsed.password ||
+    (parsed.pathname !== "/" && parsed.pathname !== "") ||
+    parsed.search || parsed.hash
+  ) {
+    throw new Error("OFFICE_ORIGIN_NOT_ALLOWED");
+  }
+  return parsed.origin;
+}
 const POLL_ALARM = "mt-office-poll";
 const POLL_PERIOD_MINUTES = 1;
 const ERP_STATUS_INTERVAL_MS = 2000;
@@ -44,6 +63,13 @@ async function getConfig() {
     bridgeToken: "",
     elarabyExtensionId: "",
   });
+
+  try {
+    stored.officeUrl = normalizeOfficeUrl(stored.officeUrl);
+  } catch (_) {
+    stored.officeUrl = DEFAULT_OFFICE_URL;
+    await chrome.storage.local.set({ officeUrl: stored.officeUrl });
+  }
 
   if (stored.bridgeToken && stored.elarabyExtensionId) return stored;
 
@@ -451,7 +477,7 @@ chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
 
 chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   const origin = sender?.origin || "";
-  if (!origin.startsWith("http://localhost:3000")) {
+  if (origin !== new URL(DEFAULT_OFFICE_URL).origin) {
     sendResponse({ ok: false, error: "UNAUTHORIZED" });
     return true;
   }
@@ -468,7 +494,7 @@ chrome.runtime.onMessageExternal.addListener((msg, sender, sendResponse) => {
   if (msg?.action === "MT_CONFIGURE") {
     chrome.storage.local
       .set({
-        officeUrl: msg.officeUrl || DEFAULT_OFFICE_URL,
+        officeUrl: normalizeOfficeUrl(msg.officeUrl || DEFAULT_OFFICE_URL),
         bridgeToken: msg.bridgeToken || "",
         elarabyExtensionId: msg.elarabyExtensionId || "",
       })
