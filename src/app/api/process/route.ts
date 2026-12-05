@@ -1,12 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
 import { processAllNewInbox, processInboxItem } from "@/lib/pipeline/process";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 120;
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
   if (!auth.authorized) return auth.response!;
 
   const body = (await req.json().catch(() => ({}))) as { itemId?: string };
