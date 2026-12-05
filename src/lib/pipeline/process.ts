@@ -652,6 +652,21 @@ export async function createInjectionJob(orderId: string, actor = "human"): Prom
     return { error: "الطلب لازم يكون معتمدًا قبل الحقن" };
   }
 
+  const activeJob = (await getBridgeJobs("erp_inject", 100)).find(
+    (job) => {
+      const payload = typeof job.payload === "string" ? safeJson(job.payload) : job.payload;
+      return String((payload as Record<string, unknown>)?.internalOrderId ?? "") === order.id;
+    },
+  );
+  if (activeJob) {
+    return { error: "يوجد مهمة حقن نشطة لهذا الطلب بالفعل" };
+  }
+
+  if (!order.erpOrderId) return { error: "رقم البلاغ (CAS) مطلوب قبل الحقن" };
+  if (!order.serial) return { error: "الرقم المسلسل مطلوب قبل الحقن" };
+  if (!order.brand) return { error: "الماركة مطلوبة قبل الحقن" };
+  if (!order.model) return { error: "الموديل مطلوب قبل الحقن" };
+
   if (actor !== "human") {
     const capabilityAgentId = actor === "system"
       ? SULTAN_AGENT_ID
@@ -676,21 +691,6 @@ export async function createInjectionJob(orderId: string, actor = "human"): Prom
       return { error: "CAPABILITY_GRANT_REQUIRED" };
     }
   }
-
-  const activeJob = (await getBridgeJobs("erp_inject", 100)).find(
-    (job) => {
-      const payload = typeof job.payload === "string" ? safeJson(job.payload) : job.payload;
-      return String((payload as Record<string, unknown>)?.internalOrderId ?? "") === order.id;
-    },
-  );
-  if (activeJob) {
-    return { error: "يوجد مهمة حقن نشطة لهذا الطلب بالفعل" };
-  }
-
-  if (!order.erpOrderId) return { error: "رقم البلاغ (CAS) مطلوب قبل الحقن" };
-  if (!order.serial) return { error: "الرقم المسلسل مطلوب قبل الحقن" };
-  if (!order.brand) return { error: "الماركة مطلوبة قبل الحقن" };
-  if (!order.model) return { error: "الموديل مطلوب قبل الحقن" };
 
   const payload = buildErpPayload(order);
   const job = await createBridgeJob("erp_inject", payload);
