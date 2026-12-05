@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, lte, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, capabilityGrantsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
@@ -46,10 +46,23 @@ export async function consumeCapabilityGrant(input: {
       ? eq(capabilityGrantsV2.taskId, input.taskId)
       : isNull(capabilityGrantsV2.taskId));
 
+    const [candidate] = await tx.select().from(capabilityGrantsV2)
+      .where(and(...conditions))
+      .orderBy(asc(capabilityGrantsV2.expiresAt))
+      .limit(1);
+    if (!candidate) return false;
+
     const [grant] = await tx.update(capabilityGrantsV2).set({
       usedCount: sql`${capabilityGrantsV2.usedCount} + 1`,
       updatedAt: now,
-    }).where(and(...conditions)).returning();
+    }).where(and(
+      eq(capabilityGrantsV2.id, candidate.id),
+      eq(capabilityGrantsV2.status, 'active'),
+      isNull(capabilityGrantsV2.revokedAt),
+      lte(capabilityGrantsV2.startsAt, now),
+      gt(capabilityGrantsV2.expiresAt, now),
+      sql`${capabilityGrantsV2.usedCount} < ${capabilityGrantsV2.maxUses}`,
+    )).returning();
 
     if (!grant) return false;
 
