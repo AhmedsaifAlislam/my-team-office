@@ -702,3 +702,11 @@ export function stopAutonomousWorker(): void {
   if (!pumping) void releaseRuntimeLease(workerId);
   console.log('[AutonomousWorker] Durable queue worker stopped');
 }
+
+/**
+ * One request-driven pump for deployments where process-local timers are not durable.
+ * The same database lease protects this entry point and the long-running Node worker.
+ */
+export async function runAgentWorkerOnce(): Promise<void> {
+  await pumpQueueOnce();
+}
