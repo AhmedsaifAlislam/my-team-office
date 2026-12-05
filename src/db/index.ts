@@ -696,8 +696,14 @@ export async function createApproval(
   return approval;
 }
 
-export async function updateApproval(id: string, data: Partial<schema.NewApprovalV2>) {
-  await db.update(schema.approvalsV2).set(data).where(eq(schema.approvalsV2.id, id));
+export async function updateApproval(
+  id: string,
+  data: Pick<Partial<schema.NewApprovalV2>, 'payload'>,
+) {
+  // Metadata updates cannot alter the decision state, risk classification, or expiry.
+  await db.update(schema.approvalsV2)
+    .set({ payload: data.payload })
+    .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')));
   return getApprovalById(id);
 }
 
