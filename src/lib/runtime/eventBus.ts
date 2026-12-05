@@ -50,6 +50,7 @@ class EventBus {
 
   async emit(event: AutonomousEvent): Promise<void> {
     const handlers = this.handlers.get(event.type) || [];
+    if (handlers.length === 0) throw new Error(`No runtime handler registered for ${event.type}`);
     const results = await Promise.allSettled(handlers.map((handler) => handler(event)));
     const failures = results.filter((result) => result.status === 'rejected');
     if (failures.length > 0) {
