@@ -11,6 +11,9 @@ const VALID_STATUSES = ['working', 'discussing', 'chilling', 'idle', 'offline', 
 export async function PATCH(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'agents.manage', 'agents/zones'))) {
+    return NextResponse.json({ ok: false, error: 'CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
