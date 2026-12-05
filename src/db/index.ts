@@ -340,7 +340,7 @@ export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
   const assignmentChanged = nextAssignee !== current.assigneeId;
   const wasExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(String(current.status).toUpperCase());
   const isExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus.toUpperCase());
-  const newlyExecutable = isExecutable && !wasExecutable;
+  const newlyExecutable = (isExecutable && !wasExecutable) || (String(current.status).toUpperCase() === 'ASSIGNED' && nextStatus.toUpperCase() === 'IN_PROGRESS');
   const assignmentVersion = (current.assignmentVersion ?? 0) + (assignmentChanged || newlyExecutable ? 1 : 0);
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.update(schema.tasksV2)
@@ -401,7 +401,7 @@ export async function updateTaskStatus(id: string, status: string) {
   else if (current.status === 'DONE' || current.status === 'COMPLETED') patch.completedAt = null;
   const wasExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(String(current.status).toUpperCase());
   const isExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(status.toUpperCase());
-  const newlyExecutable = isExecutable && !wasExecutable;
+  const newlyExecutable = (isExecutable && !wasExecutable) || (String(current.status).toUpperCase() === 'ASSIGNED' && status.toUpperCase() === 'IN_PROGRESS');
   const assignmentVersion = (current.assignmentVersion ?? 0) + (newlyExecutable ? 1 : 0);
   if (newlyExecutable) patch.assignmentVersion = assignmentVersion;
 
