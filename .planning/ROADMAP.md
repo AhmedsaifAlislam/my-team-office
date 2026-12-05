@@ -151,15 +151,15 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 
 **Known findings to resolve**
 - P1 introduced `tasks_v2` and API routes, and the recovery branch added assignee existence checks to POST/PATCH.
-- There was no complete task UI in the audited implementation.
-- The earlier P1 spec and the current task API need one agreed status/permission contract.
+- There was no complete task UI in the audited implementation; `/tasks` now provides creation, assignment, status, evidence, next-action, and archive controls.
+- The earlier P1 spec and the current task API needed one agreed status/permission contract; lifecycle transitions, actor scope, normalized statuses/priorities, and activity events are now defined.
 
 **Acceptance evidence (deferred)**
 - Owner and authorized agents can create, assign, update, review, complete, and reopen tasks within permitted transitions.
 - Invalid/nonexistent assignees are rejected; unassignment works intentionally.
 - Every material task change is visible in activity history and has correct authorization.
 
-**Current status:** `IMPLEMENTED` (API foundation partial; UI/lifecycle integration outstanding).
+**Current status:** `IMPLEMENTED` (task workspace, assignment validation, lifecycle transitions, scoped access, soft archive, evidence/next-action, and activity events are in place; validation deferred).
 
 ---
 
@@ -368,6 +368,11 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-029 | `/` and `/office` rendered divergent office experiences with different employee interaction capabilities | 3, 9 | Both routes now reuse the canonical interactive office page |
 | F-030 | Sidebar name-based ID normalization could turn canonical database IDs into legacy profile slugs | 1, 3 | Profile navigation now preserves the ID returned by the canonical agents API |
 | F-031 | Agent office windows could only be reordered with buttons; no direct drag interaction existed | 3, 9 | Added drag-and-drop reordering while retaining arrow controls and persistence |
+| F-032 | Task APIs existed without an operational task UI, so assignment was not usable from the product | 4 | Added `/tasks` workspace with create, assign, status, evidence, next-action, and archive actions |
+| F-033 | Task status changes lacked a shared lifecycle and allowed arbitrary values/transitions | 4 | Added canonical statuses, transition rules, legacy status/priority normalization, and migration `0007` |
+| F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
+| F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
+| F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -450,3 +455,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Additional security correction: removed the hardcoded owner login password, introduced timing-safe password comparison, and required a strong explicit session secret in Production. Validation remains deferred.
 - **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
+- **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
