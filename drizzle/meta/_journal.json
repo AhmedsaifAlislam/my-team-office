@@ -85,6 +85,20 @@
       "when": 1796600900000,
       "tag": "0011_task_assignment_version",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "6",
+      "when": 1796601000000,
+      "tag": "0012_auth_rate_limits",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796601100000,
+      "tag": "0013_capability_grants",
+      "breakpoints": true
     }
   ]
 }
