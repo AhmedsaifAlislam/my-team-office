@@ -135,41 +135,44 @@ export async function POST(req: NextRequest) {
     }
 
     const replyTime = new Date().toISOString();
-    const [createdAgentMessage] = await db.insert(messagesV2).values({
-      id: agentMessageId,
-      channelId: 'team',
-      senderType: 'agent',
-      senderId: agent.id,
-      content: replyContent,
-      meta: JSON.stringify({
-        replyToMessageId: humanId,
-        modelUsed: aiReply.modelUsed,
-        usedFallback: aiReply.usedFallback,
-        degraded,
-        reason: reason ?? null,
-      }),
-      createdAt: replyTime,
-    }).onConflictDoNothing().returning();
-
-    if (createdAgentMessage) {
-      await db.insert(activityEvents).values({
-        id: generateId('evt'),
-        agentId: agent.id,
-        eventType: 'agent_replied',
-        zone: 'chat',
-        summary: `${agent.name} رد في محادثة الفريق`,
-        payloadJson: JSON.stringify({
-          channelId: 'team',
-          messageId: agentMessageId,
+    existingAgentMessage = await db.transaction(async (tx) => {
+      const [createdAgentMessage] = await tx.insert(messagesV2).values({
+        id: agentMessageId,
+        channelId: 'team',
+        senderType: 'agent',
+        senderId: agent.id,
+        content: replyContent,
+        meta: JSON.stringify({
+          replyToMessageId: humanId,
           modelUsed: aiReply.modelUsed,
+          usedFallback: aiReply.usedFallback,
           degraded,
+          reason: reason ?? null,
         }),
         createdAt: replyTime,
-      });
-    }
+      }).onConflictDoNothing().returning();
 
-    existingAgentMessage = createdAgentMessage ??
-      (await db.select().from(messagesV2).where(eq(messagesV2.id, agentMessageId)).limit(1))[0];
+      const persisted = createdAgentMessage ??
+        (await tx.select().from(messagesV2).where(eq(messagesV2.id, agentMessageId)).limit(1))[0];
+
+      if (createdAgentMessage) {
+        await tx.insert(activityEvents).values({
+          id: generateId('evt'),
+          agentId: agent.id,
+          eventType: 'agent_replied',
+          zone: 'chat',
+          summary: `${agent.name} رد في محادثة الفريق`,
+          payloadJson: JSON.stringify({
+            channelId: 'team',
+            messageId: agentMessageId,
+            modelUsed: aiReply.modelUsed,
+            degraded,
+          }),
+          createdAt: replyTime,
+        });
+      }
+      return persisted;
+    });
 
     return NextResponse.json({
       ok: true,
