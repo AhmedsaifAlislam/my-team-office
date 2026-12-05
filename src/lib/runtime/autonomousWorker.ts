@@ -317,6 +317,22 @@ async function handleOrderInjected(event: AutonomousEvent): Promise<void> {
 /**
  * Handle approval decided event
  */
+async function handleOrderFailed(event: AutonomousEvent): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id: event.id ? `evt-${event.id}-order-failed` : generateId('evt-order-failed'),
+    agentId: 'ops',
+    eventType: 'order_failed',
+    zone: 'desk',
+    kind: 'order',
+    summary: 'فشل إرسال طلب إلى ERP ويحتاج إلى مراجعة',
+    payloadJson: JSON.stringify(event.payload),
+    riskLevel: 'high',
+    correlationId: event.correlationId,
+    createdAt: nowIso,
+  }).onConflictDoNothing();
+}
+
 async function handleApprovalDecided(event: AutonomousEvent): Promise<void> {
   console.log('[AutonomousWorker] Approval decided:', event.payload);
 
@@ -553,6 +569,7 @@ export function initializeAutonomousWorker(): void {
     autonomousEventBus.subscribe('task_updated', handleTaskChanged),
     autonomousEventBus.subscribe('task_completed', handleTaskChanged),
     autonomousEventBus.subscribe('order_injected', handleOrderInjected),
+    autonomousEventBus.subscribe('order_failed', handleOrderFailed),
     autonomousEventBus.subscribe('approval_decided', handleApprovalDecided),
     autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew),
     autonomousEventBus.subscribe('proposal_created', handleProposalCreated),
