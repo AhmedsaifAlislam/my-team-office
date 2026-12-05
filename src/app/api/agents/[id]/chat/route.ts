@@ -13,6 +13,7 @@ import {
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
 export async function POST(
   req: Request,
@@ -135,9 +136,17 @@ export async function POST(
       { role: 'user' as const, content: cleanText },
     ];
 
+    let memoryContext = '';
+    try {
+      const memories = await retrieveAgentMemories(agent.id, cleanText, 5);
+      memoryContext = formatMemoryContext(memories);
+    } catch (error) {
+      console.warn('[chat:memory] retrieval degraded safely', error);
+    }
+
     let aiReply;
     try {
-      aiReply = await generateForAgent(agent, conversation);
+      aiReply = await generateForAgent(agent, conversation, { memoryContext });
     } catch (error) {
       console.error('[chat:post] generation failed', error);
       // حتى لو الموديل وقع أو الشبكة قطعت، المحادثة ما تتوقفش.
