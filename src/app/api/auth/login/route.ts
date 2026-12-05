@@ -11,7 +11,11 @@ export async function POST(req: Request) {
     const sessionSecret = process.env.SESSION_SECRET;
 
     // Never ship a predictable fallback credential or silently use a weak JWT secret.
-    if (!ownerPassword || ownerPassword.length < 12 || !sessionSecret || sessionSecret.length < 32) {
+    if (
+      !ownerPassword ||
+      ownerPassword.length < 12 ||
+      (process.env.NODE_ENV === 'production' && (!sessionSecret || sessionSecret.length < 32))
+    ) {
       return NextResponse.json(
         { ok: false, error: 'AUTH_CONFIGURATION_REQUIRED' },
         { status: 503 },
