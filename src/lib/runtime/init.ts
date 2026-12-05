@@ -15,8 +15,8 @@ export function initAutonomousRuntime(): void {
   if (runtimeGlobal.__MY_TEAM_RUNTIME_INITIALIZED__) return;
   if (typeof window !== 'undefined') return;
 
-  if (process.env.NODE_ENV === 'development' && process.env.ENABLE_AUTONOMOUS !== 'true') {
-    console.log('[Runtime] Durable worker disabled in development; set ENABLE_AUTONOMOUS=true to enable');
+  if (process.env.ENABLE_AUTONOMOUS !== 'true') {
+    console.log('[Runtime] Durable worker timers are disabled; set ENABLE_AUTONOMOUS=true to enable background execution');
     return;
   }
 
