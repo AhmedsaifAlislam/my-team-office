@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { discussionMessages, agents } from '@/db/schema';
-import { eq, asc, and } from 'drizzle-orm';
+import { discussionMessages, discussions, agents } from '@/db/schema';
+import { eq, asc } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export async function GET(
   req: NextRequest,
@@ -13,6 +14,24 @@ export async function GET(
 
   try {
     const { id } = await params;
+    const session = auth.session!;
+    const [discussion] = await db.select().from(discussions).where(eq(discussions.id, id)).limit(1);
+    if (!discussion) return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
+
+    if (session.userType !== 'owner' && session.userType !== 'system') {
+      const canonicalAgentId = await requireCanonicalAgentId(session.userId);
+      const [participation] = await db.select({ id: discussionMessages.id })
+        .from(discussionMessages)
+        .where(eq(discussionMessages.discussionId, id))
+        .limit(1);
+      const isParticipant = discussion.initiatorId === canonicalAgentId ||
+        (participation && (await db.select({ id: discussionMessages.id })
+          .from(discussionMessages)
+          .where(eq(discussionMessages.agentId, canonicalAgentId))
+          .limit(1)).length > 0);
+      if (!isParticipant) return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+    }
+
     const messages = await db
       .select({
         id: discussionMessages.id,
