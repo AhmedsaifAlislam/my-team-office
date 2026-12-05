@@ -154,14 +154,14 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - `/tasks` already existed in the branch; this batch aligned its controls with separate create/manage capabilities and only exposes valid next-state choices.
 - `CAN_CREATE_TASKS` was incorrectly treated as global task-management authority, which let idea-scout-like roles inherit broad visibility/assignment scope. Global management now requires the management capability; task creators can create their own work, while assignment to other agents remains manager-only.
 - DELETE previously archived a task by ID without checking whether a non-manager agent owned or was assigned that task. Archive now uses the same actor-scope resolver as task reads and updates.
-- The lifecycle vocabulary, normalized status/priority values, actor scope, and activity events are now represented in the canonical API; notifications/runtime event fan-out and a richer task detail/review surface remain outstanding.
+- The lifecycle vocabulary, normalized status/priority values, actor scope, and activity events are represented in the canonical API. Task detail now exposes a scoped activity history; task create/update/complete/archive emit runtime signals after commit; task creation triggers an idempotent assignee notification event when the runtime is active. The runtime bus remains in-memory/best-effort, and a dedicated full detail/review workspace remains outstanding.
 
 **Acceptance evidence (deferred)**
 - Owner and authorized agents can create, assign, update, review, complete, and reopen tasks within permitted transitions.
 - Invalid/nonexistent assignees are rejected; unassignment works intentionally.
 - Every material task change is visible in activity history and has correct authorization.
 
-**Current status:** `IMPLEMENTED` (task workspace and core API lifecycle are present; this batch separates create/manage authorization, restricts self-service assignment, scopes archive operations, exposes create capability separately, and aligns UI status choices. Notifications/runtime event fan-out and expanded detail/review UX remain; validation deferred).
+**Current status:** `IMPLEMENTED — CORE WORKFLOW` (canonical task list/create/assign/reassign/status transitions/archive, scoped API access, actor/reason audit payloads, task history panel, and post-commit runtime signals are implemented. A dedicated detail/review workspace and durable runtime delivery remain open; validation deferred).
 
 ---
 
