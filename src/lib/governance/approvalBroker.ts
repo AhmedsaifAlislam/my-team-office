@@ -76,9 +76,11 @@ export async function decideApprovalViaBroker(input: {
     high: 24 * 60 * 60 * 1000,
     critical: 4 * 60 * 60 * 1000,
   };
-  const expiresAt = input.approval.expiresAt ?? new Date(
-    Date.parse(input.approval.createdAt) + ttlMs[input.approval.risk as keyof typeof riskRank],
-  ).toISOString();
+  const createdAtMs = Date.parse(input.approval.createdAt);
+  const fallbackExpiry = Number.isFinite(createdAtMs)
+    ? new Date(createdAtMs + ttlMs[input.approval.risk as keyof typeof riskRank]).toISOString()
+    : new Date(0).toISOString();
+  const expiresAt = input.approval.expiresAt ?? fallbackExpiry;
   if (!Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now()) {
     await expireApproval(input.approval.id);
     return { ok: false, reason: "APPROVAL_EXPIRED" };
