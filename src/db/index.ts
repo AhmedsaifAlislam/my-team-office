@@ -360,7 +360,9 @@ export async function updateTaskStatus(id: string, status: string) {
       .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
       .returning();
     if (!row) return null;
-    const eventType = row.status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+    const isDone = ['DONE', 'COMPLETED'].includes(String(row.status).toUpperCase());
+    const wasDone = ['DONE', 'COMPLETED'].includes(String(current.status).toUpperCase());
+    const eventType = isDone && !wasDone ? 'task_completed' : 'task_updated';
     await tx.insert(schema.runtimeEventsV2).values({
       id: `runtime-task-status-${id}-${now}`,
       eventType,
