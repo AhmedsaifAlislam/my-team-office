@@ -96,7 +96,7 @@ export async function claimNextAgentJob(workerId: string, leaseMs = 90_000): Pro
     updatedAt: now,
   }).where(and(
     eq(agentJobsV2.status, 'running'),
-    lt(agentJobsV2.leaseExpiresAt, now),
+    or(isNull(agentJobsV2.leaseExpiresAt), lt(agentJobsV2.leaseExpiresAt, now)),
     gte(agentJobsV2.attempts, agentJobsV2.maxAttempts),
   ));
 
