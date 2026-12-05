@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, isNull, ne } from 'drizzle-orm';
+import { and, desc, eq, gt, isNull, ne, or } from 'drizzle-orm';
 import { db } from '@/db';
 import { auditLogV2, memoriesV2, memoryRevisionsV2 } from '@/db/schema';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
@@ -76,6 +76,7 @@ export async function PATCH(
         eq(memoriesV2.contentHash, contentHash),
         eq(memoriesV2.visibility, 'private'),
         isNull(memoriesV2.deletedAt),
+        or(isNull(memoriesV2.expiresAt), gt(memoriesV2.expiresAt, new Date().toISOString())),
         ne(memoriesV2.id, id),
       )).limit(1);
       if (duplicate) return NextResponse.json({ ok: false, error: 'MEMORY_DUPLICATE', existingId: duplicate.id }, { status: 409 });
