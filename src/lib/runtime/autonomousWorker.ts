@@ -360,7 +360,9 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
   const eventType = job.eventType ?? 'unknown';
 
   if (eventType === 'schedule_tick') {
-    await enqueueAutonomousTick();
+    const occurredAt = typeof payload.occurredAt === 'string' ? new Date(payload.occurredAt).getTime() : Date.now();
+    const bucket = Number.isFinite(occurredAt) ? Math.floor(occurredAt / (4 * 60 * 1000)) : undefined;
+    await enqueueAutonomousTick(bucket);
   }
 
   if (eventType === 'task_created' || eventType === 'task_updated') {
@@ -410,8 +412,8 @@ async function processJob(job: AgentJobV2, workerId: string): Promise<void> {
   }
 }
 
-async function enqueueAutonomousTick(): Promise<AgentJobV2[]> {
-  const bucket = Math.floor(Date.now() / (4 * 60 * 1000));
+async function enqueueAutonomousTick(bucketOverride?: number): Promise<AgentJobV2[]> {
+  const bucket = bucketOverride ?? Math.floor(Date.now() / (4 * 60 * 1000));
   const jobs: AgentJobV2[] = [];
   const availableAgents = await db.select({ id: agents.id, roleCode: agents.roleCode }).from(agents);
   const availableIds = new Set(availableAgents.map((agent) => agent.id));
