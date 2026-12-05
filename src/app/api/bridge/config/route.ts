@@ -12,6 +12,9 @@ export const dynamic = "force-dynamic";
 export async function GET(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (auth.session!.userType !== 'owner' && auth.session!.userType !== 'system') {
+    return NextResponse.json({ ok: false, error: 'BRIDGE_CONFIG_OWNER_ONLY' }, { status: 403 });
+  }
 
   const token = await getBridgeToken();
   const extensionId = (await getSetting("elaraby_extension_id")) ?? "";
@@ -30,6 +33,9 @@ export async function GET(req: Request) {
 export async function POST(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
+  if (auth.session!.userType !== 'owner' && auth.session!.userType !== 'system') {
+    return NextResponse.json({ ok: false, error: 'BRIDGE_CONFIG_OWNER_ONLY' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json().catch(() => ({}))) as { elarabyExtensionId?: string };
