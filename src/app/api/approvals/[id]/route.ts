@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { decideApproval } from "@/db";
+import { decideApproval, getApprovalById } from "@/db";
 import { requireFreshPermission, Permission } from "@/lib/auth/permissions";
 import { hasSessionCapability } from "@/lib/governance/capabilities";
 
@@ -11,11 +11,22 @@ export async function POST(
 ) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
-  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'approvals/*'))) {
-    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  const { id } = await params;
+  const current = await getApprovalById(id);
+  if (!current) {
+    return NextResponse.json({ ok: false, error: "APPROVAL_NOT_FOUND" }, { status: 404 });
+  }
+  if (current.status !== "pending") {
+    return NextResponse.json({ ok: false, error: "APPROVAL_ALREADY_DECIDED" }, { status: 409 });
   }
 
-  const { id } = await params;
+  const approvalResource = current.orderId
+    ? `orders/${current.orderId}/approve`
+    : `approvals/${current.id}/approve`;
+  const approvalCapability = current.orderId ? "orders.approve" : "proposals.approve";
+  if (!(await hasSessionCapability(auth.session!, approvalCapability, approvalResource))) {
+    return NextResponse.json({ ok: false, error: "APPROVAL_CAPABILITY_NOT_GRANTED" }, { status: 403 });
+  }
   const body = (await req.json().catch(() => ({}))) as {
     decision?: string;
     note?: string | null;
