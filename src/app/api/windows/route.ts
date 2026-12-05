@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db, upsertWindow } from '@/db';
 import { windowsV2 } from '@/db/schema';
 import { eq } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 function nowIso(): string {
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
