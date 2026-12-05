@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { getCanonicalAgentId, type TeamMember } from '@/lib/team';
@@ -57,22 +57,74 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
   const [switcherOpen, setSwitcherOpen] = useState(false);
+  const drawerRef = useRef<HTMLElement | null>(null);
+  const previousFocusRef = useRef<HTMLElement | null>(null);
+  const onCloseRef = useRef(onClose);
+
+  useEffect(() => { onCloseRef.current = onClose; }, [onClose]);
 
   useEffect(() => {
     if (!mobileOpen) return;
-    const handleEscape = (event: KeyboardEvent) => { if (event.key === 'Escape') onClose?.(); };
-    const desktop = window.matchMedia('(min-width: 640px)');
-    const closeOnDesktop = () => { if (desktop.matches) onClose?.(); };
-    window.addEventListener('keydown', handleEscape);
-    desktop.addEventListener('change', closeOnDesktop);
-    return () => {
-      window.removeEventListener('keydown', handleEscape);
-      desktop.removeEventListener('change', closeOnDesktop);
+
+    previousFocusRef.current = document.activeElement instanceof HTMLElement
+      ? document.activeElement
+      : null;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const getFocusable = () => Array.from(
+      drawerRef.current?.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      ) ?? [],
+    ).filter((element) => element.getClientRects().length > 0);
+
+    getFocusable()[0]?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onCloseRef.current?.();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+
+      const focusable = getFocusable();
+      if (focusable.length === 0) {
+        event.preventDefault();
+        drawerRef.current?.focus();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      if (event.shiftKey && (active === first || !drawerRef.current?.contains(active))) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !drawerRef.current?.contains(active))) {
+        event.preventDefault();
+        first.focus();
+      }
     };
-  }, [mobileOpen, onClose]);
+
+    const desktop = window.matchMedia('(min-width: 640px)');
+    const closeOnDesktop = () => { if (desktop.matches) onCloseRef.current?.(); };
+    document.addEventListener('keydown', handleKeyDown);
+    desktop.addEventListener('change', closeOnDesktop);
+
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown);
+      desktop.removeEventListener('change', closeOnDesktop);
+      document.body.style.overflow = previousOverflow;
+      if (previousFocusRef.current?.isConnected) previousFocusRef.current.focus();
+      previousFocusRef.current = null;
+    };
+  }, [mobileOpen]);
 
   return (
     <aside
+      ref={drawerRef}
+      tabIndex={mobileOpen ? -1 : undefined}
       dir="rtl"
       className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
       role={mobileOpen ? 'dialog' : undefined}
