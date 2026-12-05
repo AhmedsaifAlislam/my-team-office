@@ -410,7 +410,14 @@ async function processJob(job: AgentJobV2, workerId: string): Promise<void> {
 async function enqueueAutonomousTick(): Promise<AgentJobV2[]> {
   const bucket = Math.floor(Date.now() / (4 * 60 * 1000));
   const jobs: AgentJobV2[] = [];
-  for (const agentId of STAFF_AGENT_IDS) {
+  const availableAgents = await db.select({ id: agents.id, roleCode: agents.roleCode }).from(agents);
+  const availableIds = new Set(availableAgents.map((agent) => agent.id));
+  const preferredIds = STAFF_AGENT_IDS.filter((agentId) => availableIds.has(agentId));
+  const roleBasedIds = availableAgents
+    .filter((agent) => ['ops_lead', 'elaraby_sys'].includes(agent.roleCode.toLowerCase()))
+    .map((agent) => agent.id);
+  const staffIds = preferredIds.length > 0 ? preferredIds : roleBasedIds.slice(0, 2);
+  for (const agentId of staffIds) {
     const job = await enqueueAgentJob({
       kind: 'autonomous_tick',
       agentId,
