@@ -4,6 +4,7 @@ import { db } from '@/db';
 import { agents, desks, activityEvents } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 const VALID_ZONES = ['desk', 'boardroom', 'cafeteria', 'lazy_room'] as const;
 const VALID_STATUSES = ['working', 'discussing', 'chilling', 'idle', 'offline', 'waiting'] as const;
