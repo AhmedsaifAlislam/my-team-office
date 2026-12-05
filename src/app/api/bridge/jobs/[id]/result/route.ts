@@ -3,6 +3,7 @@ import { completeBridgeJob, getBridgeJobById, getBridgeToken } from "@/db";
 import { handleInjectionResult, handleMaintenanceResult } from "@/lib/pipeline/process";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export const dynamic = "force-dynamic";
 
@@ -34,7 +35,10 @@ export async function POST(
   await completeBridgeJob(id, result, error);
 
   if (job.type === "erp_inject") {
-    await handleInjectionResult(id, result as Parameters<typeof handleInjectionResult>[1]);
+    const order = await handleInjectionResult(id, result as Parameters<typeof handleInjectionResult>[1]);
+    const orderId = order?.id ?? job.orderId ?? null;
+    const eventType = error || (result as { success?: boolean }).success === false ? 'order_failed' : 'order_injected';
+    await emitAutonomousEvent(eventType, { orderId, jobId: id, error }, `bridge-result:${id}`).catch((eventError) => console.error('[bridge] runtime event enqueue failed', eventError));
   } else if (job.type === "maintenance_analyze") {
     await handleMaintenanceResult(id, result as Parameters<typeof handleMaintenanceResult>[1]);
   }
