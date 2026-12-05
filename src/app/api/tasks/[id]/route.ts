@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, eq, or } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
