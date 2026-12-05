@@ -1,6 +1,6 @@
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, agentJobsV2, tasksV2, proposals, bridgeJobsV2, inboxItemsV2 } from '@/db/schema';
+import { agents, activityEvents, agentJobsV2, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, approvalsV2 } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
 import { clipText } from '@/lib/ai/guardrails';
 import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
@@ -511,6 +511,122 @@ export async function executeAutonomousTick(): Promise<AgentJobV2[]> {
   return enqueueAutonomousTick();
 }
 
+async function enqueueReconciledEvent(
+  eventType: string,
+  correlationId: string,
+  payload: Record<string, unknown>,
+  priority = 5,
+): Promise<void> {
+  try {
+    await enqueueAgentJob({
+      kind: 'event_handler',
+      eventType,
+      payload: { ...payload, occurredAt: new Date().toISOString(), correlationId },
+      idempotencyKey: `event:${eventType}:${correlationId}`,
+      priority,
+      maxAttempts: 4,
+    });
+  } catch (error) {
+    console.warn('[AutonomousWorker] Event outbox reconciliation deferred', eventType, correlationId, error);
+  }
+}
+
+/**
+ * Reconstructs event-handler jobs from durable business rows. This closes the
+ * crash window between committing a business mutation and enqueueing its event.
+ * Idempotency keys match EventBus.emit(), so already-enqueued events are reused.
+ */
+async function reconcileEventOutbox(): Promise<void> {
+  const inboxRows = await db.select({
+    id: inboxItemsV2.id,
+    source: inboxItemsV2.source,
+    attachments: inboxItemsV2.attachments,
+  }).from(inboxItemsV2)
+    .where(eq(inboxItemsV2.status, 'new'))
+    .orderBy(asc(inboxItemsV2.createdAt))
+    .limit(100);
+  for (const item of inboxRows) {
+    const attachments = parseJson<unknown[]>(item.attachments, []);
+    await enqueueReconciledEvent('inbox_item_new', `inbox:${item.id}`, {
+      inboxId: item.id,
+      source: item.source,
+      attachmentCount: attachments.length,
+    }, 2);
+  }
+
+  const approvals = await db.select({
+    id: approvalsV2.id,
+    status: approvalsV2.status,
+    decidedBy: approvalsV2.decidedBy,
+  }).from(approvalsV2)
+    .where(inArray(approvalsV2.status, ['approved', 'rejected']))
+    .orderBy(asc(approvalsV2.decidedAt))
+    .limit(100);
+  for (const approval of approvals) {
+    const decision = approval.status;
+    await enqueueReconciledEvent('approval_decided', `approval:${approval.id}:${decision}`, {
+      approvalId: approval.id,
+      decision,
+      decidedBy: approval.decidedBy,
+    }, 3);
+  }
+
+  const proposalRows = await db.select({
+    id: proposals.id,
+    title: proposals.title,
+    decisionStatus: proposals.decisionStatus,
+    saifNote: proposals.saifNote,
+  }).from(proposals).orderBy(asc(proposals.createdAt)).limit(200);
+  for (const proposal of proposalRows) {
+    await enqueueReconciledEvent('proposal_created', `proposal-created:${proposal.id}`, {
+      proposalId: proposal.id,
+      title: proposal.title,
+    }, 5);
+    if (proposal.decisionStatus !== 'pending_saif') {
+      await enqueueReconciledEvent('proposal_decided', `proposal:${proposal.id}:${proposal.decisionStatus}`, {
+        proposalId: proposal.id,
+        decisionStatus: proposal.decisionStatus,
+        action: proposal.decisionStatus === 'converted_to_task' ? 'convert_to_task' : undefined,
+        taskId: proposal.saifNote?.match(/\\((task-[^)]+)\\)/)?.[1] ?? null,
+      }, 4);
+    }
+  }
+
+  const bridgeRows = await db.select().from(bridgeJobsV2)
+    .where(and(
+      eq(bridgeJobsV2.type, 'erp_inject'),
+      inArray(bridgeJobsV2.status, ['pending', 'queued', 'completed', 'failed', 'error']),
+    ))
+    .orderBy(asc(bridgeJobsV2.createdAt))
+    .limit(200);
+  for (const job of bridgeRows) {
+    const payload = parseJson<Record<string, unknown>>(job.payload, {});
+    const result = parseJson<Record<string, unknown>>(job.result, {});
+    const orderId = typeof result.orderId === 'string'
+      ? result.orderId
+      : typeof payload.orderId === 'string' ? payload.orderId : null;
+
+    if (['pending', 'queued'].includes(job.status)) {
+      if (orderId) {
+        await enqueueReconciledEvent('order_injection_queued', `inject:${orderId}:${job.id}`, {
+          orderId,
+          jobId: job.id,
+          error: null,
+        }, 4);
+      }
+      continue;
+    }
+
+    const error = job.error;
+    const eventType = !error && result.success === true ? 'order_injected' : 'order_failed';
+    await enqueueReconciledEvent(eventType, `bridge-result:${job.id}`, {
+      orderId,
+      jobId: job.id,
+      error,
+    }, eventType === 'order_failed' ? 1 : 4);
+  }
+}
+
 async function reconcileAssignedTasks(): Promise<void> {
   const assigned = await db.select({
     id: tasksV2.id,
@@ -645,6 +761,7 @@ async function pumpQueueOnce(): Promise<void> {
     }, 30_000);
 
     if (Date.now() - lastReconcileAt > 30_000) {
+      await reconcileEventOutbox();
       await reconcileAssignedTasks();
       lastReconcileAt = Date.now();
     }
