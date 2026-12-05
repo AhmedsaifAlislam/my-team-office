@@ -288,7 +288,7 @@ export function DockedChatWindow({
         ) : (
           <>
             {messages.map((message, idx) => {
-              const isHuman = message.role === "user" || message.agentId === "saif-user";
+              const isHuman = message.role !== "assistant" && message.role !== "system";
               const isSystem = message.role === "system";
 
               if (isSystem) {
@@ -304,7 +304,7 @@ export function DockedChatWindow({
               // Check if previous message is from same sender for grouping
               const prevMsg = messages[idx - 1];
               const isSameSender = prevMsg && 
-                ((isHuman && (prevMsg.role === "user" || prevMsg.agentId === "saif-user")) ||
+                ((isHuman && prevMsg.role !== "assistant" && prevMsg.role !== "system") ||
                  (!isHuman && prevMsg.agentId === message.agentId));
 
               return (
