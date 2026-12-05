@@ -168,7 +168,7 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
       const after = await client.execute(`SELECT COUNT(*) AS c FROM \`${spec.target}\``);
       copied[spec.target] = Number(after.rows[0]?.c ?? 0) - Number(before.rows[0]?.c ?? 0);
     }
-  // Migrate the legacy workforce before desks because desks_v2 references agents_v2.
+    // Migrate the legacy workforce before desks because desks_v2 references agents_v2.
     if (existing.has('agents') && existing.has('agents_v2')) {
       const before = await client.execute("SELECT COUNT(*) AS c FROM agents_v2");
       await client.execute(`
