@@ -27,7 +27,8 @@ export async function authorizeBridgeJobAccess(
     if (!auth.authorized) return auth.response!;
     const session = auth.session!;
     if (session.userType === 'owner' || session.userType === 'system') {
-      const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
+      if (!agentId) return NextResponse.json({ ok: false, error: 'BRIDGE_CAPABILITY_FORBIDDEN' }, { status: 403 });
+  const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
       await hasSessionCapability(session, capability, `bridge.jobs/${jobType}`);
       return null;
     }
