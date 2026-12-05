@@ -11,6 +11,7 @@ import {
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export async function POST(
   req: Request,
@@ -43,11 +44,23 @@ export async function POST(
       return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
     }
 
-    const now = new Date().toISOString();
-    let activeDiscussionId = body.discussionId;
+    const session = auth.session!;
+    let actorAgentId: string | null = null;
+    let actorRole: 'user' | 'agent' | 'system' = 'user';
+    if (session.userType === 'agent') {
+      actorAgentId = await requireCanonicalAgentId(session.userId);
+      actorRole = 'agent';
+    } else if (session.userType === 'system') {
+      actorRole = 'system';
+    }
 
-    if (!activeDiscussionId) {
-      activeDiscussionId = `disc-direct-${agent.id}`;
+    const now = new Date().toISOString();
+    const activeDiscussionId = `disc-direct-${agent.id}`;
+    if (body.discussionId && body.discussionId !== activeDiscussionId) {
+      return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
+    }
+
+    if (!body.discussionId) {
       await db
         .insert(discussions)
         .values({
@@ -77,7 +90,8 @@ export async function POST(
     await db.insert(messages).values({
       id: userMessageId,
       discussionId: activeDiscussionId,
-      agentId: 'saif-user',
+      agentId: actorAgentId,
+      role: actorRole,
       replyToMessageId: null,
       phase: 'proposal',
       stance: 'proposal',
@@ -88,7 +102,7 @@ export async function POST(
 
     const conversation = [
       ...historyRows.slice(-8).map((m) => ({
-        role: m.agentId === 'saif-user' ? ('user' as const) : ('assistant' as const),
+        role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
         content: clipText(m.content, 1200),
       })),
       { role: 'user' as const, content: cleanText },
@@ -126,6 +140,7 @@ export async function POST(
       id: assistantMessageId,
       discussionId: activeDiscussionId,
       agentId: agent.id,
+      role: 'assistant',
       replyToMessageId: userMessageId,
       phase: 'proposal',
       stance: 'analysis',
@@ -156,8 +171,8 @@ export async function POST(
       human: {
         id: userMessageId,
         discussionId: activeDiscussionId,
-        agentId: 'saif-user',
-        role: 'user',
+        agentId: actorAgentId,
+        role: actorRole,
         content: cleanText,
         seq: 0,
         createdAt: now,
