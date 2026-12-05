@@ -6,6 +6,7 @@ import { generateId } from '@/lib/utils';
 import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -103,6 +104,9 @@ export async function POST(req: NextRequest) {
     }
 
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'tasks.write', 'tasks/*'))) {
+      return NextResponse.json({ ok: false, error: 'TASK_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const manager = canManageAllTasks(session);
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
