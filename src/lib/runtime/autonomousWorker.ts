@@ -1,6 +1,6 @@
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, agentJobsV2, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, approvalsV2 } from '@/db/schema';
+import { agents, activityEvents, agentJobsV2, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, approvalsV2, settingsV2 } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
 import { clipText } from '@/lib/ai/guardrails';
 import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
@@ -511,12 +511,33 @@ export async function executeAutonomousTick(): Promise<AgentJobV2[]> {
   return enqueueAutonomousTick();
 }
 
+type EventCursor = { timestamp: string; id: string };
+
+async function readEventCursor(key: string): Promise<EventCursor | null> {
+  const [setting] = await db.select().from(settingsV2).where(eq(settingsV2.key, key)).limit(1);
+  if (!setting) return null;
+  return parseJson<EventCursor | null>(setting.value, null);
+}
+
+async function writeEventCursor(key: string, cursor: EventCursor): Promise<void> {
+  await db.insert(settingsV2).values({ key, value: JSON.stringify(cursor) })
+    .onConflictDoUpdate({ target: settingsV2.key, set: { value: JSON.stringify(cursor) } });
+}
+
+function afterCursor(timeColumn: any, idColumn: any, cursor: EventCursor | null) {
+  if (!cursor) return undefined;
+  return or(
+    gt(timeColumn, cursor.timestamp),
+    and(eq(timeColumn, cursor.timestamp), gt(idColumn, cursor.id)),
+  );
+}
+
 async function enqueueReconciledEvent(
   eventType: string,
   correlationId: string,
   payload: Record<string, unknown>,
   priority = 5,
-): Promise<void> {
+): Promise<boolean> {
   try {
     await enqueueAgentJob({
       kind: 'event_handler',
@@ -526,79 +547,137 @@ async function enqueueReconciledEvent(
       priority,
       maxAttempts: 4,
     });
+    return true;
   } catch (error) {
     console.warn('[AutonomousWorker] Event outbox reconciliation deferred', eventType, correlationId, error);
+    return false;
   }
 }
 
 /**
- * Reconstructs event-handler jobs from durable business rows. This closes the
- * crash window between committing a business mutation and enqueueing its event.
- * Idempotency keys match EventBus.emit(), so already-enqueued events are reused.
+ * Reconstructs event-handler jobs from durable business rows. Per-source
+ * cursors page through the full history; a cursor advances only when every
+ * enqueue succeeds. EventBus and reconciliation share the same idempotency key.
  */
 async function reconcileEventOutbox(): Promise<void> {
+  const inboxCursorKey = 'runtime.event_cursor.inbox';
+  const inboxCursor = await readEventCursor(inboxCursorKey);
   const inboxRows = await db.select({
     id: inboxItemsV2.id,
     source: inboxItemsV2.source,
     attachments: inboxItemsV2.attachments,
+    createdAt: inboxItemsV2.createdAt,
   }).from(inboxItemsV2)
-    .where(eq(inboxItemsV2.status, 'new'))
-    .orderBy(asc(inboxItemsV2.createdAt))
+    .where(afterCursor(inboxItemsV2.createdAt, inboxItemsV2.id, inboxCursor))
+    .orderBy(asc(inboxItemsV2.createdAt), asc(inboxItemsV2.id))
     .limit(100);
+  let inboxOk = true;
   for (const item of inboxRows) {
     const attachments = parseJson<unknown[]>(item.attachments, []);
-    await enqueueReconciledEvent('inbox_item_new', `inbox:${item.id}`, {
+    const queued = await enqueueReconciledEvent('inbox_item_new', `inbox:${item.id}`, {
       inboxId: item.id,
       source: item.source,
       attachmentCount: attachments.length,
     }, 2);
+    inboxOk = inboxOk && queued;
+  }
+  if (inboxOk && inboxRows.length) {
+    const last = inboxRows[inboxRows.length - 1];
+    await writeEventCursor(inboxCursorKey, { timestamp: last.createdAt, id: last.id });
   }
 
+  const approvalCursorKey = 'runtime.event_cursor.approvals';
+  const approvalCursor = await readEventCursor(approvalCursorKey);
   const approvals = await db.select({
     id: approvalsV2.id,
     status: approvalsV2.status,
     decidedBy: approvalsV2.decidedBy,
+    decidedAt: approvalsV2.decidedAt,
   }).from(approvalsV2)
-    .where(inArray(approvalsV2.status, ['approved', 'rejected']))
-    .orderBy(asc(approvalsV2.decidedAt))
+    .where(and(
+      inArray(approvalsV2.status, ['approved', 'rejected']),
+      isNotNull(approvalsV2.decidedAt),
+      afterCursor(approvalsV2.decidedAt, approvalsV2.id, approvalCursor),
+    ))
+    .orderBy(asc(approvalsV2.decidedAt), asc(approvalsV2.id))
     .limit(100);
+  let approvalsOk = true;
   for (const approval of approvals) {
     const decision = approval.status;
-    await enqueueReconciledEvent('approval_decided', `approval:${approval.id}:${decision}`, {
+    const queued = await enqueueReconciledEvent('approval_decided', `approval:${approval.id}:${decision}`, {
       approvalId: approval.id,
       decision,
       decidedBy: approval.decidedBy,
     }, 3);
+    approvalsOk = approvalsOk && queued;
+  }
+  if (approvalsOk && approvals.length) {
+    const last = approvals[approvals.length - 1];
+    await writeEventCursor(approvalCursorKey, { timestamp: last.decidedAt!, id: last.id });
   }
 
+  const proposalCreateCursorKey = 'runtime.event_cursor.proposals_created';
+  const proposalCreateCursor = await readEventCursor(proposalCreateCursorKey);
   const proposalRows = await db.select({
     id: proposals.id,
     title: proposals.title,
-    decisionStatus: proposals.decisionStatus,
-    saifNote: proposals.saifNote,
-  }).from(proposals).orderBy(asc(proposals.createdAt)).limit(200);
+    createdAt: proposals.createdAt,
+  }).from(proposals)
+    .where(afterCursor(proposals.createdAt, proposals.id, proposalCreateCursor))
+    .orderBy(asc(proposals.createdAt), asc(proposals.id))
+    .limit(100);
+  let proposalCreateOk = true;
   for (const proposal of proposalRows) {
-    await enqueueReconciledEvent('proposal_created', `proposal-created:${proposal.id}`, {
+    const queued = await enqueueReconciledEvent('proposal_created', `proposal-created:${proposal.id}`, {
       proposalId: proposal.id,
       title: proposal.title,
     }, 5);
-    if (proposal.decisionStatus !== 'pending_saif') {
-      await enqueueReconciledEvent('proposal_decided', `proposal:${proposal.id}:${proposal.decisionStatus}`, {
-        proposalId: proposal.id,
-        decisionStatus: proposal.decisionStatus,
-        action: proposal.decisionStatus === 'converted_to_task' ? 'convert_to_task' : undefined,
-        taskId: proposal.saifNote?.match(/\((task-[^)]+)\)/)?.[1] ?? null,
-      }, 4);
-    }
+    proposalCreateOk = proposalCreateOk && queued;
+  }
+  if (proposalCreateOk && proposalRows.length) {
+    const last = proposalRows[proposalRows.length - 1];
+    await writeEventCursor(proposalCreateCursorKey, { timestamp: last.createdAt, id: last.id });
   }
 
+  const proposalDecisionCursorKey = 'runtime.event_cursor.proposals_decided';
+  const proposalDecisionCursor = await readEventCursor(proposalDecisionCursorKey);
+  const decidedProposals = await db.select({
+    id: proposals.id,
+    decisionStatus: proposals.decisionStatus,
+    saifNote: proposals.saifNote,
+    updatedAt: proposals.updatedAt,
+  }).from(proposals)
+    .where(and(
+      ne(proposals.decisionStatus, 'pending_saif'),
+      afterCursor(proposals.updatedAt, proposals.id, proposalDecisionCursor),
+    ))
+    .orderBy(asc(proposals.updatedAt), asc(proposals.id))
+    .limit(100);
+  let proposalDecisionOk = true;
+  for (const proposal of decidedProposals) {
+    const queued = await enqueueReconciledEvent('proposal_decided', `proposal:${proposal.id}:${proposal.decisionStatus}`, {
+      proposalId: proposal.id,
+      decisionStatus: proposal.decisionStatus,
+      action: proposal.decisionStatus === 'converted_to_task' ? 'convert_to_task' : undefined,
+      taskId: proposal.saifNote?.match(/\((task-[^)]+)\)/)?.[1] ?? null,
+    }, 4);
+    proposalDecisionOk = proposalDecisionOk && queued;
+  }
+  if (proposalDecisionOk && decidedProposals.length) {
+    const last = decidedProposals[decidedProposals.length - 1];
+    await writeEventCursor(proposalDecisionCursorKey, { timestamp: last.updatedAt, id: last.id });
+  }
+
+  const bridgeCursorKey = 'runtime.event_cursor.bridge_jobs';
+  const bridgeCursor = await readEventCursor(bridgeCursorKey);
   const bridgeRows = await db.select().from(bridgeJobsV2)
     .where(and(
       eq(bridgeJobsV2.type, 'erp_inject'),
-      inArray(bridgeJobsV2.status, ['pending', 'queued', 'done', 'failed', 'error']),
+      afterCursor(bridgeJobsV2.updatedAt, bridgeJobsV2.id, bridgeCursor),
     ))
-    .orderBy(asc(bridgeJobsV2.createdAt))
-    .limit(200);
+    .orderBy(asc(bridgeJobsV2.updatedAt), asc(bridgeJobsV2.id))
+    .limit(100);
+  let bridgeOk = true;
   for (const job of bridgeRows) {
     const payload = parseJson<Record<string, unknown>>(job.payload, {});
     const result = parseJson<Record<string, unknown>>(job.result, {});
@@ -606,24 +685,28 @@ async function reconcileEventOutbox(): Promise<void> {
       ? result.orderId
       : typeof payload.orderId === 'string' ? payload.orderId : null;
 
+    let queued = true;
     if (['pending', 'queued'].includes(job.status)) {
       if (orderId) {
-        await enqueueReconciledEvent('order_injection_queued', `inject:${orderId}:${job.id}`, {
+        queued = await enqueueReconciledEvent('order_injection_queued', `inject:${orderId}:${job.id}`, {
           orderId,
           jobId: job.id,
           error: null,
         }, 4);
       }
-      continue;
+    } else if (['done', 'failed', 'error'].includes(job.status)) {
+      const eventType = !job.error && result.success === true ? 'order_injected' : 'order_failed';
+      queued = await enqueueReconciledEvent(eventType, `bridge-result:${job.id}`, {
+        orderId,
+        jobId: job.id,
+        error: job.error,
+      }, eventType === 'order_failed' ? 1 : 4);
     }
-
-    const error = job.error;
-    const eventType = !error && result.success === true ? 'order_injected' : 'order_failed';
-    await enqueueReconciledEvent(eventType, `bridge-result:${job.id}`, {
-      orderId,
-      jobId: job.id,
-      error,
-    }, eventType === 'order_failed' ? 1 : 4);
+    bridgeOk = bridgeOk && queued;
+  }
+  if (bridgeOk && bridgeRows.length) {
+    const last = bridgeRows[bridgeRows.length - 1];
+    await writeEventCursor(bridgeCursorKey, { timestamp: last.updatedAt, id: last.id });
   }
 }
 
