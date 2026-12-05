@@ -20,11 +20,11 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "APPROVAL_ALREADY_DECIDED" }, { status: 409 });
   }
 
-  const approvalResource = current.orderId
-    ? `orders/${current.orderId}/approve`
-    : `approvals/${current.id}/approve`;
-  const approvalCapability = current.orderId ? "orders.approve" : "proposals.approve";
-  if (!(await hasSessionCapability(auth.session!, approvalCapability, approvalResource))) {
+  if (!current.orderId || !["order_review", "erp_injection"].includes(current.type)) {
+    return NextResponse.json({ ok: false, error: "UNSUPPORTED_APPROVAL_TARGET" }, { status: 403 });
+  }
+  const approvalResource = `orders/${current.orderId}/approve`;
+  if (!(await hasSessionCapability(auth.session!, "orders.approve", approvalResource))) {
     return NextResponse.json({ ok: false, error: "APPROVAL_CAPABILITY_NOT_GRANTED" }, { status: 403 });
   }
   const body = (await req.json().catch(() => ({}))) as {
