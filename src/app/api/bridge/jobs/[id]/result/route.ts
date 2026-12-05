@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from "next/server";
 import { completeBridgeJob, getBridgeJobById, getBridgeToken } from "@/db";
 import { handleInjectionResult, handleMaintenanceResult } from "@/lib/pipeline/process";
@@ -6,7 +7,7 @@ import { requireFreshPermission, requirePermission, Permission } from "@/lib/aut
 
 export const dynamic = "force-dynamic";
 
-export async function POST(
+async function postBridgeJobResult(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> },
 ) {
@@ -41,3 +42,4 @@ export async function POST(
 
   return NextResponse.json({ ok: true });
 }
+export const POST = withApiMetrics(postBridgeJobResult);
