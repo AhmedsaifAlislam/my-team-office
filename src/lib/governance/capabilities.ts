@@ -19,6 +19,7 @@ export const AGENT_CAPABILITIES = [
   'bridge.jobs.write',
   'inbox.write',
   'windows.manage',
+  'windows.read',
   'network.http',
   'filesystem.read',
   'filesystem.write',
