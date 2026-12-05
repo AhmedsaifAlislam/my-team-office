@@ -8,6 +8,12 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function toJsonText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+}
+
 export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
@@ -49,20 +55,34 @@ export async function PATCH(
     const body = await req.json().catch(() => ({})) as any;
 
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
-    const allowedFields = ['type', 'title', 'bounds', 'state', 'metadata'];
-
-    for (const field of allowedFields) {
-      if (body[field] !== undefined) {
-        patch[field] = body[field];
+    if (body.type !== undefined) {
+      if (typeof body.type !== 'string' || !body.type.trim()) {
+        return NextResponse.json({ ok: false, error: 'Invalid window type' }, { status: 400 });
       }
+      patch.type = body.type.trim();
     }
+    if (body.title !== undefined) {
+      if (body.title !== null && typeof body.title !== 'string') {
+        return NextResponse.json({ ok: false, error: 'Invalid window title' }, { status: 400 });
+      }
+      patch.title = body.title;
+    }
+    if (body.bounds !== undefined) patch.bounds = toJsonText(body.bounds);
+    if (body.state !== undefined) {
+      if (typeof body.state !== 'string' || !['open', 'minimized', 'closed'].includes(body.state)) {
+        return NextResponse.json({ ok: false, error: 'Invalid window state' }, { status: 400 });
+      }
+      patch.state = body.state;
+    }
+    if (body.metadata !== undefined) patch.metadata = toJsonText(body.metadata);
 
     const result = await db
       .update(windowsV2)
       .set(patch)
-      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)));
+      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))
+      .returning({ id: windowsV2.id });
 
-    if ((result as any).changes === 0) {
+    if (result.length === 0) {
       return NextResponse.json({ ok: false, error: 'Window not found' }, { status: 404 });
     }
 
@@ -94,9 +114,10 @@ export async function DELETE(
     const userId = auth.session?.agentId ?? 'owner';
     const result = await db
       .delete(windowsV2)
-      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)));
+      .where(and(eq(windowsV2.id, id), eq(windowsV2.userId, userId)))
+      .returning({ id: windowsV2.id });
 
-    if ((result as any).changes === 0) {
+    if (result.length === 0) {
       return NextResponse.json({ ok: false, error: 'Window not found' }, { status: 404 });
     }
 

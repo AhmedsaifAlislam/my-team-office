@@ -12,7 +12,7 @@ import { formatEventDateTime } from "@/lib/utils";
 interface DiscussionMessage {
   id: string;
   discussionId: string;
-  agentId: string;
+  agentId: string | null;
   role: string;
   content: string;
   seq: number;
@@ -73,7 +73,7 @@ export function DockedChatWindow({
         if (alive) {
           const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
             ...m,
-            role: m.agentId === 'saif-user' ? 'user' : 'assistant',
+            role: m.role === 'owner' ? 'user' : m.role,
           }));
           setMessages(msgs);
           setLoading(false);
@@ -101,7 +101,7 @@ export function DockedChatWindow({
           if (!data) return;
           setMessages((data.messages ?? []).map((message: DiscussionMessage) => ({
             ...message,
-            role: message.agentId === "saif-user" ? "user" : "assistant",
+            role: message.role === "owner" ? "user" : message.role,
           })));
         })
         .catch(() => undefined);
@@ -131,7 +131,7 @@ export function DockedChatWindow({
     const optimisticMessage: DiscussionMessage = {
       id: optimisticId,
       discussionId,
-      agentId: "saif-user",
+      agentId: null,
       role: "user",
       content: message,
       seq: 0,
@@ -165,9 +165,7 @@ export function DockedChatWindow({
 
         // Replace the optimistic user message with its persisted server version.
         setMessages((prev) => {
-          const confirmedHuman = result.human
-            ? { ...result.human, role: "user" }
-            : optimisticMessage;
+          const confirmedHuman = result.human ?? optimisticMessage;
           const withoutOptimistic = prev.map((item) =>
             item.id === optimisticId ? confirmedHuman : item
           );
@@ -288,7 +286,7 @@ export function DockedChatWindow({
         ) : (
           <>
             {messages.map((message, idx) => {
-              const isHuman = message.role === "user" || message.agentId === "saif-user";
+              const isHuman = message.role === "user" || message.role === "owner";
               const isSystem = message.role === "system";
 
               if (isSystem) {
@@ -304,7 +302,7 @@ export function DockedChatWindow({
               // Check if previous message is from same sender for grouping
               const prevMsg = messages[idx - 1];
               const isSameSender = prevMsg && 
-                ((isHuman && (prevMsg.role === "user" || prevMsg.agentId === "saif-user")) ||
+                ((isHuman && (prevMsg.role === "user" || prevMsg.role === "owner")) ||
                  (!isHuman && prevMsg.agentId === message.agentId));
 
               return (

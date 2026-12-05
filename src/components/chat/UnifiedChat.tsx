@@ -13,7 +13,7 @@ import { getCanonicalAgentId } from "@/lib/team";
 interface DiscussionMessage {
   id: string;
   discussionId: string;
-  agentId: string;
+  agentId: string | null;
   role: string;
   content: string;
   seq: number;
@@ -173,7 +173,7 @@ export function UnifiedChat({
           if (alive) {
             const msgs = (data.messages ?? []).map((m: DiscussionMessage) => ({
               ...m,
-              role: m.agentId === 'saif-user' ? 'user' : 'assistant',
+              role: m.role === 'owner' ? 'user' : m.role,
             }));
             setMessages(msgs);
             setDiscussions(prev => new Map(prev).set(activeDiscussionId, msgs));
@@ -203,7 +203,7 @@ export function UnifiedChat({
           if (!data) return;
           const nextMessages = (data.messages ?? []).map((message: DiscussionMessage) => ({
             ...message,
-            role: message.agentId === "saif-user" ? "user" : "assistant",
+            role: message.role === "owner" ? "user" : message.role,
           }));
           setMessages(nextMessages);
           setDiscussions((previous) => new Map(previous).set(activeDiscussionId, nextMessages));
@@ -302,7 +302,8 @@ export function UnifiedChat({
     }
   }
 
-  function agentFor(agentId: string): ChatAgent | undefined {
+  function agentFor(agentId: string | null): ChatAgent | undefined {
+    if (!agentId) return undefined;
     return agents.find((agent) => agent.id === agentId);
   }
 
@@ -521,7 +522,7 @@ export function UnifiedChat({
               <>
                 {filteredMessages.map((message, idx) => {
                   const agent = agentFor(message.agentId);
-                  const isHuman = message.role === "user" || message.agentId === "saif-user";
+                  const isHuman = message.role === "user" || message.role === "owner";
                   const isSystem = message.role === "system";
 
                   if (isSystem) {
@@ -537,7 +538,7 @@ export function UnifiedChat({
                   // Check if previous message is from same sender for grouping
                   const prevMsg = filteredMessages[idx - 1];
                   const isSameSender = prevMsg && 
-                    ((isHuman && (prevMsg.role === "user" || prevMsg.agentId === "saif-user")) ||
+                    ((isHuman && (prevMsg.role === "user" || prevMsg.role === "owner")) ||
                      (!isHuman && prevMsg.agentId === message.agentId));
 
                   return (

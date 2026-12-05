@@ -1,8 +1,9 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { discussionMessages, discussions, agents } from '@/db/schema';
-import { eq, desc, max } from 'drizzle-orm';
+import { eq, desc, max, and } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export async function POST(
   req: NextRequest,
@@ -13,8 +14,17 @@ export async function POST(
 
   try {
     const { id } = await params;
-    const body = await req.json();
-    const { content, agentId } = body as { content: string; agentId: string };
+    const body = await req.json().catch(() => ({})) as { content?: unknown };
+    const content = typeof body.content === 'string' ? body.content : '';
+    const session = auth.session!;
+    let agentId: string | null = null;
+    let role: 'user' | 'agent' | 'system' = 'user';
+    if (session.userType === 'agent') {
+      agentId = await requireCanonicalAgentId(session.userId);
+      role = 'agent';
+    } else if (session.userType === 'system') {
+      role = 'system';
+    }
 
     if (!content || !content.trim()) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 });
@@ -24,6 +34,20 @@ export async function POST(
     const discussion = await db.select().from(discussions).where(eq(discussions.id, id)).limit(1);
     if (!discussion.length) {
       return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
+    }
+
+    if (session.userType !== 'owner' && session.userType !== 'system') {
+      const isInitiator = discussion[0].initiatorId === agentId;
+      const [participation] = await db.select({ id: discussionMessages.id })
+        .from(discussionMessages)
+        .where(and(
+          eq(discussionMessages.discussionId, id),
+          eq(discussionMessages.agentId, agentId),
+        ))
+        .limit(1);
+      if (!isInitiator && !participation) {
+        return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+      }
     }
 
     // Get next sequence number
@@ -40,7 +64,7 @@ export async function POST(
       id: crypto.randomUUID(),
       discussionId: id,
       agentId,
-      role: agentId === 'owner' ? 'owner' : 'agent',
+      role,
       content: content.trim(),
       seq: nextSeq,
       phase: discPhase,
@@ -55,7 +79,7 @@ export async function POST(
 
     // Get agent info for response
     let agentInfo = null;
-    if (agentId !== 'owner') {
+    if (agentId) {
       const agent = await db.select({ name: agents.name, color: agents.color, roleCode: agents.roleCode })
         .from(agents)
         .where(eq(agents.id, agentId))

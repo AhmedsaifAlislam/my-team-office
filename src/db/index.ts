@@ -720,12 +720,12 @@ export async function createBridgeJob(type: string, payload: Record<string, unkn
 
 export async function claimBridgeJob(id: string) {
   const now = new Date().toISOString();
-  const result = await db
+  const claimed = await db
     .update(schema.bridgeJobsV2)
     .set({ status: 'claimed', updatedAt: now })
-    .where(and(eq(schema.bridgeJobsV2.id, id), eq(schema.bridgeJobsV2.status, 'pending')));
-  if ((result as any).changes === 0) return null;
-  return getBridgeJobById(id);
+    .where(and(eq(schema.bridgeJobsV2.id, id), eq(schema.bridgeJobsV2.status, 'pending')))
+    .returning();
+  return claimed[0] ?? null;
 }
 
 export async function completeBridgeJob(id: string, resultData: Record<string, unknown> | null, error?: string | null) {
@@ -796,13 +796,36 @@ export async function getWindowById(id: string, userId: string) {
 
 export async function upsertWindow(data: schema.NewWindowV2) {
   const now = new Date().toISOString();
-  await db
-    .insert(schema.windowsV2)
-    .values({ ...data, createdAt: now, updatedAt: now })
-    .onConflictDoUpdate({
-      target: [schema.windowsV2.id, schema.windowsV2.userId],
-      set: { ...data, updatedAt: now },
-    });
+  const existingById = await db
+    .select()
+    .from(schema.windowsV2)
+    .where(eq(schema.windowsV2.id, data.id))
+    .limit(1);
+
+  if (existingById[0]) {
+    // A window ID is globally unique. Never let an upsert transfer ownership.
+    if (existingById[0].userId !== data.userId) return null;
+
+    const { id, userId } = data;
+    const patch = {
+      type: data.type,
+      title: data.title,
+      bounds: data.bounds,
+      state: data.state,
+      metadata: data.metadata,
+    };
+    await db
+      .update(schema.windowsV2)
+      .set({ ...patch, updatedAt: now })
+      .where(and(eq(schema.windowsV2.id, id), eq(schema.windowsV2.userId, userId)));
+    return getWindowById(id, userId);
+  }
+
+  await db.insert(schema.windowsV2).values({
+    ...data,
+    createdAt: data.createdAt || now,
+    updatedAt: now,
+  });
   return getWindowById(data.id, data.userId);
 }
 
