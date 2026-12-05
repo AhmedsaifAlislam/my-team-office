@@ -5,6 +5,7 @@ export type AutonomousEventType =
   | 'task_created'
   | 'task_updated'
   | 'task_completed'
+  | 'order_injection_queued'
   | 'order_injected'
   | 'order_failed'
   | 'approval_decided'
