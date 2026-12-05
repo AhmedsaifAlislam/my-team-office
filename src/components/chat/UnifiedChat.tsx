@@ -215,6 +215,52 @@ export function UnifiedChat({
     return () => window.removeEventListener("agent-discussion-updated", syncMessages);
   }, [activeDiscussionId]);
 
+  // Poll the active persisted conversation so other sessions/devices converge without a local event.
+  useEffect(() => {
+    if (!activeDiscussionId) return;
+    let alive = true;
+    const refreshConversation = async () => {
+      try {
+        if (activeDiscussionId === "team") {
+          const data = await api.messages("team");
+          if (!alive) return;
+          const nextMessages = data.messages.map((message: Message) => ({
+            id: message.id,
+            discussionId: "team",
+            agentId: message.senderId ?? (message.senderType === "human" ? "saif-user" : null),
+            role: message.senderType === "human" ? "user" : message.senderType === "system" ? "system" : "assistant",
+            content: message.content,
+            seq: message.seq ?? 0,
+            createdAt: message.createdAt,
+            agentName: agents.find((agent) => agent.id === message.senderId)?.name,
+            agentColor: agents.find((agent) => agent.id === message.senderId)?.color,
+          }));
+          setMessages(nextMessages);
+          return;
+        }
+
+        const response = await fetch(`/api/discussions/${encodeURIComponent(activeDiscussionId)}`, { cache: "no-store" });
+        if (!response.ok) return;
+        const data = await response.json();
+        if (!alive) return;
+        const nextMessages = (data.messages ?? []).map((message: DiscussionMessage) => ({
+          ...message,
+          role: message.role === "owner" ? "user" : message.role,
+        }));
+        setMessages(nextMessages);
+        setDiscussions((previous) => new Map(previous).set(activeDiscussionId, nextMessages));
+      } catch {
+        // Keep the last known conversation visible during transient network failures.
+      }
+    };
+
+    const interval = window.setInterval(() => { void refreshConversation(); }, 10000);
+    return () => {
+      alive = false;
+      window.clearInterval(interval);
+    };
+  }, [activeDiscussionId, agents]);
+
   // Auto-scroll to bottom when messages change
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
