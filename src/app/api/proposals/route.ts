@@ -3,7 +3,8 @@ import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { proposals } from '@/db/schema';
 import crypto from 'node:crypto';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
+import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 export async function GET(req: Request) {
@@ -11,8 +12,19 @@ export async function GET(req: Request) {
   if (!auth.authorized) return auth.response!;
 
   try {
+    const session = auth.session!;
+    const manager = session.userType === 'owner' || session.userType === 'system' || sessionHasPermission(session, Permission.CAN_MANAGE_PROPOSALS);
     const rows = await db.select().from(proposals).orderBy(desc(proposals.createdAt));
-    return NextResponse.json({ ok: true, proposals: rows });
+    if (manager) return NextResponse.json({ ok: true, proposals: rows });
+    if (session.userType !== 'agent') return NextResponse.json({ ok: true, proposals: [] });
+    const agentId = await requireCanonicalAgentId(session.userId);
+    const visible = rows.filter((proposal) => {
+      try {
+        const ids = JSON.parse(proposal.proposedByAgentIds || '[]');
+        return Array.isArray(ids) && ids.includes(agentId);
+      } catch { return false; }
+    });
+    return NextResponse.json({ ok: true, proposals: visible });
   } catch (error) {
     return NextResponse.json(
       { ok: false, error: 'فشل جلب المقترحات', details: String(error) },
