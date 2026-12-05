@@ -875,33 +875,42 @@ function hashAuditEntry(entry: {
  */
 export async function appendAuditRecord(data: AuditInput) {
   const now = new Date().toISOString();
-  return db.transaction(async (tx) => {
-    const [head] = await tx.select({
-      chainSequence: schema.auditLogV2.chainSequence,
-      entryHash: schema.auditLogV2.entryHash,
-    })
-      .from(schema.auditLogV2)
-      .where(sql`${schema.auditLogV2.chainSequence} IS NOT NULL`)
-      .orderBy(desc(schema.auditLogV2.chainSequence))
-      .limit(1);
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      return await db.transaction(async (tx) => {
+        const [head] = await tx.select({
+          chainSequence: schema.auditLogV2.chainSequence,
+          entryHash: schema.auditLogV2.entryHash,
+        })
+          .from(schema.auditLogV2)
+          .where(sql`${schema.auditLogV2.chainSequence} IS NOT NULL`)
+          .orderBy(desc(schema.auditLogV2.chainSequence))
+          .limit(1);
 
-    const chainSequence = (head?.chainSequence ?? 0) + 1;
-    const previousHash = head?.entryHash ?? AUDIT_CHAIN_GENESIS;
-    const entry = {
-      ...data,
-      id: data.id ?? `aud_${crypto.randomUUID()}`,
-      actor: data.actor ?? null,
-      target: data.target ?? null,
-      details: data.details ?? null,
-      createdAt: now,
-      chainSequence,
-      previousHash,
-      entryHash: '',
-    };
-    entry.entryHash = hashAuditEntry(entry);
-    await tx.insert(schema.auditLogV2).values(entry);
-    return entry;
-  });
+        const chainSequence = (head?.chainSequence ?? 0) + 1;
+        const previousHash = head?.entryHash ?? AUDIT_CHAIN_GENESIS;
+        const entry = {
+          ...data,
+          id: data.id ?? `aud_${crypto.randomUUID()}`,
+          actor: data.actor ?? null,
+          target: data.target ?? null,
+          details: data.details ?? null,
+          createdAt: now,
+          chainSequence,
+          previousHash,
+          entryHash: '',
+        };
+        entry.entryHash = hashAuditEntry(entry);
+        await tx.insert(schema.auditLogV2).values(entry);
+        return entry;
+      });
+    } catch (error) {
+      const message = String(error);
+      const predecessorConflict = /UNIQUE constraint failed: audit_log_v2\.(previous_hash|chain_sequence)/i.test(message);
+      if (!predecessorConflict || attempt === 2) throw error;
+    }
+  }
+  throw new Error('AUDIT_CHAIN_APPEND_RETRY_EXHAUSTED');
 }
 
 export async function addAuditLog(data: AuditInput) {
