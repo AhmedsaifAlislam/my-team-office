@@ -137,7 +137,7 @@ The migration command also runs the legacy data-copy step. The example DATABASE_
 - [ ] Owner-only GET /api/governance/audit/verify returns valid for an intact chain.
 - [ ] Modify a chained record in a disposable DB; verifier returns 409 and identifies the first failed row.
 - [ ] Delete an interior chained row; verifier detects a sequence gap.
-- [ ] Attempt concurrent appends; unique predecessor constraint prevents a fork.
+- [ ] Attempt concurrent appends; bounded retry must produce a contiguous sequence with no fork or lost audit event.
 - [ ] Non-owners receive 403 and the endpoint never returns audit payloads.
 - [ ] Record the limitation: without external immutable head anchoring, privileged full-database replacement or tail truncation cannot be proven.
 
