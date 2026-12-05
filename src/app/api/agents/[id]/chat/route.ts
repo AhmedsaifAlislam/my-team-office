@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { eq, desc } from 'drizzle-orm';
+import { desc, eq, max } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, discussions, discussionMessages as messages, activityEvents } from '@/db/schema';
 import { generateForAgent } from '@/lib/ai/router';
@@ -10,6 +10,7 @@ import {
   isDegenerateReply,
   normalizeUserInput,
 } from '@/lib/ai/guardrails';
+import { generateId } from '@/lib/utils';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
@@ -21,28 +22,17 @@ export async function POST(
   if (!auth.authorized) return auth.response!;
 
   try {
-    const { id: agentId } = await context.params;
-    const body = (await req.json().catch(() => ({}))) as any;
-
-    const rawInput =
-      body.prompt ??
-      body.message ??
-      body.content ??
-      body.text ??
-      '';
-
-    // تنظيف وحد أعلى للرسالة حتى لا يغرق البرومبت بمحتوى ضخم.
+    const { id: requestedAgentId } = await context.params;
+    const body = await req.json().catch(() => ({})) as Record<string, unknown>;
+    const rawInput = body.prompt ?? body.message ?? body.content ?? body.text ?? '';
     const cleanText = normalizeUserInput(rawInput, 4000);
-
     if (!cleanText) {
       return NextResponse.json({ ok: false, error: 'نص الرسالة مطلوب' }, { status: 400 });
     }
 
-    const foundAgents = await db.select().from(agents).where(eq(agents.id, agentId));
-    const agent = foundAgents[0];
-    if (!agent) {
-      return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
-    }
+    const agentId = await requireCanonicalAgentId(requestedAgentId);
+    const [agent] = await db.select().from(agents).where(eq(agents.id, agentId)).limit(1);
+    if (!agent) return NextResponse.json({ ok: false, error: 'الموظف غير موجود' }, { status: 404 });
 
     const session = auth.session!;
     let actorAgentId: string | null = null;
@@ -54,18 +44,14 @@ export async function POST(
       actorRole = 'system';
     }
 
-    const now = new Date().toISOString();
     const activeDiscussionId = `disc-direct-${agent.id}`;
     if (body.discussionId && body.discussionId !== activeDiscussionId) {
       return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
 
-    const existingDiscussion = await db
-      .select()
-      .from(discussions)
-      .where(eq(discussions.id, activeDiscussionId))
-      .limit(1);
-
+    const existingDiscussion = await db.select().from(discussions)
+      .where(eq(discussions.id, activeDiscussionId)).limit(1);
+    const now = new Date().toISOString();
     if (!existingDiscussion[0]) {
       await db.insert(discussions).values({
         id: activeDiscussionId,
@@ -77,38 +63,72 @@ export async function POST(
         initiatorId: agent.id,
         createdAt: now,
         updatedAt: now,
-      });
+      }).onConflictDoNothing();
     } else if (existingDiscussion[0].initiatorId !== agent.id) {
       return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
 
-    // نجيب آخر 12 رسالة فقط (الأحدث أولاً ثم نعكسها) بدل تحميل السجل كله.
-    const recentRows = await db
-      .select()
-      .from(messages)
+    const clientMessageId = typeof body.clientMessageId === 'string' &&
+      /^[A-Za-z0-9_-]{8,128}$/.test(body.clientMessageId)
+      ? body.clientMessageId
+      : generateId('client');
+    const actorKey = session.userId.replace(/[^A-Za-z0-9_-]/g, '_').slice(0, 48);
+    const userMessageId = `direct-user-${actorKey}-${clientMessageId}`;
+    const assistantMessageId = `direct-agent-${actorKey}-${clientMessageId}`;
+
+    let [human] = await db.select().from(messages).where(eq(messages.id, userMessageId)).limit(1);
+    if (human && (human.content !== cleanText || human.agentId !== actorAgentId)) {
+      return NextResponse.json({ ok: false, error: 'IDEMPOTENCY_KEY_REUSED' }, { status: 409 });
+    }
+
+    let [existingAssistant] = await db.select().from(messages)
+      .where(eq(messages.id, assistantMessageId)).limit(1);
+    if (existingAssistant) {
+      return NextResponse.json({
+        ok: true,
+        discussionId: activeDiscussionId,
+        human,
+        agent: {
+          ...existingAssistant,
+          agentName: agent.name,
+          agentColor: agent.color,
+          agentRoleCode: agent.roleCode,
+        },
+        reply: existingAssistant.content,
+        duplicate: true,
+      });
+    }
+
+    const recentRows = await db.select().from(messages)
       .where(eq(messages.discussionId, activeDiscussionId))
       .orderBy(desc(messages.createdAt), desc(messages.id))
       .limit(12);
-    const historyRows = [...recentRows].reverse();
+    const historyRows = [...recentRows].reverse().filter((message) => message.id !== userMessageId);
 
-    const userMessageId = `msg-u-${Date.now()}`;
-    await db.insert(messages).values({
-      id: userMessageId,
-      discussionId: activeDiscussionId,
-      agentId: actorAgentId,
-      role: actorRole,
-      replyToMessageId: null,
-      phase: 'proposal',
-      stance: 'proposal',
-      content: cleanText,
-      risksFound: '[]',
-      createdAt: now,
-    });
+    if (!human) {
+      const seqResult = await db.select({ maxSeq: max(messages.seq) })
+        .from(messages).where(eq(messages.discussionId, activeDiscussionId));
+      const nextSeq = (seqResult[0]?.maxSeq ?? 0) + 1;
+      const [createdHuman] = await db.insert(messages).values({
+        id: userMessageId,
+        discussionId: activeDiscussionId,
+        agentId: actorAgentId,
+        role: actorRole,
+        replyToMessageId: null,
+        phase: 'proposal',
+        stance: 'proposal',
+        content: cleanText,
+        risksFound: '[]',
+        seq: nextSeq,
+        createdAt: now,
+      }).onConflictDoNothing().returning();
+      human = createdHuman ?? (await db.select().from(messages).where(eq(messages.id, userMessageId)).limit(1))[0];
+    }
 
     const conversation = [
-      ...historyRows.slice(-8).map((m) => ({
-        role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-        content: clipText(m.content, 1200),
+      ...historyRows.slice(-8).map((message) => ({
+        role: message.role === 'assistant' ? 'assistant' as const : 'user' as const,
+        content: clipText(message.content, 1200),
       })),
       { role: 'user' as const, content: cleanText },
     ];
@@ -118,7 +138,6 @@ export async function POST(
       aiReply = await generateForAgent(agent, conversation);
     } catch (error) {
       console.error('[chat:post] generation failed', error);
-      // حتى لو الموديل وقع أو الشبكة قطعت، المحادثة ما تتوقفش.
       aiReply = {
         content: buildFallbackReply(agent.name, 'offline'),
         modelUsed: 'fallback',
@@ -131,7 +150,6 @@ export async function POST(
     let replyContent = cleanReply(aiReply.content, { maxChars: 1600 });
     let degraded = Boolean(aiReply.degraded);
     let reason = aiReply.reason;
-
     if (isDegenerateReply(replyContent, cleanText)) {
       replyContent = buildFallbackReply(agent.name, 'weak');
       degraded = true;
@@ -139,9 +157,8 @@ export async function POST(
     }
 
     const replyTime = new Date().toISOString();
-    const assistantMessageId = `msg-a-${Date.now() + 1}`;
-
-    await db.insert(messages).values({
+    const assistantSeq = (human?.seq ?? 0) + 1;
+    const [createdAssistant] = await db.insert(messages).values({
       id: assistantMessageId,
       discussionId: activeDiscussionId,
       agentId: agent.id,
@@ -151,45 +168,41 @@ export async function POST(
       stance: 'analysis',
       content: replyContent,
       risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+      seq: assistantSeq,
       createdAt: replyTime,
-    });
+    }).onConflictDoNothing().returning();
 
-    await db.insert(activityEvents).values({
-      id: `evt-${Date.now() + 2}`,
-      agentId: agent.id,
-      eventType: 'message_posted',
-      zone: agent.zone,
-      summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
-      payloadJson: JSON.stringify({
-        discussionId: activeDiscussionId,
-        modelUsed: aiReply.modelUsed,
-        usedFallback: aiReply.usedFallback,
-        degraded,
-        reason: reason ?? null,
-      }),
-      createdAt: replyTime,
+    existingAssistant = createdAssistant ??
+      (await db.select().from(messages).where(eq(messages.id, assistantMessageId)).limit(1))[0];
+
+    await db.transaction(async (tx) => {
+      await tx.update(discussions).set({ updatedAt: replyTime }).where(eq(discussions.id, activeDiscussionId));
+      if (createdAssistant) {
+        await tx.insert(activityEvents).values({
+          id: generateId('evt'),
+          agentId: agent.id,
+          eventType: 'message_posted',
+          zone: agent.zone,
+          summary: `${agent.name} رد على رسالة مباشرة عبر ${aiReply.modelUsed}${aiReply.usedFallback ? ' (Fallback)' : ''}${degraded ? ' (Degraded)' : ''}`,
+          payloadJson: JSON.stringify({
+            discussionId: activeDiscussionId,
+            messageId: assistantMessageId,
+            modelUsed: aiReply.modelUsed,
+            usedFallback: aiReply.usedFallback,
+            degraded,
+            reason: reason ?? null,
+          }),
+          createdAt: replyTime,
+        });
+      }
     });
 
     return NextResponse.json({
       ok: true,
       discussionId: activeDiscussionId,
-      human: {
-        id: userMessageId,
-        discussionId: activeDiscussionId,
-        agentId: actorAgentId,
-        role: actorRole,
-        content: cleanText,
-        seq: 0,
-        createdAt: now,
-      },
+      human,
       agent: {
-        id: assistantMessageId,
-        discussionId: activeDiscussionId,
-        agentId: agent.id,
-        role: 'assistant',
-        content: replyContent,
-        seq: 0,
-        createdAt: replyTime,
+        ...existingAssistant,
         agentName: agent.name,
         agentColor: agent.color,
         agentRoleCode: agent.roleCode,
