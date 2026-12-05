@@ -13,6 +13,7 @@ import {
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { getAgentProjectIds, retrieveAgentMemories } from '@/lib/memory/service';
 
 export async function POST(
   req: Request,
@@ -109,7 +110,14 @@ export async function POST(
 
       let channelReply;
       try {
-        channelReply = await generateForAgent(agent, channelConversation);
+        let memoryContext = '';
+        try {
+          const projectIds = await getAgentProjectIds(agent.id);
+          memoryContext = (await retrieveAgentMemories({ agentId: agent.id, isOwner: false, projectIds }, cleanText)).context;
+        } catch (memoryError) {
+          console.warn('[chat:channel] memory retrieval degraded', memoryError);
+        }
+        channelReply = await generateForAgent({ ...agent, memoryContext }, channelConversation);
       } catch (error) {
         console.error('[chat:channel] generation failed', error);
         channelReply = {
@@ -240,7 +248,14 @@ export async function POST(
 
     let aiReply;
     try {
-      aiReply = await generateForAgent(agent, conversation);
+      let memoryContext = '';
+      try {
+        const projectIds = await getAgentProjectIds(agent.id);
+        memoryContext = (await retrieveAgentMemories({ agentId: agent.id, isOwner: false, projectIds }, cleanText)).context;
+      } catch (memoryError) {
+        console.warn('[chat] memory retrieval degraded', memoryError);
+      }
+      aiReply = await generateForAgent({ ...agent, memoryContext }, conversation);
     } catch (error) {
       console.error('[chat:post] generation failed', error);
       // حتى لو الموديل وقع أو الشبكة قطعت، المحادثة ما تتوقفش.
