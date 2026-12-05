@@ -98,6 +98,9 @@ export async function POST(req: NextRequest) {
     if (typeof body.title !== 'string' || !body.title.trim()) {
       return NextResponse.json({ ok: false, error: 'TITLE_REQUIRED' }, { status: 400 });
     }
+    if (body.title.trim().length > 180) {
+      return NextResponse.json({ ok: false, error: 'TITLE_TOO_LONG', maxLength: 180 }, { status: 400 });
+    }
 
     const session = auth.session!;
     const manager = canManageAllTasks(session);
@@ -120,6 +123,12 @@ export async function POST(req: NextRequest) {
       ? (assigneeId ? 'ASSIGNED' : 'INBOX')
       : normalizeTaskStatus(body.status);
     if (!status) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+    if (status !== 'INBOX' && status !== 'ASSIGNED') {
+      return NextResponse.json({ ok: false, error: 'TASK_MUST_START_IN_INBOX_OR_ASSIGNED' }, { status: 400 });
+    }
+    if (status === 'ASSIGNED' && !assigneeId) {
+      return NextResponse.json({ ok: false, error: 'ASSIGNEE_REQUIRED_FOR_ASSIGNED_TASK' }, { status: 400 });
+    }
     const priority = body.priority === undefined ? 'medium' : body.priority;
     if (!isTaskPriority(priority)) return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
 
