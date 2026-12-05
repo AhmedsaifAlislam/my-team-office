@@ -9,6 +9,7 @@
  */
 
 import type { AgentPermissions } from '@/lib/types';
+import { LEGACY_TO_CANONICAL, LEGACY_NAME_MAP } from './identity-maps';
 import {
   Permission,
   SYSTEM_AGENT_IDS,
@@ -55,14 +56,6 @@ export interface ResolvedIdentity {
   isOwner: boolean;
   source: 'database' | 'legacy-map' | 'system' | 'owner';
 }
-
-// Legacy ID to Canonical ID mapping
-const LEGACY_TO_CANONICAL: Record<string, string> = {
-  [LEGACY_AGENT_IDS.NOUR]: SYSTEM_AGENT_IDS.OPS,      // agent-nour → ops (نور)
-  [LEGACY_AGENT_IDS.KHALIFA]: SYSTEM_AGENT_IDS.SULTAN, // agent-khalifa → sultan (خليفة)
-  [LEGACY_AGENT_IDS.ZEIN]: 'agent-zein',               // May not exist in DB yet
-  [LEGACY_AGENT_IDS.MOMEN]: 'agent-momen',             // May not exist in DB yet
-};
 
 // Role code to AgentRole mapping
 const ROLE_CODE_TO_ROLE: Record<string, AgentRoleType> = {
@@ -302,14 +295,7 @@ export async function resolveAgentIdentity(inputId: string): Promise<ResolvedIde
   }
 
   // 3. Try name match in database (for legacy IDs that might not map directly)
-  const legacyNameMap: Record<string, string> = {
-    [LEGACY_AGENT_IDS.NOUR]: 'نور',
-    [LEGACY_AGENT_IDS.KHALIFA]: 'خليفة',
-    [LEGACY_AGENT_IDS.ZEIN]: 'زين',
-    [LEGACY_AGENT_IDS.MOMEN]: 'مؤمن',
-  };
-
-  const nameToSearch = legacyNameMap[trimmed] || trimmed;
+  const nameToSearch = LEGACY_NAME_MAP[trimmed] || trimmed;
   agent = await findAgentByName(nameToSearch);
   if (agent) {
     return {
