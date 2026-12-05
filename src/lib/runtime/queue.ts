@@ -58,6 +58,19 @@ export async function enqueueAgentJob(input: EnqueueAgentJobInput): Promise<Agen
   return existing;
 }
 
+export async function enqueueTaskExecution(task: { id: string; assigneeId: string | null; updatedAt: string }) {
+  if (!task.assigneeId) return null;
+  return enqueueAgentJob({
+    kind: 'task_execution',
+    agentId: task.assigneeId,
+    taskId: task.id,
+    payload: { taskId: task.id, assigneeId: task.assigneeId },
+    idempotencyKey: `task:${task.id}:assignment:${task.assigneeId}:${task.updatedAt}`,
+    priority: 3,
+    maxAttempts: 3,
+  });
+}
+
 export async function claimNextAgentJob(workerId: string, leaseMs = 90_000): Promise<AgentJobV2 | null> {
   const nowDate = new Date();
   const now = nowDate.toISOString();
@@ -171,6 +184,22 @@ export async function failAgentJob(jobId: string, workerId: string, error: unkno
   )).returning({ id: agentJobsV2.id });
 
   return updated.length ? (dead ? 'dead' : 'retry') : 'lost';
+}
+
+export async function cancelClaimedAgentJob(jobId: string, workerId: string, reason: string): Promise<boolean> {
+  const now = new Date().toISOString();
+  const updated = await db.update(agentJobsV2).set({
+    status: 'cancelled',
+    lastError: reason.slice(0, 1800),
+    lockedBy: null,
+    leaseExpiresAt: null,
+    updatedAt: now,
+  }).where(and(
+    eq(agentJobsV2.id, jobId),
+    eq(agentJobsV2.status, 'running'),
+    eq(agentJobsV2.lockedBy, workerId),
+  )).returning({ id: agentJobsV2.id });
+  return updated.length > 0;
 }
 
 export async function cancelAgentJob(jobId: string): Promise<boolean> {
