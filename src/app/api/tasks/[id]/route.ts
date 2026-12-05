@@ -101,7 +101,7 @@ export async function PATCH(
     }
 
     if (body.title !== undefined) {
-      if (!manager || typeof body.title !== 'string' || !body.title.trim()) {
+      if (!manager || typeof body.title !== 'string' || !body.title.trim() || body.title.trim().length > 180) {
         return NextResponse.json({ ok: false, error: 'INVALID_TITLE' }, { status: 400 });
       }
       patch.title = body.title.trim();
@@ -111,6 +111,10 @@ export async function PATCH(
       if (body[field] !== null && typeof body[field] !== 'string') {
         return NextResponse.json({ ok: false, error: `INVALID_${field.toUpperCase()}` }, { status: 400 });
       }
+      const maxLength = field === 'description' ? 10000 : field === 'project' ? 160 : field === 'evidence' ? 5000 : 2000;
+      if (typeof body[field] === 'string' && body[field].length > maxLength) {
+        return NextResponse.json({ ok: false, error: `${field.toUpperCase()}_TOO_LONG`, maxLength }, { status: 400 });
+      }
       patch[field] = typeof body[field] === 'string' ? body[field] : null;
     }
 
@@ -118,7 +122,7 @@ export async function PATCH(
       if (!manager || !isTaskPriority(body.priority)) {
         return NextResponse.json({ ok: false, error: 'INVALID_TASK_PRIORITY' }, { status: 400 });
       }
-      patch.priority = body.priority;
+      patch.priority = normalizeTaskPriority(body.priority);
     }
 
     if (body.dueAt !== undefined) {
