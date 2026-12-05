@@ -10,6 +10,7 @@ export const APP_ROUTES = [
   { label: 'المكتب', href: '/office', icon: '🏢' },
   { label: 'الإدارة', href: '/manager', icon: '🧭' },
   { label: 'الأداء والتقارير', href: '/analytics', icon: '📊' },
+  { label: 'التفويضات', href: '/capabilities', icon: '🔐' },
 ];
 
 export function getRouteInfo(pathname: string) {

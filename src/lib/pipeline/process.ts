@@ -27,6 +27,7 @@ import {
   type ParsedOrder,
 } from "./extract";
 import type { MaintenanceResult, Order, AttachmentRef } from "../types";
+import { consumeCapabilityGrant } from "@/lib/auth/capabilities";
 
 function safeJson(value: unknown): unknown {
   if (value == null) return null;
@@ -354,10 +355,25 @@ export async function processInboxItem(itemId: string): Promise<{
       let maintenanceResult: MaintenanceResult | null = null;
       const webhookResults: Array<{ attachment: AttachmentRef; result: MaintenanceResult | null; success: boolean }> = [];
 
+      let maintenanceCapabilityDenied = false;
       if (attachments.length > 0) {
         hasAttachments = true;
-        
-        // Send ALL images to Maintenance Assistant - let it choose the best
+        const canAnalyzeAttachments = await consumeCapabilityGrant({
+          agentId: SULTAN_AGENT_ID,
+          capability: "bridge.maintenance.analyze",
+          resource: `order:${order.id}`,
+          actor: `agent:${SULTAN_AGENT_ID}`,
+        });
+        if (!canAnalyzeAttachments) {
+          maintenanceCapabilityDenied = true;
+          await addAudit(`agent:${SULTAN_AGENT_ID}`, 'capability_denied', order.id, {
+            capability: 'bridge.maintenance.analyze',
+            resource: `order:${order.id}`,
+          });
+        }
+
+        // Send attachments only after consuming one order-scoped capability grant.
+        if (canAnalyzeAttachments) {
         for (const attachment of attachments) {
           let imageBase64: string | null = null;
           let imageMimeType = "image/jpeg";
@@ -425,6 +441,7 @@ export async function processInboxItem(itemId: string): Promise<{
             }
           }
         }
+        }
       }
 
       // Refresh order after webhook processing
@@ -478,7 +495,9 @@ export async function processInboxItem(itemId: string): Promise<{
         await updateOrder(order.id, { status: "needs_review" });
         await ensureReviewApproval(
           finalOrder,
-          "تم إنشاء مهمة تحليل صورة في تطبيق الصيانة — بانتظار النتيجة والمراجعة.",
+          maintenanceCapabilityDenied
+            ? "تم إيقاف الإرسال لخدمة الصيانة لعدم وجود تفويض capability صالح ومحدد لهذا الطلب."
+            : "تم إنشاء مهمة تحليل صورة في تطبيق الصيانة — بانتظار النتيجة والمراجعة.",
         );
       } else {
         // No attachments - use AI-based logic
@@ -629,7 +648,7 @@ export async function handleMaintenanceResult(
   return getOrder(order.id);
 }
 
-export async function createInjectionJob(orderId: string, actor = "human"): Promise<{
+export async function createInjectionJob(orderId: string, actor: string): Promise<{
   jobId?: string;
   error?: string;
 }> {
@@ -653,6 +672,31 @@ export async function createInjectionJob(orderId: string, actor = "human"): Prom
   if (!order.serial) return { error: "الرقم المسلسل مطلوب قبل الحقن" };
   if (!order.brand) return { error: "الماركة مطلوبة قبل الحقن" };
   if (!order.model) return { error: "الموديل مطلوب قبل الحقن" };
+
+  if (actor !== "human") {
+    const capabilityAgentId = actor === "system"
+      ? SULTAN_AGENT_ID
+      : actor.startsWith("agent:")
+        ? actor.slice("agent:".length)
+        : "";
+    const granted = capabilityAgentId
+      ? await consumeCapabilityGrant({
+          agentId: capabilityAgentId,
+          capability: "bridge.erp.inject",
+          resource: `order:${orderId}`,
+          actor,
+        })
+      : false;
+    if (!granted) {
+      await updateOrder(order.id, { status: "needs_review" });
+      await ensureReviewApproval(order, "تم إيقاف الحقن الآلي لعدم وجود تفويض capability صالح ومحدد لهذا الطلب.");
+      await addAudit(actor, "capability_denied", order.id, {
+        capability: "bridge.erp.inject",
+        resource: `order:${orderId}`,
+      });
+      return { error: "CAPABILITY_GRANT_REQUIRED" };
+    }
+  }
 
   const payload = buildErpPayload(order);
   const job = await createBridgeJob("erp_inject", payload);
