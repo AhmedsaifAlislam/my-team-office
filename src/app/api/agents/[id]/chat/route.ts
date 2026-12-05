@@ -60,21 +60,26 @@ export async function POST(
       return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
 
-    if (!body.discussionId) {
-      await db
-        .insert(discussions)
-        .values({
-          id: activeDiscussionId,
-          topic: `مباشر مع ${agent.name} (${agent.roleTitle})`,
-          contextSource: 'saif_prompt',
-          locationZone: agent.zone,
-          status: 'open',
-          currentPhase: 'proposal',
-          initiatorId: agent.id,
-          createdAt: now,
-          updatedAt: now,
-        })
-        .onConflictDoNothing();
+    const existingDiscussion = await db
+      .select()
+      .from(discussions)
+      .where(eq(discussions.id, activeDiscussionId))
+      .limit(1);
+
+    if (!existingDiscussion[0]) {
+      await db.insert(discussions).values({
+        id: activeDiscussionId,
+        topic: `مباشر مع ${agent.name} (${agent.roleTitle})`,
+        contextSource: 'saif_prompt',
+        locationZone: agent.zone,
+        status: 'open',
+        currentPhase: 'proposal',
+        initiatorId: agent.id,
+        createdAt: now,
+        updatedAt: now,
+      });
+    } else if (existingDiscussion[0].initiatorId !== agent.id) {
+      return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
 
     // نجيب آخر 12 رسالة فقط (الأحدث أولاً ثم نعكسها) بدل تحميل السجل كله.
