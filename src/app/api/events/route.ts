@@ -1,7 +1,5 @@
 import { NextResponse } from 'next/server';
-import { desc, eq } from 'drizzle-orm';
-import { db } from '@/db';
-import { activityEvents } from '@/db/schema';
+import { listActivityEvents } from '@/db';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 
 export async function GET(req: Request) {
@@ -11,13 +9,8 @@ export async function GET(req: Request) {
   try {
     const url = new URL(req.url);
     const agentId = url.searchParams.get('agentId');
-    const limit = parseInt(url.searchParams.get('limit') || '100');
-
-    const baseQuery = db.select().from(activityEvents).orderBy(desc(activityEvents.createdAt)).limit(limit);
-
-    const rows = agentId
-      ? await baseQuery.where(eq(activityEvents.agentId, agentId))
-      : await baseQuery;
+    const limit = Number(url.searchParams.get('limit') || '100');
+    const rows = await listActivityEvents(agentId, limit);
 
     return NextResponse.json({ events: rows });
   } catch (error) {
