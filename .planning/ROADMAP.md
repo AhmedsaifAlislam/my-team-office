@@ -213,17 +213,26 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Support approved SOPs, lessons learned, and structured operational knowledge.
 
 **Existing architecture assets to reconcile**
-- Current memory schema and APIs.
-- `context-retrieval.ts` and `shared-memory.ts`.
-- Architecture blueprint requirements for hybrid search, incremental embedding updates, and access-controlled cross-session sharing.
+- The standalone context-retrieval.ts and shared-memory.ts prototypes depend on Supabase/Postgres/pgvector and are not part of the active SQLite/libSQL runtime.
+- The current implementation deliberately uses bounded local keyword retrieval until deployment vector capabilities and credentials are confirmed.
+- Team-shared and project-scoped memory remain separate future scopes; this batch persists private per-agent memories only.
+
+**Implemented in this batch**
+- Migration 0009_memory_governance.sql adds source/sourceRef, private visibility, tags, content hash, expiry, soft-delete, updatedAt, and memory_revisions_v2.
+- Add scoped POST/PATCH/DELETE/detail APIs; agent sessions can only access their own memory, while owner/system can select another agent.
+- Add importance validation, content/tag bounds, source references, expiry handling, duplicate detection for active unexpired content, audit-log writes, revision snapshots, and soft deletion.
+- Filter deleted/expired memories from normal reads and retrieval; update lastAccessedAt when memories are selected.
+- Add bounded retrieval (80 candidates, max 8 results) using keyword overlap, importance, and recency; include source metadata in context.
+- Integrate private memory into direct chat, group discussions, and autonomous ticks. Retrieved memory is explicitly treated as untrusted reference data, not instructions.
+- Add the /memories workspace for creating, correcting, reviewing, and hiding private memories.
 
 **Acceptance evidence (deferred)**
 - Retrieval is scoped, relevant, attributable, and permission-aware.
-- Corrections update future behavior without silently rewriting historical evidence.
+- Corrections create revision history; soft deletion removes memories from future retrieval without destroying the audit trail.
 - Memory failures degrade safely and do not block basic chat/task operations.
+- Shared/team/project memory, semantic/vector retrieval, and conflict-resolution UI are not claimed complete.
 
-**Current status:** `IMPLEMENTED` (API enforces per-agent private memory reads; retrieval quality, shared scopes, provenance, and lifecycle governance remain outstanding; validation deferred).
-
+**Current status:** IMPLEMENTED (private memory CRUD, provenance, revisions, expiry, soft deletion, deduplication checks, bounded retrieval, and chat/autonomous integration implemented; shared scopes and semantic retrieval remain deferred; validation deferred).
 ---
 
 ### Stage 7 — Runtime, orchestration, and execution engine
@@ -382,6 +391,10 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |\n| F-037 | Team chat posted through the direct-agent endpoint and could place team messages in a private thread | 5 | Team sends now use the canonical channel-message endpoint and persist to the team channel |\n| F-038 | Agent sessions with discussion permission could write into another agent's direct conversation | 5, 8 | Direct-chat writes now require the authenticated agent to match the target agent |\n| F-039 | Channel/discussion history lacked stable sequence allocation and consistent cross-session refresh | 5 | Added channel sequence migration, transactional message sequencing, chronological reads, and bounded refresh polling |
+| F-040 | Memory API was read-only and the schema lacked provenance, expiry, revision, and deletion semantics | 6 | Added memory governance migration, scoped CRUD, audit records, revision snapshots, expiry, and soft deletion |
+| F-041 | Standalone Supabase/pgvector retrieval prototypes were not integrated with the active libSQL runtime | 6 | Added bounded local keyword retrieval; vector/hybrid retrieval remains deferred until deployment capabilities are verified |
+| F-042 | Retrieved memory content could be interpreted as executable prompt instructions | 6, 8 | Memory context is labeled untrusted reference data in direct chat, group discussions, and autonomous ticks |
+| F-043 | Memory duplicates and expired/deleted records could pollute future retrieval | 6 | Added active-content deduplication checks and filters for expiry/soft deletion |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
