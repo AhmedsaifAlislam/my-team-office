@@ -236,14 +236,14 @@ export async function listActivityEvents(agentId?: string | null, limit = 50) {
       .select()
       .from(schema.activityEvents)
       .where(eq(schema.activityEvents.agentId, normalizedAgentId))
-      .orderBy(desc(schema.activityEvents.createdAt))
+      .orderBy(desc(schema.activityEvents.createdAt), desc(schema.activityEvents.id))
       .limit(safeLimit);
   }
 
   return db
     .select()
     .from(schema.activityEvents)
-    .orderBy(desc(schema.activityEvents.createdAt))
+    .orderBy(desc(schema.activityEvents.createdAt), desc(schema.activityEvents.id))
     .limit(safeLimit);
 }
 
