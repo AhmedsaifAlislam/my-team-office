@@ -92,6 +92,13 @@
       "when": 1796601000000,
       "tag": "0012_capability_grants",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "6",
+      "when": 1796601100000,
+      "tag": "0013_request_metrics",
+      "breakpoints": true
     }
   ]
 }
