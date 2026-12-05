@@ -8,6 +8,12 @@ function nowIso(): string {
   return new Date().toISOString();
 }
 
+function toJsonText(value: unknown): string | null {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') return value;
+  return JSON.stringify(value);
+}
+
 export async function GET(req: NextRequest) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
@@ -45,9 +51,9 @@ export async function POST(req: NextRequest) {
       userId,
       type: body.type.trim(),
       title: typeof body.title === 'string' ? body.title : null,
-      bounds: typeof body.bounds === 'string' ? body.bounds : null,
+      bounds: toJsonText(body.bounds),
       state: typeof body.state === 'string' ? body.state : 'open',
-      metadata: typeof body.metadata === 'string' ? body.metadata : null,
+      metadata: toJsonText(body.metadata),
       createdAt: now,
       updatedAt: now,
     };
