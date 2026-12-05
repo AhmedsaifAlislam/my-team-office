@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import { Button, Card, CardContent, CardHeader, CardTitle, Badge } from '@/components/ui/DesignSystem';
 
 type TaskStatus = 'INBOX' | 'ASSIGNED' | 'IN_PROGRESS' | 'BLOCKED' | 'REVIEW' | 'DONE' | 'ARCHIVED' | 'CANCELLED';
@@ -114,7 +114,7 @@ export default function TasksPage() {
 
   const agentName = (id: string | null) => agents.find((agent) => agent.id === id)?.name ?? (id ? 'موظف غير معروف' : 'غير مُسندة');
 
-  const createTask = async (event: React.FormEvent) => {
+  const createTask = async (event: FormEvent) => {
     event.preventDefault();
     if (!title.trim() || saving) return;
     setSaving(true);
@@ -273,8 +273,29 @@ export default function TasksPage() {
                   <span>المسؤول: <strong className="text-fg-secondary">{agentName(task.assigneeId)}</strong></span>
                   <span>الاستحقاق: <strong className="text-fg-secondary">{task.dueAt ? new Date(task.dueAt).toLocaleDateString('ar-EG') : 'غير محدد'}</strong></span>
                 </div>
-                {task.evidence && <p className="rounded-lg bg-bg-tertiary p-2 text-xs text-fg-secondary">الدليل: {task.evidence}</p>}
-                {task.nextAction && <p className="rounded-lg bg-bg-tertiary p-2 text-xs text-fg-secondary">الخطوة التالية: {task.nextAction}</p>}
+                <form
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = new FormData(event.currentTarget);
+                    void patchTask(task.id, {
+                      evidence: String(form.get('evidence') ?? '').trim() || null,
+                      nextAction: String(form.get('nextAction') ?? '').trim() || null,
+                    });
+                  }}
+                  className="grid grid-cols-1 gap-2 rounded-lg bg-bg-tertiary p-3 sm:grid-cols-2"
+                >
+                  <label className="space-y-1 text-[11px] text-fg-tertiary">
+                    الدليل / المخرج
+                    <input name="evidence" defaultValue={task.evidence ?? ''} className="input w-full" placeholder="رابط أو وصف النتيجة" />
+                  </label>
+                  <label className="space-y-1 text-[11px] text-fg-tertiary">
+                    الخطوة التالية
+                    <input name="nextAction" defaultValue={task.nextAction ?? ''} className="input w-full" placeholder="ما الإجراء القادم؟" />
+                  </label>
+                  <div className="sm:col-span-2">
+                    <Button type="submit" size="xs" variant="secondary">حفظ التقدم</Button>
+                  </div>
+                </form>
                 <div className="flex flex-wrap items-center gap-2 border-t border-border-primary pt-3">
                   <label className="flex min-w-[150px] flex-1 items-center gap-2 text-[11px] text-fg-tertiary">
                     الحالة
