@@ -18,3 +18,12 @@ export const LEGACY_NAME_MAP: Record<string, string> = {
 export function canonicalAgentId(inputId: string): string {
   return LEGACY_TO_CANONICAL[inputId] ?? inputId;
 }
+
+/** Hide legacy alias rows when their canonical agent row is present. */
+export function filterCanonicalAgentRows<T extends { id: string }>(rows: T[]): T[] {
+  const ids = new Set(rows.map((row) => row.id));
+  return rows.filter((row) => {
+    const canonicalId = LEGACY_TO_CANONICAL[row.id];
+    return !canonicalId || !ids.has(canonicalId);
+  });
+}
