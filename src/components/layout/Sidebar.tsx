@@ -52,6 +52,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
 
   const handleOpenChat = (agentId: string) => {
     window.dispatchEvent(new CustomEvent('open-chat-dock', { detail: { agentId } }));
+    onClose?.();
   };
   const pathname = usePathname();
   const [compact, setCompact] = useState(false);
@@ -62,8 +63,14 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
     const handleEscape = (event: KeyboardEvent) => {
       if (event.key === 'Escape') onClose?.();
     };
+    const desktop = window.matchMedia('(min-width: 640px)');
+    const closeOnDesktop = () => { if (desktop.matches) onClose?.(); };
     window.addEventListener('keydown', handleEscape);
-    return () => window.removeEventListener('keydown', handleEscape);
+    desktop.addEventListener('change', closeOnDesktop);
+    return () => {
+      window.removeEventListener('keydown', handleEscape);
+      desktop.removeEventListener('change', closeOnDesktop);
+    };
   }, [mobileOpen, onClose]);
 
   return (
