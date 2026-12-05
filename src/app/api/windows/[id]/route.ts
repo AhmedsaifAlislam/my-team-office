@@ -32,7 +32,7 @@ export async function GET(
   try {
     const { id } = await context.params;
     if (!(await hasSessionCapability(auth.session!, 'windows.read', `windows/${id}`))) {
-      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+      return NextResponse.json({ ok: false, error: 'WINDOW_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
     }
     const userId = await resolveWindowUserId(auth.session!);
     const window = await db
