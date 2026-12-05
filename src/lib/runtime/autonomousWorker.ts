@@ -419,7 +419,7 @@ async function enqueueAutonomousTick(bucketOverride?: number): Promise<AgentJobV
   const availableIds = new Set(availableAgents.map((agent) => agent.id));
   const preferredIds = STAFF_AGENT_IDS.filter((agentId) => availableIds.has(agentId));
   const roleBasedIds = availableAgents
-    .filter((agent) => ['ops_lead', 'elaraby_sys'].includes(agent.roleCode.toLowerCase()))
+    .filter((agent) => ['ops_lead', 'elaraby_sys'].includes((agent.roleCode ?? '').toLowerCase()))
     .map((agent) => agent.id);
   const staffIds = [...preferredIds, ...roleBasedIds.filter((id) => !preferredIds.includes(id))].slice(0, 2);
   for (const agentId of staffIds) {
