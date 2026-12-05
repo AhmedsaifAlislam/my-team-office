@@ -12,6 +12,7 @@ export const approvalsV2 = sqliteTable('approvals_v2', {
   decidedAt: text('decided_at'),
   note: text('note'),
   createdAt: text('created_at').notNull(),
+  expiresAt: text('expires_at'),
 }, (table) => ({
   statusIdx: index('idx_approvals_status').on(table.status, table.createdAt),
   orderIdx: index('idx_approvals_order').on(table.orderId),
