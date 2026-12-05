@@ -9,24 +9,25 @@ export async function GET(req: NextRequest) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
-  const session = auth.session!;
-  const isManager = session.userType === 'owner' || session.userType === 'system' || sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
-  const requestedAgentId = req.nextUrl.searchParams.get("agentId");
-  let agentId = requestedAgentId;
-  if (!isManager) {
-    if (session.userType !== 'agent') return NextResponse.json({ ok: false, error: 'ACTIVITY_SCOPE_FORBIDDEN' }, { status: 403 });
-    const ownAgentId = await requireCanonicalAgentId(session.userId);
-    if (requestedAgentId && await requireCanonicalAgentId(requestedAgentId) !== ownAgentId) {
-      return NextResponse.json({ ok: false, error: 'ACTIVITY_SCOPE_FORBIDDEN' }, { status: 403 });
-    }
-    agentId = ownAgentId;
-  } else if (requestedAgentId) {
-    agentId = await requireCanonicalAgentId(requestedAgentId);
-  }
+  let agentId: string | null = null;
+
   const limitParam = Number(req.nextUrl.searchParams.get("limit") ?? "25");
   const limit = Number.isFinite(limitParam) ? Math.min(Math.max(limitParam, 1), 100) : 25;
 
   try {
+    const session = auth.session!;
+    const isManager = session.userType === 'owner' || session.userType === 'system' || sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
+    const requestedAgentId = req.nextUrl.searchParams.get("agentId");
+    if (!isManager) {
+      if (session.userType !== 'agent') return NextResponse.json({ ok: false, error: 'ACTIVITY_SCOPE_FORBIDDEN' }, { status: 403 });
+      const ownAgentId = await requireCanonicalAgentId(session.userId);
+      if (requestedAgentId && await requireCanonicalAgentId(requestedAgentId) !== ownAgentId) {
+        return NextResponse.json({ ok: false, error: 'ACTIVITY_SCOPE_FORBIDDEN' }, { status: 403 });
+      }
+      agentId = ownAgentId;
+    } else if (requestedAgentId) {
+      agentId = await requireCanonicalAgentId(requestedAgentId);
+    }
     const events = await db
       .select()
       .from(activityEvents)
