@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import { eq, desc, asc, and, or, sql, max, isNull, gt } from 'drizzle-orm';
 import crypto from 'node:crypto';
+import { filterCanonicalAgentRows } from '@/lib/auth/identity-maps';
 import type {
   MaintenanceResult,
   Order as OrderShape,
@@ -35,7 +36,8 @@ if (process.env.NODE_ENV !== 'production') {
 // ============================================
 
 export async function getAllAgents() {
-  return db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt));
+  const rows = await db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt));
+  return filterCanonicalAgentRows(rows);
 }
 
 export async function getAgentById(id: string) {
@@ -898,7 +900,7 @@ export async function completeBridgeJob(id: string, resultData: Record<string, u
 
 export async function getState() {
   const [agents, channels, orders, approvals, inbox, tasks, bridgeJobs, stats] = await Promise.all([
-    db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt)),
+    getAllAgents(),
     db.select().from(schema.channelsV2).orderBy(asc(schema.channelsV2.createdAt)),
     db.select().from(schema.ordersV2).orderBy(desc(schema.ordersV2.createdAt)).limit(80),
     db.select().from(schema.approvalsV2).orderBy(desc(schema.approvalsV2.createdAt)).limit(100),
