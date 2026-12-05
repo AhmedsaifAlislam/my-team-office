@@ -3,6 +3,7 @@ import { agents } from './agents';
 
 export const discussions = sqliteTable('discussions_v2', {
   id: text('id').primaryKey(),
+  title: text('title'),
   topic: text('topic').notNull(),
   contextSource: text('context_source').notNull(),
   locationZone: text('location_zone').notNull().default('boardroom'),
