@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from "next/server";
 import { db, getChannelById, getMessagesByChannel } from "@/db";
 import { activityEvents, channelsV2, messagesV2 } from "@/db/schema";
@@ -9,7 +10,7 @@ import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
-export async function GET(req: NextRequest) {
+async function gETHandler(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
@@ -65,7 +66,7 @@ export async function GET(req: NextRequest) {
   }
 }
 
-export async function POST(req: NextRequest) {
+async function pOSTHandler(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
 
@@ -163,3 +164,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'Unable to send channel message' }, { status: 500 });
   }
 }
+
+
+export const GET = withApiMetrics(gETHandler);
+export const POST = withApiMetrics(pOSTHandler);

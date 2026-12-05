@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextResponse } from 'next/server';
 import { asc, ne } from 'drizzle-orm';
 import { db } from '@/db';
@@ -6,7 +7,7 @@ import { agents, desks, activityEvents } from '@/db/schema';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 
-export async function GET(req: Request) {
+async function gETHandler(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
@@ -31,7 +32,7 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function pOSTHandler(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
   if (!(await hasSessionCapability(auth.session!, 'agents.manage', 'agents/*'))) {
@@ -127,3 +128,6 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export const GET = withApiMetrics(gETHandler);
+export const POST = withApiMetrics(pOSTHandler);

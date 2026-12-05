@@ -648,13 +648,47 @@ export async function getApprovalById(id: string) {
   return result[0] ?? null;
 }
 
+const APPROVAL_RISK_RANK: Record<string, number> = { low: 0, medium: 1, high: 2, critical: 3 };
+const APPROVAL_MINIMUM_RISK: Record<string, string> = { order_review: 'medium', erp_injection: 'high' };
+
+const APPROVAL_TTL_MS: Record<string, number> = {
+  low: 7 * 24 * 60 * 60 * 1000,
+  medium: 72 * 60 * 60 * 1000,
+  high: 24 * 60 * 60 * 1000,
+  critical: 4 * 60 * 60 * 1000,
+};
+
+function resolveApprovalExpiry(approval: { createdAt: string; risk: string; expiresAt: string | null }) {
+  if (approval.expiresAt) return approval.expiresAt;
+  const ttl = APPROVAL_TTL_MS[approval.risk];
+  const createdAt = Date.parse(approval.createdAt);
+  if (!ttl || !Number.isFinite(createdAt)) return new Date(0).toISOString();
+  return new Date(createdAt + ttl).toISOString();
+}
+
 export async function createApproval(
   data: Omit<Partial<schema.NewApprovalV2>, 'payload'> & { payload?: unknown }
 ) {
   const now = new Date().toISOString();
+  const requestedRisk = data.risk ?? 'medium';
+  if (!(requestedRisk in APPROVAL_RISK_RANK)) throw new Error('INVALID_APPROVAL_RISK');
+  const minimumRisk = APPROVAL_MINIMUM_RISK[data.type ?? ''] ?? 'medium';
+  const risk = APPROVAL_RISK_RANK[requestedRisk] < APPROVAL_RISK_RANK[minimumRisk] ? minimumRisk : requestedRisk;
+  const ttl = APPROVAL_TTL_MS[risk];
+  const maximumExpiry = Date.parse(now) + ttl;
+  const requestedExpiry = data.expiresAt ? Date.parse(data.expiresAt) : maximumExpiry;
+  if (!Number.isFinite(requestedExpiry) || requestedExpiry <= Date.parse(now)) {
+    throw new Error('INVALID_APPROVAL_EXPIRY');
+  }
+  if (requestedExpiry > maximumExpiry) {
+    throw new Error('APPROVAL_EXPIRY_EXCEEDS_RISK_TTL');
+  }
+  const expiresAt = new Date(requestedExpiry).toISOString();
   const approval = {
     ...data,
     id: data.id ?? `apr_${crypto.randomUUID()}`,
+    risk,
+    expiresAt,
     payload: toJsonText(data.payload) ?? '{}',
     createdAt: now,
   };
@@ -662,9 +696,49 @@ export async function createApproval(
   return approval;
 }
 
-export async function updateApproval(id: string, data: Partial<schema.NewApprovalV2>) {
-  await db.update(schema.approvalsV2).set(data).where(eq(schema.approvalsV2.id, id));
+export async function updateApproval(
+  id: string,
+  data: Pick<Partial<schema.NewApprovalV2>, 'payload'>,
+) {
+  // Metadata updates cannot alter the decision state, risk classification, or expiry.
+  await db.update(schema.approvalsV2)
+    .set({ payload: data.payload })
+    .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')));
   return getApprovalById(id);
+}
+
+export async function expireApproval(id: string) {
+  const now = new Date().toISOString();
+  return db.transaction(async (tx) => {
+    const [current] = await tx.select().from(schema.approvalsV2)
+      .where(eq(schema.approvalsV2.id, id)).limit(1);
+    if (!current || current.status !== 'pending') return false;
+    if (Date.parse(resolveApprovalExpiry(current)) > Date.parse(now)) return false;
+
+    const [row] = await tx.update(schema.approvalsV2)
+      .set({ status: 'expired', decidedBy: 'system:expiry', decidedAt: now, note: current.note ?? 'Approval expired' })
+      .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')))
+      .returning({ id: schema.approvalsV2.id });
+    if (!row) return false;
+
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-approval-${id}-expired`,
+      eventType: 'approval_expired',
+      payloadJson: JSON.stringify({ approvalId: id, risk: current.risk }),
+      correlationId: id,
+      dedupeKey: `approval-expired:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+    return true;
+  });
 }
 
 export async function decideApproval(id: string, decision: 'approved' | 'rejected', decidedBy: string, note?: string) {
@@ -673,9 +747,40 @@ export async function decideApproval(id: string, decision: 'approved' | 'rejecte
     const [current] = await tx.select().from(schema.approvalsV2)
       .where(eq(schema.approvalsV2.id, id)).limit(1);
     if (!current || current.status !== 'pending') return false;
+
+    if (Date.parse(resolveApprovalExpiry(current)) <= Date.parse(now)) {
+      const [expired] = await tx.update(schema.approvalsV2)
+        .set({ status: 'expired', decidedBy: 'system:expiry', decidedAt: now, note: current.note ?? 'Approval expired' })
+        .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')))
+        .returning({ id: schema.approvalsV2.id });
+      if (expired) {
+        await tx.insert(schema.runtimeEventsV2).values({
+          id: `runtime-approval-${id}-expired`,
+          eventType: 'approval_expired',
+          payloadJson: JSON.stringify({ approvalId: id, risk: current.risk }),
+          correlationId: id,
+          dedupeKey: `approval-expired:${id}`,
+          status: 'pending',
+          attempts: 0,
+          availableAt: now,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          lastError: null,
+          createdAt: now,
+          updatedAt: now,
+          processedAt: null,
+        }).onConflictDoNothing();
+      }
+      return false;
+    }
+
     const [row] = await tx.update(schema.approvalsV2)
       .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-      .where(and(eq(schema.approvalsV2.id, id), eq(schema.approvalsV2.status, 'pending')))
+      .where(and(
+        eq(schema.approvalsV2.id, id),
+        eq(schema.approvalsV2.status, 'pending'),
+        or(isNull(schema.approvalsV2.expiresAt), gt(schema.approvalsV2.expiresAt, now)),
+      ))
       .returning({ id: schema.approvalsV2.id });
     if (!row) return false;
     await tx.insert(schema.runtimeEventsV2).values({
