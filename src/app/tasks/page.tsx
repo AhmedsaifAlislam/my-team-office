@@ -50,11 +50,22 @@ const PRIORITY_LABELS: Record<TaskPriority, string> = {
 
 const ACTIVE_STATUSES: TaskStatus[] = ['INBOX', 'ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'REVIEW'];
 const ALL_STATUSES: TaskStatus[] = [...ACTIVE_STATUSES, 'DONE', 'ARCHIVED', 'CANCELLED'];
+const TASK_TRANSITIONS: Record<TaskStatus, TaskStatus[]> = {
+  INBOX: ['ASSIGNED', 'IN_PROGRESS', 'CANCELLED', 'ARCHIVED'],
+  ASSIGNED: ['IN_PROGRESS', 'BLOCKED', 'INBOX', 'CANCELLED', 'ARCHIVED'],
+  IN_PROGRESS: ['BLOCKED', 'REVIEW', 'DONE', 'ASSIGNED', 'CANCELLED', 'ARCHIVED'],
+  BLOCKED: ['IN_PROGRESS', 'ASSIGNED', 'CANCELLED', 'ARCHIVED'],
+  REVIEW: ['IN_PROGRESS', 'DONE', 'BLOCKED', 'ARCHIVED'],
+  DONE: ['IN_PROGRESS', 'ARCHIVED'],
+  ARCHIVED: ['INBOX'],
+  CANCELLED: ['INBOX', 'ARCHIVED'],
+};
 
 export default function TasksPage() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [agents, setAgents] = useState<Agent[]>([]);
   const [canManageTasks, setCanManageTasks] = useState(false);
+  const [canCreateTasks, setCanCreateTasks] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -81,6 +92,7 @@ export default function TasksPage() {
       }
       setTasks(taskData.tasks ?? []);
       setCanManageTasks(Boolean(taskData.canManageTasks));
+      setCanCreateTasks(Boolean(taskData.canCreateTasks));
 
       if (agentResponse.ok) {
         const agentData = await agentResponse.json().catch(() => ({}));
@@ -196,7 +208,7 @@ export default function TasksPage() {
         </div>
       )}
 
-      {canManageTasks && (
+      {canCreateTasks && (
         <Card variant="outlined">
           <CardHeader>
             <CardTitle>إنشاء مهمة جديدة</CardTitle>
@@ -300,9 +312,12 @@ export default function TasksPage() {
                   <label className="flex min-w-[150px] flex-1 items-center gap-2 text-[11px] text-fg-tertiary">
                     الحالة
                     <select value={task.status} onChange={(event) => void patchTask(task.id, { status: event.target.value })} className="input min-w-0 flex-1">
-                      {ALL_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+                      {[task.status, ...TASK_TRANSITIONS[task.status]].map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
                     </select>
                   </label>
+                  {canCreateTasks && (
+                    <Button size="xs" variant="ghost" onClick={() => void archiveTask(task.id)}>أرشفة</Button>
+                  )}
                   {canManageTasks && (
                     <>
                       <label className="flex min-w-[160px] flex-1 items-center gap-2 text-[11px] text-fg-tertiary">
@@ -312,9 +327,6 @@ export default function TasksPage() {
                           {agents.map((agent) => <option key={agent.id} value={agent.id}>{agent.name}</option>)}
                         </select>
                       </label>
-                      {task.status !== 'ARCHIVED' && (
-                        <Button size="xs" variant="ghost" onClick={() => void archiveTask(task.id)}>أرشفة</Button>
-                      )}
                     </>
                   )}
                 </div>
