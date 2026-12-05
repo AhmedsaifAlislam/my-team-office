@@ -7,6 +7,7 @@ import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 import { enqueueTaskExecution } from '@/lib/runtime/queue';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -190,6 +191,7 @@ export async function POST(req: NextRequest) {
         console.error('[tasks] execution enqueue deferred to worker reconciliation', queueError);
       }
     }
+    await emitAutonomousEvent('task_created', { taskId: task.id, assigneeId, status }, `task:${task.id}:created`).catch((eventError) => console.error('[tasks] event enqueue failed', eventError));
     return NextResponse.json({ ok: true, task, executionQueued }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
