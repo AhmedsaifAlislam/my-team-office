@@ -114,7 +114,7 @@ function getSvgPoint(clientX: number, clientY: number, svg: SVGSVGElement): SvgP
 
 function getDropZone(point: SvgPoint): string | null {
   const zones = [
-    { id: 'desk', polygon: isoPoints(36, 136, 228, 166) },
+    { id: 'desk', polygon: isoPoints(36, 136, 228, 200) },
     { id: 'cafeteria', polygon: isoPoints(28, 28, 185, 96) },
     { id: 'boardroom', polygon: isoPoints(224, 28, 218, 102) },
     { id: 'lazy_room', polygon: isoPoints(274, 142, 168, 160) },
@@ -165,7 +165,12 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
       const deskIdx = desks.findIndex((d) => d.agentId === agent.id);
       const targetIdx = deskIdx >= 0 ? deskIdx : idx;
       const desk = desks.find((item) => item.agentId === agent.id);
-      const origin = desk
+      const hasStoredPosition = desk &&
+        desk.x >= layout.areaX + layout.padX &&
+        desk.x <= layout.areaX + layout.areaW - layout.deskW - layout.padX &&
+        desk.y >= layout.areaY + layout.padY &&
+        desk.y <= layout.areaY + layout.areaH - layout.deskH - 10;
+      const origin = hasStoredPosition && desk
         ? { gx: desk.x, gy: desk.y }
         : getDeskGridOrigin(targetIdx);
       const center = toIso(
@@ -391,7 +396,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
           </defs>
 
           <polygon
-            points={isoPolygon(20, 20, 430, 295)}
+            points={isoPolygon(20, 20, 430, 330)}
             fill="url(#floorBase)"
             stroke="#334155"
             strokeWidth="2"
