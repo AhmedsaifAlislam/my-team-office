@@ -166,6 +166,7 @@ export default function TasksPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحميل سجل المهمة');
       setTaskEvents((current) => ({ ...current, [id]: data.events ?? [] }));
+      setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر تحميل سجل المهمة');
     } finally {
