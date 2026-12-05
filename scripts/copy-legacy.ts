@@ -59,7 +59,7 @@ const COPIES: CopySpec[] = [
     target: 'tasks_v2',
     source: 'tasks_v2',
     targetColumns: ['id', 'title', 'description', 'project', 'assignee_id', 'status', 'priority', 'due_at', 'created_by', 'evidence', 'next_action', 'created_at', 'updated_at', 'completed_at', 'assignment_version'],
-    select: ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
+    select: (columns) => ['id', 'title', 'description', 'project', 'assignee_id', `CASE upper(COALESCE(status, 'INBOX'))
       WHEN 'TODO' THEN 'INBOX'
       WHEN 'PENDING' THEN 'INBOX'
       WHEN 'NEW' THEN 'INBOX'
