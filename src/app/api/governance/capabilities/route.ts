@@ -30,10 +30,10 @@ export async function GET(req: NextRequest) {
 const GrantInput = z.object({
   agentId: z.string().trim().min(1).max(128),
   capability: z.string().refine(isAgentCapability, 'Unsupported capability'),
-  resourceScope: z.string().trim().min(1).max(256).default('*')
+  resourceScope: z.string().trim().min(1).max(256)
     .refine((value) => !/[\r\n\0]/.test(value), 'Invalid resource scope'),
-  expiresAt: z.string().datetime().optional(),
-  reason: z.string().trim().max(500).optional(),
+  expiresAt: z.string().datetime(),
+  reason: z.string().trim().min(8).max(500),
 });
 
 export async function POST(req: NextRequest) {
@@ -49,8 +49,10 @@ export async function POST(req: NextRequest) {
   }
   const input = parsed.data;
   const now = new Date().toISOString();
-  if (input.expiresAt && new Date(input.expiresAt).toISOString() <= now) {
-    return NextResponse.json({ ok: false, error: 'CAPABILITY_EXPIRY_MUST_BE_FUTURE' }, { status: 400 });
+  const expiry = new Date(input.expiresAt).getTime();
+  const maxExpiry = Date.now() + 90 * 24 * 60 * 60 * 1000;
+  if (expiry <= Date.now() || expiry > maxExpiry) {
+    return NextResponse.json({ ok: false, error: 'CAPABILITY_EXPIRY_MUST_BE_WITHIN_90_DAYS' }, { status: 400 });
   }
 
   const [agent] = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, input.agentId)).limit(1);
@@ -63,7 +65,7 @@ export async function POST(req: NextRequest) {
     capability: input.capability,
     resourceScope: input.resourceScope,
     grantedBy: auth.session!.userId,
-    reason: input.reason || null,
+    reason: input.reason,
     expiresAt: input.expiresAt ? new Date(input.expiresAt).toISOString() : null,
     revokedAt: null,
     createdAt: now,
