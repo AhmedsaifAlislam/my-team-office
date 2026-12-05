@@ -472,7 +472,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | `fix/stage-5-communication-routing-v3` / PR #18 | Current Stage 5 branch based on latest Stage 4 head; Draft/open |
 | PR #14 (`-v2` branch) | Older parallel Stage 5 draft; based on an earlier Stage 4 head and not merged |
 | Open Stage 5 finding | F-043: direct and team/private message storage remains split |
-| `fix/stage-6-memory-knowledge-v3` | Current Stage 6 branch based on Stage 5 v3; implementation in progress |
+| `fix/stage-6-memory-knowledge-v3` / PR #22 | Current Stage 6 branch based on Stage 5 v3; Draft/open |
 | PR #16 (`-v2` branch) | Older Stage 6 draft based on Stage 5 v2; not merged |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
