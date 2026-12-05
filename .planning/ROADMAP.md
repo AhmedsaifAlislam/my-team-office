@@ -56,8 +56,10 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - P0 security implementation was reported by OpenCode but has not yet been independently validated.
 - The owner login route contained a predictable default password (`sultan`) and non-constant-time string comparison; the fallback was removed, password comparison is timing-safe, and production now requires an explicit strong session secret.
-- The current copy script appears to read legacy tables from the canonical `DATABASE_URL` connection; that may miss legacy data if `DATABASE_PATH` points to another SQLite file.
-- The initial recovery work added agent/desk copying and a color migration, but it originally used the canonical client to read legacy tables; the new dual-client path separates read-only `DATABASE_PATH` from write-only `DATABASE_URL`.
+- The recovery script now opens `DATABASE_PATH` as a separate local SQLite source and writes only to `DATABASE_URL`; it rejects remote source URLs and fails when an explicitly configured source is missing.
+- Remote production targets now require `DATABASE_AUTH_TOKEN`; migration and Drizzle config entrypoints load `.env` before reading configuration.
+- Legacy aliases are shared between authentication and recovery; copied foreign-key references are canonicalized before inserts, and duplicate alias rows are hidden when their canonical row exists without deleting legacy data.
+- Desk recovery allocates in-bounds non-overlapping positions where the current floor has capacity; over-capacity records are preserved and logged.
 - Legacy role aliases were not all normalized, and unknown role codes previously defaulted to `ops_manager`, which could grant unintended permissions. Unknown roles now resolve to a zero-permission `custom_agent` until explicitly mapped.
 - Migration execution previously had no explicit production guard or automatic local-file backup; safeguards are now added, with remote targets requiring an acknowledged provider-side backup.
 - Agent visibility failures were reported after P1 changes.
@@ -68,7 +70,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - State, agent directory, and office data APIs agree on the same canonical workforce.
 - Migration is repeatable/idempotent, preserves legacy records, and has a tested rollback path.
 
-**Current status:** `ANALYSIS` / `IMPLEMENTED` (partial; not accepted).
+**Current status:** `IMPLEMENTED — SOURCE/TARGET AND IDENTITY RECOVERY HARDENING` (separate DATABASE_PATH source and DATABASE_URL target; remote libSQL auth token; dotenv loading; fail-closed source validation; shared canonical alias mapping; pre-insert foreign-key reference normalization; duplicate alias filtering; and collision-aware desk recovery implemented. Model registry validation, migration-journal timestamp semantics, full content-level reconciliation, backup/restore verification, migration execution, and final runtime validation remain open; not accepted).
 
 ---
 
@@ -87,12 +89,13 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Reconcile the actual Drizzle/libSQL dialect and schema with SQL migration files; avoid assumptions copied from a PostgreSQL-only blueprint.
 
 **Known findings to resolve**
-- P1 reports a canonical Drizzle/libSQL layer and compatibility helpers, but the migration/copy path is not yet proven safe for separate legacy and canonical database files.
-- P1 added new tables and migrations; schema/migration alignment and the migration journal need source review.
+- The competing `src/lib/db` better-sqlite3 runtime layer and dependency have been removed; canonical runtime access uses Drizzle/libSQL.
+- The recovery path now supports a separate local `DATABASE_PATH` source and `DATABASE_URL` target, including remote libSQL authentication; no copy or migration has been executed yet.
+- P1 added new tables and migrations; schema/migration alignment and the migration journal still require source review and final reconciliation.
 - `discussion_messages_v2` Drizzle schema included `role` and `seq` while the initial SQL migration did not; migration `0005` now adds both columns.
 - Human chat messages were written with synthetic `agent_id='saif-user'` despite the agent foreign key; migration `0006` makes the actor nullable and converts old synthetic IDs to role-based human actors.
 - Discussion, private channel, and agent-memory read paths did not consistently enforce participant/owner scope; scope checks are now applied at the API boundary.
-- Canonical and legacy activity history must be copied after canonical agents exist; migration `0001` no longer assumes the legacy activity table exists in the target database.
+- Canonical and legacy activity history must be copied after canonical agents exist; migration `0001` no longer assumes the legacy activity table exists in the target database. Runtime event reads now share one bounded `listActivityEvents` service across `/api/events` and `/api/agents/activities`.
 - Window upsert code targeted `(id, user_id)` even though only `id` is unique; bridge/window mutation handlers also relied on a better-sqlite3-style `changes` result instead of libSQL `RETURNING` rows.
 - Some bridge job API handlers returned unresolved promises instead of awaited data.
 - Historical P1 acceptance criteria mention deleting `agent_activities_v2`; do not drop it until data has been reconciled and no consumers remain.
@@ -102,7 +105,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - All data models and migrations agree; old data is accounted for.
 - All API callers use canonical contracts; compatibility shims are explicitly documented and have removal criteria.
 
-**Current status:** `IMPLEMENTED` (migration and API contract corrections are in this batch; service-boundary and consumer reconciliation remains; validation deferred).
+**Current status:** `IMPLEMENTED — CANONICAL DB AND EVENT READ SERVICE` (the competing better-sqlite3 layer is removed, runtime DB access is canonical Drizzle/libSQL, activity read APIs use one bounded service, and legacy recovery supports separate source/target configuration. Remaining: full activity producer/consumer inventory, migration/schema reconciliation, API contract sweep, and source/target row reconciliation; validation deferred).
 
 ---
 
@@ -132,7 +135,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Drag/move, zone change, desk assignment, and window arrangement persist across reload and sessions as designed.
 - No overlap, clipping, inaccessible controls, or stale employee identity.
 
-**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, keyboard/touch accessibility, reload and responsive validation remain open).
+**Current status:** `IMPLEMENTED — CORE INTERACTIONS` (canonical directory links, duplicate legacy-alias filtering, unified office routes, employee drag/drop with persisted desk positioning, collision/capacity handling, atomic agent+desk creation, and window drag ordering implemented; Window Registry integration, full directory/profile consistency, employee-map keyboard/touch coverage, reload and responsive validation remain open).
 
 ---
 
@@ -154,14 +157,14 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - `/tasks` already existed in the branch; this batch aligned its controls with separate create/manage capabilities and only exposes valid next-state choices.
 - `CAN_CREATE_TASKS` was incorrectly treated as global task-management authority, which let idea-scout-like roles inherit broad visibility/assignment scope. Global management now requires the management capability; task creators can create their own work, while assignment to other agents remains manager-only.
 - DELETE previously archived a task by ID without checking whether a non-manager agent owned or was assigned that task. Archive now uses the same actor-scope resolver as task reads and updates.
-- The lifecycle vocabulary, normalized status/priority values, actor scope, and activity events are now represented in the canonical API; notifications/runtime event fan-out and a richer task detail/review surface remain outstanding.
+- The lifecycle vocabulary, normalized status/priority values, actor scope, and activity events are represented in the canonical API; task create/update/archive operations now enqueue durable runtime events transactionally, assignment changes notify both previous and new assignees, and a per-task activity history panel is available.
 
 **Acceptance evidence (deferred)**
 - Owner and authorized agents can create, assign, update, review, complete, and reopen tasks within permitted transitions.
 - Invalid/nonexistent assignees are rejected; unassignment works intentionally.
 - Every material task change is visible in activity history and has correct authorization.
 
-**Current status:** `IMPLEMENTED` (task workspace and core API lifecycle are present; this batch separates create/manage authorization, restricts self-service assignment, scopes archive operations, exposes create capability separately, and aligns UI status choices. Notifications/runtime event fan-out and expanded detail/review UX remain; validation deferred).
+**Current status:** `IMPLEMENTED — CORE LIFECYCLE + NOTIFICATION HISTORY` (task workspace and core API lifecycle are present; create/manage authorization is separated; self-service assignment is restricted; archive is actor-scoped; create capability is exposed separately; create/update/archive activity and runtime events are persisted transactionally; assignee changes notify previous and new assignees; and per-task activity history is available. Dedicated review approvals, due-date reminders, richer evidence attachments, and final validation remain open).
 
 ---
 
@@ -181,7 +184,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 **Known findings to resolve**
 - The full chat UI sent team-channel messages through the per-agent direct-chat endpoint with a `channelId` field that the server did not honor; this could write a team message into a private direct thread. Team messages now use `POST /api/messages` and persist to `messages_v2`.
 - The deprecated `/api/chat` route returns 410; the active team UI no longer uses the legacy `api.chat(...)` path. Remaining consumers still require a final repository-wide caller audit.
-- Direct-chat POST previously allowed an agent with discussion permission to write into another agent's direct conversation. It now requires an agent session to match the target agent identity.
+- Direct-chat POST previously allowed an agent with discussion permission to write into another agent's direct conversation. It now requires an agent session to match the target agent identity; deterministic discussion creation now uses conflict-safe insert and re-reads the canonical thread to handle concurrent first messages.
 - Channel messages had no sequence column; new migration `0008` adds `messages_v2.seq`, with atomic sequence allocation for channel writes and history reads ordered chronologically.
 - Discussion message sequence allocation previously occurred outside a transaction; inserts, sequence allocation, discussion timestamps, and activity events now commit together.
 - Direct/group message IDs previously depended on timestamps and could collide under concurrent sends; new writes use generated IDs.
@@ -195,7 +198,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Every user/agent message write is represented in the activity stream with a conversation correlation ID.
 - No active consumer depends on the deprecated 410 endpoint.
 
-**Current status:** `IMPLEMENTED — CORE ROUTING` (team-channel routing, direct-chat isolation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains split between discussion_messages_v2 and messages_v2, deprecated endpoint caller audit and full chat regression remain open).
+**Current status:** `IMPLEMENTED — CORE ROUTING AND DIRECT-THREAD SAFETY` (team-channel routing, direct-chat identity isolation, race-safe canonical thread creation, ordered message persistence, transactional discussion writes, private-channel membership checks, activity auditing, and bounded cross-session refresh implemented; storage remains separated between discussion_messages_v2 and messages_v2 by conversation type; full repository-wide deprecated-endpoint caller audit and browser chat regression remain open).
 
 ---
 
@@ -302,7 +305,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — AUTHORIZATION HARDENING PARTIAL` (adds persistent owner-login rate limiting, fresh permission checks on sensitive routes, and stricter window ownership/write authorization; full route/action permission matrix, capability manifests/grants, approval gates for risky external effects, tamper-evident governance audit, and broker-level SSRF/path/resource controls remain open; validation deferred).
+**Current status:** `IMPLEMENTED — AUTHORIZATION AND SCOPED CAPABILITY CORE` (adds persistent owner-login rate limiting, fresh permission enforcement, strict window ownership, owner-only capability grant issuance/list/revocation UI and APIs, exact order-resource scopes, expiry/use limits, atomic single-grant consumption, and audit records. Autonomous ERP injection and external maintenance analysis now require explicit grants; ERP grant consumption, bridge-job insertion, order transition, and queue audit share one transaction. Remaining: full route/action permission matrix, task-scoped grants for task-native actions, durable bridge result-handler recovery, tamper-evident audit, and broker-level SSRF/path/resource controls; validation deferred).
 
 ---
 
@@ -366,7 +369,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `IMPLEMENTED — OPERATIONS AND SELECTED API LATENCY` (persisted operational dashboard, live health/workforce status, request correlation IDs, and persisted p50/p95/status/error metrics for selected task, chat, message, runtime-worker, and bridge routes implemented; full API coverage, retrieval/render instrumentation, alerting, performance budgets, bridge reliability runbooks, backup/restore, and final release validation remain open).
+**Current status:** `IMPLEMENTED — OPERATIONS AND SELECTED API LATENCY` (persisted operational dashboard, live health/workforce status, request correlation IDs, and persisted method+route p50/p95/status/error metrics for selected task, chat, message, runtime-worker, and bridge routes implemented; full API coverage, retrieval/render instrumentation, alerting, performance budgets, bridge reliability runbooks, backup/restore, and final release validation remain open).
 
 ---
 
@@ -467,16 +470,16 @@ UI work may be developed alongside the related feature once its API/data contrac
 
 No broad test execution or stage approval is required during the current implementation push. The following campaign is reserved for after all ten stages have reached `DEFERRED VALIDATION`.
 
-1. **Data and migration:** isolated copy of real-like legacy DB, backup/restore, source/target separation, row counts, ID preservation, repeat migration, rollback, and no legacy data loss.
+1. **Data and migration:** isolated copy of real-like legacy DB; local same-file and separate-file source/target paths; remote libSQL auth; explicit missing-source failure; backup/restore; source-key reconciliation; alias ID mapping and FK preservation; repeat migration; rollback; and no legacy data loss.
 2. **Security:** unauthenticated/unauthorized route matrix, owner boundaries, agent permissions, bridge token, session tampering, capability denial, audit integrity.
 3. **Workforce and office:** directory consistency, all agents visible, movement, desk assignment, window persistence, reload and multi-tab behavior.
-4. **Tasks:** CRUD, assignment, reassignment, invalid assignees, lifecycle transitions, evidence, permissions, activity history.
-5. **Communication:** direct/group chat, routing, dock/full chat sync, message ordering, retries, duplicate-send protection, legacy API caller audit.
+4. **Tasks:** CRUD, assignment, reassignment, invalid assignees, non-manager cross-agent assignment rejection, lifecycle transitions, archive outbox event, previous/new assignee notifications, task-history permission scope, evidence, and activity history.
+5. **Communication:** direct/group chat, routing, concurrent first-message thread creation, dock/full chat sync, message ordering, retries, duplicate-send protection, and repository-wide legacy API caller audit.
 6. **Memory and retrieval:** agent isolation, shared scopes, provenance, correction, stale context, retrieval failures, permission filtering.
 7. **Runtime:** event delivery, idempotency, retries, cancellation, concurrency limits, restart recovery, duplicate scheduler/worker prevention.
-8. **Governance:** approval gates, external action boundaries, capability grants, secret/log redaction, SSRF/path traversal protections.
+8. **Governance:** approval gates, external action boundaries, capability grant scope/expiry/use limits, atomic ERP grant+job+order transaction rollback, duplicate bridge-result rejection, secret/log redaction, SSRF/path traversal protections.
 9. **UI/UX:** responsive browser review at 375/768/1024/1440 px, keyboard/touch interactions, overlays, themes, loading/error/empty states.
-10. **Operations and integrations:** metrics accuracy, health checks, bridge contract failures, backup/restore runbook, performance and cost budgets.
+10. **Operations and integrations:** request metric persistence/retention, route normalization, p50/p95 and 5xx calculations, health checks, bridge contract and result-handler failures, backup/restore runbook, performance and cost budgets.
 
 Each failure returns to its originating stage, is fixed in a focused change, and is revalidated with relevant regression coverage. Passing a build alone is not acceptance.
 
@@ -496,6 +499,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #23 | Draft/open; Stage 10 observability baseline, based on `fix/stage-9-ui-ux`; unmerged |
 | PR #24 | Draft/open; Stage 8 scoped capability grants and external-action gates, based on `fix/stage-10-observability-release`; unmerged |
 | PR #25 | Draft/open; Stage 10 request metrics and selected-route latency instrumentation, based on `fix/stage-8-capability-grants`; unmerged |
+| PR #27 | Draft/open; Stage 1 source/target DB authentication and canonical legacy identity recovery, based on `fix/stage-10-request-metrics`; unmerged |
 | Stage 3–8 implementation | Source-level implementation batches exist; acceptance and runtime validation remain deferred |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -521,6 +525,9 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 9 responsive UI batch (PR #21, `fix/stage-9-ui-ux`): added mobile Sidebar drawer/escape dismissal, corrected mobile ChatDock width, and stabilized dock composer sizing. Menu overlap root cause, broader responsive/accessibility/theme audit, and browser validation remain open.
 - **2026-12-05:** Stage 10 observability batch (PR #23, `fix/stage-10-observability-release`): replaced the analytics placeholder with manager-scoped persisted aggregates for workforce, task lifecycle, activity, runtime queue, bridge jobs, model usage/tokens/cost; replaced fake StatusBar metrics with live agent counts and database readiness; reduced the public health response to non-sensitive readiness data; added validated request correlation IDs. Latency metrics, alerting, performance budgets, bridge hardening, runbooks, and final validation remain open.
 - **2026-12-05:** Stage 8 capability follow-up (PR #24, `fix/stage-8-capability-grants`): added migration `0012_capability_grants`, owner-only grant issuance/revocation UI and APIs, exact order resource scopes, maximum-use and expiry enforcement, atomic single-grant consumption and audit records. Autonomous ERP injection and maintenance webhook forwarding now require explicit grants; ERP still requires an approved order. Task-scoped grants are not enabled until a task-to-order contract exists. ERP grant consumption and job creation now share a transaction; maintenance webhook grant consumption remains separate from the external network operation. Migration execution and validation remain deferred.
-- **2026-12-05:** Stage 10 latency instrumentation follow-up (PR #25, `fix/stage-10-request-metrics`): added migration `0013_request_metrics`, a reusable route wrapper that persists method/normalized route/status/duration/correlation ID and returns `Server-Timing`; instrumented selected chat, task, messages, workforce, runtime worker, and bridge endpoints; added p50/p95/error-rate reporting to the analytics page; added best-effort 30-day metric pruning throttled to six hours per instance; hardened bridge result callbacks to accept a result only from a claimed job and reject replay. Full route coverage, serverless scheduled retention, retrieval/render metrics, durable recovery after result-handler failure, and validation remain open.
+- **2026-12-05:** Stage 10 latency instrumentation follow-up (PR #25, `fix/stage-10-request-metrics`): added migration `0013_request_metrics`, a reusable route wrapper that persists method/normalized route/status/duration/correlation ID and returns `Server-Timing`; instrumented selected chat, task, messages, workforce, runtime worker, and bridge endpoints; added method+route p50/p95/error-rate reporting to the analytics page; added best-effort 30-day metric pruning throttled to six hours per instance; hardened bridge result callbacks to accept a result only from a claimed job and reject replay. Full route coverage, serverless scheduled retention, retrieval/render metrics, durable recovery after result-handler failure, and validation remain open.
 - **2026-12-05:** Stage 9 accessibility follow-up (PR #25 branch): mobile Sidebar drawer now traps keyboard focus, locks background scrolling, closes on Escape/desktop resize/navigation, and restores prior focus on close. Visual menu-overlap root cause remains unverified.
+- **2026-12-05:** Stage 1 recovery hardening (PR #27, `fix/stage-1-legacy-db-source`): added remote libSQL auth-token support, dotenv loading for migration scripts, fail-closed source-path validation, shared canonical agent alias mapping, pre-insert normalization of agent references in recovered records, duplicate alias filtering without deleting old rows, bounds/collision-aware desk allocation, and source-to-target primary-key reconciliation with a production fail-closed condition. No migration or data copy was executed; model registry, journal semantics, content-level reconciliation, and backup/restore validation remain open.
+- **2026-12-05:** Stage 2 service-boundary follow-up (PR #27 branch): centralized activity reads in `listActivityEvents`, applied a shared 1–200 limit and stable ordering, and moved both activity API endpoints onto the same repository helper while preserving their existing response shapes.
+- **2026-12-05:** Stage 4 task lifecycle follow-up (PR #27 branch): fixed an un-awaited manager permission check in task creation; made archive enqueue a deduplicated runtime event in the same transaction as task/activity updates; correlated task activity rows; added a scoped task-history API and expandable UI; and notified both previous and new assignees after assignment changes.
 - **2026-12-05:** Stage 8/7 atomicity follow-up (PR #25 branch): moved autonomous ERP grant consumption, bridge-job creation, order status transition, and queue audit into one database transaction. A failed transaction now rolls back the grant usage as well as the job/order writes; the team notification is best-effort after commit.

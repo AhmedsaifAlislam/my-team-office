@@ -83,8 +83,15 @@ async function postAgentChat(
         initiatorId: agent.id,
         createdAt: now,
         updatedAt: now,
-      });
-    } else if (existingDiscussion[0].initiatorId !== agent.id) {
+      }).onConflictDoNothing();
+    }
+
+    // Re-read after insert to handle concurrent first messages without a duplicate-key failure.
+    const [confirmedDiscussion] = await db.select({
+      id: discussions.id,
+      initiatorId: discussions.initiatorId,
+    }).from(discussions).where(eq(discussions.id, activeDiscussionId)).limit(1);
+    if (!confirmedDiscussion || confirmedDiscussion.initiatorId !== agent.id) {
       return NextResponse.json({ ok: false, error: 'DISCUSSION_AGENT_MISMATCH' }, { status: 403 });
     }
 

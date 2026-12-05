@@ -31,6 +31,13 @@ interface Agent {
   color: string;
 }
 
+interface TaskEvent {
+  id: string;
+  eventType: string;
+  summary: string;
+  createdAt: string;
+}
+
 const STATUS_LABELS: Record<TaskStatus, string> = {
   INBOX: 'الوارد',
   ASSIGNED: 'مُسندة',
@@ -61,6 +68,9 @@ export default function TasksPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusFilter, setStatusFilter] = useState<'ACTIVE' | TaskStatus | 'ALL'>('ACTIVE');
   const [search, setSearch] = useState('');
+  const [expandedTaskId, setExpandedTaskId] = useState<string | null>(null);
+  const [taskEvents, setTaskEvents] = useState<Record<string, TaskEvent[]>>({});
+  const [loadingEventsId, setLoadingEventsId] = useState<string | null>(null);
 
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
@@ -149,6 +159,30 @@ export default function TasksPage() {
     }
   };
 
+  const loadTaskEvents = async (id: string) => {
+    setLoadingEventsId(id);
+    try {
+      const response = await fetch(`/api/tasks/${encodeURIComponent(id)}/events`, { cache: 'no-store' });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحميل سجل المهمة');
+      setTaskEvents((current) => ({ ...current, [id]: data.events ?? [] }));
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'تعذر تحميل سجل المهمة');
+    } finally {
+      setLoadingEventsId((current) => current === id ? null : current);
+    }
+  };
+
+  const toggleTaskEvents = (id: string) => {
+    if (expandedTaskId === id) {
+      setExpandedTaskId(null);
+      return;
+    }
+    setExpandedTaskId(id);
+    if (!taskEvents[id]) void loadTaskEvents(id);
+  };
+
   const patchTask = async (id: string, patch: Record<string, unknown>) => {
     try {
       const response = await fetch(`/api/tasks/${encodeURIComponent(id)}`, {
@@ -159,6 +193,7 @@ export default function TasksPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر تحديث المهمة');
       setTasks((current) => current.map((task) => task.id === id ? data.task : task));
+      if (expandedTaskId === id) void loadTaskEvents(id);
       setError(null);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'تعذر تحديث المهمة';
@@ -173,6 +208,7 @@ export default function TasksPage() {
       const data = await response.json().catch(() => ({}));
       if (!response.ok || data.ok === false) throw new Error(data.error || 'تعذر أرشفة المهمة');
       setTasks((current) => current.map((task) => task.id === id ? data.task : task));
+      if (expandedTaskId === id) void loadTaskEvents(id);
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'تعذر أرشفة المهمة');
@@ -305,6 +341,9 @@ export default function TasksPage() {
                       {[task.status, ...getAllowedTaskTransitions(task.status)].map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
                     </select>
                   </label>
+                  <Button size="xs" variant="ghost" onClick={() => toggleTaskEvents(task.id)}>
+                    {expandedTaskId === task.id ? 'إخفاء السجل' : 'سجل النشاط'}
+                  </Button>
                   {canCreateTasks && (
                     <Button size="xs" variant="ghost" onClick={() => void archiveTask(task.id)}>أرشفة</Button>
                   )}
@@ -320,6 +359,28 @@ export default function TasksPage() {
                     </>
                   )}
                 </div>
+                {expandedTaskId === task.id && (
+                  <section className="space-y-2 rounded-lg border border-border-primary bg-bg-tertiary p-3">
+                    <h3 className="text-xs font-semibold text-fg-secondary">سجل نشاط المهمة</h3>
+                    {loadingEventsId === task.id ? (
+                      <p className="text-[11px] text-fg-tertiary">جارٍ تحميل السجل...</p>
+                    ) : (taskEvents[task.id] ?? []).length === 0 ? (
+                      <p className="text-[11px] text-fg-tertiary">لا توجد أحداث مسجلة لهذه المهمة بعد</p>
+                    ) : (
+                      <ol className="space-y-2">
+                        {(taskEvents[task.id] ?? []).map((item) => (
+                          <li key={item.id} className="border-r-2 border-brand-primary/40 pr-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="text-[10px] text-fg-tertiary">{item.eventType}</span>
+                              <time className="text-[10px] text-fg-tertiary" dateTime={item.createdAt}>{new Date(item.createdAt).toLocaleString('ar-EG')}</time>
+                            </div>
+                            <p className="mt-0.5 text-xs text-fg-primary">{item.summary}</p>
+                          </li>
+                        ))}
+                      </ol>
+                    )}
+                  </section>
+                )}
               </CardContent>
             </Card>
           ))}

@@ -1,3 +1,4 @@
+import { LEGACY_TO_CANONICAL } from '../src/lib/auth/identity-maps';
 import { createClient } from '@libsql/client';
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -171,6 +172,7 @@ type LegacyRow = Record<string, unknown>;
 
 function localDatabasePath(value: string): string {
   if (value.startsWith('file://')) return fileURLToPath(new URL(value));
+  if (value.includes('://')) throw new Error('DATABASE_PATH must point to a local SQLite file, not a remote URL.');
   return resolve(process.cwd(), value.replace(/^file:/, ''));
 }
 
@@ -187,6 +189,39 @@ function numberValue(value: unknown, fallback: number): number {
   if (typeof value === 'number' && Number.isFinite(value)) return Math.round(value);
   if (typeof value === 'string' && value.trim() && Number.isFinite(Number(value))) return Math.round(Number(value));
   return fallback;
+}
+
+async function allocateDeskPosition(
+  targetClient: ReturnType<typeof createClient>,
+  preferredX: number | null,
+  preferredY: number | null,
+  fallbackIndex: number,
+): Promise<{ x: number; y: number }> {
+  const existingRows = await targetClient.execute('SELECT x, y FROM desks_v2');
+  const occupied = existingRows.rows.map((row) => ({
+    x: numberValue(row.x, 50),
+    y: numberValue(row.y, 160),
+  }));
+  const collides = (x: number, y: number) =>
+    occupied.some((desk) => Math.abs(desk.x - x) < 60 && Math.abs(desk.y - y) < 42);
+  const inBounds = (x: number, y: number) => x >= 50 && x <= 192 && y >= 160 && y <= 356;
+
+  if (preferredX !== null && preferredY !== null &&
+      inBounds(preferredX, preferredY) && !collides(preferredX, preferredY)) {
+    return { x: preferredX, y: preferredY };
+  }
+
+  for (let slot = 0; slot < 15; slot += 1) {
+    const x = 50 + (slot % 3) * 70;
+    const y = 160 + Math.floor(slot / 3) * 42;
+    if (!collides(x, y)) return { x, y };
+  }
+
+  // Preserve the record even if the current visual floor is at capacity.
+  const fallbackX = preferredX ?? 50 + (fallbackIndex % 3) * 70;
+  const fallbackY = preferredY ?? 160 + Math.floor(fallbackIndex / 3) * 42;
+  console.warn('[db:copy] Office floor has no free canonical slot; preserving coordinates for later layout expansion.');
+  return { x: fallbackX, y: fallbackY };
 }
 
 function roleCodeForLegacy(row: LegacyRow, id: string, name: string): string {
@@ -207,6 +242,40 @@ function roleCodeForLegacy(row: LegacyRow, id: string, name: string): string {
   if (id === 'agent-zein' || name.includes('زين')) return 'IDEA_SCOUT';
   if (id === 'agent-momen' || name.includes('مؤمن')) return 'APP_AUDITOR';
   return 'CUSTOM_AGENT';
+}
+
+const AGENT_REFERENCE_COLUMNS = new Set([
+  'agent_id', 'assignee_id', 'initiator_id', 'user_id',
+  'created_by', 'decided_by', 'sender_id', 'actor',
+]);
+const AGENT_REFERENCE_ARRAY_COLUMNS = new Set(['participant_ids', 'proposed_by_agent_ids']);
+
+function canonicalizeAgentReference(value: string): string {
+  if (LEGACY_TO_CANONICAL[value]) return LEGACY_TO_CANONICAL[value];
+  if (value.startsWith('agent:')) {
+    const rawId = value.slice('agent:'.length);
+    const canonicalId = LEGACY_TO_CANONICAL[rawId];
+    return canonicalId ? `agent:${canonicalId}` : value;
+  }
+  return value;
+}
+
+function canonicalizeCopiedValue(column: string, value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  if (AGENT_REFERENCE_COLUMNS.has(column)) return canonicalizeAgentReference(value);
+  if (AGENT_REFERENCE_ARRAY_COLUMNS.has(column)) {
+    try {
+      const parsed = JSON.parse(value);
+      if (Array.isArray(parsed)) {
+        return JSON.stringify(parsed.map((item) =>
+          typeof item === 'string' ? canonicalizeAgentReference(item) : item
+        ));
+      }
+    } catch {
+      // Preserve malformed legacy JSON exactly; it must not be silently discarded.
+    }
+  }
+  return value;
 }
 
 async function copyRows(
@@ -231,7 +300,10 @@ async function copyRows(
   let copied = 0;
 
   for (const row of rows.rows) {
-    const args = spec.targetColumns.map((_, index) => (row as Record<string, unknown>)[`c${index}`] as never);
+    const args = spec.targetColumns.map((column, index) => canonicalizeCopiedValue(
+      column,
+      (row as Record<string, unknown>)[`c${index}`],
+    ) as never);
     const result = await targetClient.execute({ sql: insertSql, args });
     copied += result.rowsAffected;
   }
@@ -258,14 +330,16 @@ async function copyActivityRows(
     const rawId = textValue(row.id, '');
     if (!rawId) continue;
 
-    const agentIdValue = typeof row.agent_id === 'string' && knownAgents.has(row.agent_id) ? row.agent_id : null;
+    const sourceAgentId = typeof row.agent_id === 'string' ? row.agent_id : '';
+    const canonicalId = LEGACY_TO_CANONICAL[sourceAgentId] ?? sourceAgentId;
+    const agentIdValue = canonicalId && knownAgents.has(canonicalId) ? canonicalId : null;
     const eventKind = textValue(row.kind, 'legacy_activity');
     const eventType = sourceTable === 'agent_activities_v2'
       ? eventKind
       : textValue(row.event_type, eventKind);
     const riskLevel = textValue(row.risk_level, 'low');
     const existingPayload = typeof row.payload_json === 'string' ? row.payload_json : null;
-    const payload = existingPayload ?? JSON.stringify({ riskLevel, ...(row.agent_id && !agentIdValue ? { legacyAgentId: row.agent_id } : {}) });
+    const payload = existingPayload ?? JSON.stringify({ riskLevel, ...(sourceAgentId && sourceAgentId !== agentIdValue ? { legacyAgentId: sourceAgentId } : {}) });
     const id = `${idPrefix}${rawId}`;
 
     const result = await targetClient.execute({
@@ -292,6 +366,97 @@ async function copyActivityRows(
   return copied;
 }
 
+async function canonicalizeAgentReferences(
+  targetClient: ReturnType<typeof createClient>,
+  targetTables: Set<string>,
+): Promise<number> {
+  const directColumns: Array<{ table: string; column: string }> = [
+    { table: 'discussions_v2', column: 'initiator_id' },
+    { table: 'discussion_messages_v2', column: 'agent_id' },
+    { table: 'agent_window_preferences_v2', column: 'agent_id' },
+    { table: 'windows_v2', column: 'user_id' },
+    { table: 'tasks_v2', column: 'assignee_id' },
+    { table: 'tasks_v2', column: 'created_by' },
+    { table: 'approvals_v2', column: 'agent_id' },
+    { table: 'approvals_v2', column: 'decided_by' },
+    { table: 'memories_v2', column: 'agent_id' },
+    { table: 'usage_v2', column: 'agent_id' },
+    { table: 'messages_v2', column: 'sender_id' },
+  ];
+  let changed = 0;
+
+  for (const [legacyId, canonicalId] of Object.entries(LEGACY_TO_CANONICAL)) {
+    if (legacyId === canonicalId) continue;
+    const canonical = await targetClient.execute({
+      sql: 'SELECT id FROM agents_v2 WHERE id = ? LIMIT 1',
+      args: [canonicalId],
+    });
+    if (!canonical.rows.length) continue;
+
+    if (targetTables.has('desks_v2')) {
+      const canonicalDesk = await targetClient.execute({
+        sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1',
+        args: [canonicalId],
+      });
+      if (!canonicalDesk.rows.length) {
+        const migratedDesk = await targetClient.execute({
+          sql: 'UPDATE desks_v2 SET agent_id = ? WHERE agent_id = ?',
+          args: [canonicalId, legacyId],
+        });
+        changed += migratedDesk.rowsAffected;
+      }
+    }
+
+    for (const spec of directColumns) {
+      if (!targetTables.has(spec.table)) continue;
+      const info = await targetClient.execute(`PRAGMA table_info(${quoteIdentifier(spec.table)})`);
+      if (!info.rows.some((row) => String(row.name) === spec.column)) continue;
+      const result = await targetClient.execute({
+        sql: `UPDATE ${quoteIdentifier(spec.table)} SET ${quoteIdentifier(spec.column)} = ? WHERE ${quoteIdentifier(spec.column)} = ?`,
+        args: [canonicalId, legacyId],
+      });
+      changed += result.rowsAffected;
+    }
+
+    if (targetTables.has('audit_log_v2')) {
+      for (const [oldActor, newActor] of [[legacyId, canonicalId], [`agent:${legacyId}`, `agent:${canonicalId}`]]) {
+        const result = await targetClient.execute({
+          sql: 'UPDATE audit_log_v2 SET actor = ? WHERE actor = ?',
+          args: [newActor, oldActor],
+        });
+        changed += result.rowsAffected;
+      }
+    }
+
+    for (const jsonSpec of [
+      { table: 'channels_v2', column: 'participant_ids' },
+      { table: 'proposals_v2', column: 'proposed_by_agent_ids' },
+    ]) {
+      if (!targetTables.has(jsonSpec.table)) continue;
+      const info = await targetClient.execute(`PRAGMA table_info(${quoteIdentifier(jsonSpec.table)})`);
+      if (!info.rows.some((row) => String(row.name) === jsonSpec.column)) continue;
+      const rows = await targetClient.execute(`SELECT id, ${quoteIdentifier(jsonSpec.column)} AS value FROM ${quoteIdentifier(jsonSpec.table)}`);
+      for (const row of rows.rows) {
+        if (typeof row.value !== 'string') continue;
+        try {
+          const value = JSON.parse(row.value);
+          if (!Array.isArray(value) || !value.includes(legacyId)) continue;
+          const nextValue = JSON.stringify(value.map((item) => item === legacyId ? canonicalId : item));
+          const result = await targetClient.execute({
+            sql: `UPDATE ${quoteIdentifier(jsonSpec.table)} SET ${quoteIdentifier(jsonSpec.column)} = ? WHERE id = ?`,
+            args: [nextValue, row.id as string],
+          });
+          changed += result.rowsAffected;
+        } catch {
+          console.warn(`[db:copy] Could not normalize ${jsonSpec.table}.${jsonSpec.column} for row ${String(row.id)}; source JSON retained.`);
+        }
+      }
+    }
+  }
+
+  return changed;
+}
+
 async function copyCanonicalAgents(
   sourceClient: ReturnType<typeof createClient>,
   targetClient: ReturnType<typeof createClient>,
@@ -304,10 +469,16 @@ async function copyCanonicalAgents(
   const sourceColumns = new Set(columnsResult.rows.map((row) => String(row.name)));
   let copied = 0;
 
-  for (const raw of rows.rows) {
+  const canonicalFirstRows = [...rows.rows].sort((a, b) => {
+    const aId = textValue((a as unknown as LegacyRow).id, '');
+    const bId = textValue((b as unknown as LegacyRow).id, '');
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
+  });
+  for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
     const id = textValue(row.id, '');
     if (!id) continue;
+    const canonicalId = LEGACY_TO_CANONICAL[id] ?? id;
     const createdAt = textValue(row.created_at, new Date().toISOString());
     const result = await targetClient.execute({
       sql: `INSERT OR IGNORE INTO agents_v2 (
@@ -316,7 +487,7 @@ async function copyCanonicalAgents(
         can_mutate_apps, color, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        id, textValue(row.name, id), textValue(row.role_title, 'موظف'),
+        canonicalId, textValue(row.name, id), textValue(row.role_title, 'موظف'),
         textValue(row.role_code, 'CUSTOM_AGENT'),
         textValue(row.persona_prompt, 'مساعد متخصص يعمل وفق صلاحياته وتعليمات المهمة.'),
         textValue(row.critical_lens, 'رصد المخاطر والفجوات التنفيذية دون تجاوز الصلاحيات.'),
@@ -344,10 +515,16 @@ async function copyCanonicalDesks(
   const rows = await sourceClient.execute('SELECT * FROM desks_v2');
   let copied = 0;
 
-  for (const raw of rows.rows) {
+  const canonicalFirstRows = [...rows.rows].sort((a, b) => {
+    const aId = textValue((a as unknown as LegacyRow).agent_id, '');
+    const bId = textValue((b as unknown as LegacyRow).agent_id, '');
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
+  });
+  for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
     const id = textValue(row.id, '');
-    const agentId = textValue(row.agent_id, '');
+    const sourceAgentId = textValue(row.agent_id, '');
+    const agentId = LEGACY_TO_CANONICAL[sourceAgentId] ?? sourceAgentId;
     if (!id || !agentId) continue;
 
     const agent = await targetClient.execute({ sql: 'SELECT id FROM agents_v2 WHERE id = ? LIMIT 1', args: [agentId] });
@@ -355,14 +532,20 @@ async function copyCanonicalDesks(
       console.warn(`[db:copy] Skipping desk ${id}: canonical agent ${agentId} is missing.`);
       continue;
     }
-    const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1', args: [agentId] });
+    const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id IN (?, ?) LIMIT 1', args: [agentId, sourceAgentId] });
     if (existing.rows.length) continue;
 
+    const position = await allocateDeskPosition(
+      targetClient,
+      row.x == null ? null : numberValue(row.x, 50),
+      row.y == null ? null : numberValue(row.y, 160),
+      copied,
+    );
     const result = await targetClient.execute({
       sql: 'INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       args: [
         id, textValue(row.label, `DESK-${agentId}`), agentId,
-        numberValue(row.x, 180), numberValue(row.y, 210),
+        position.x, position.y,
         row.is_occupied === 0 || row.is_occupied === false ? 0 : 1,
         textValue(row.created_at, new Date().toISOString()),
       ],
@@ -382,12 +565,17 @@ async function copyAgentsAndDesks(
   if (!existingSource.has('agents') || !existingTarget.has('agents_v2')) return counts;
 
   const legacyResult = await sourceClient.execute('SELECT * FROM agents');
-  const legacyAgents = legacyResult.rows as unknown as LegacyRow[];
+  const legacyAgents = (legacyResult.rows as unknown as LegacyRow[]).sort((a, b) => {
+    const aId = textValue(a.id, '');
+    const bId = textValue(b.id, '');
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
+  });
 
   for (let index = 0; index < legacyAgents.length; index += 1) {
     const legacy = legacyAgents[index];
     const id = textValue(legacy.id, '');
     if (!id) continue;
+    const canonicalId = LEGACY_TO_CANONICAL[id] ?? id;
 
     const name = textValue(legacy.name, id);
     const roleTitle = textValue(legacy.role_title ?? legacy.roleTitle ?? legacy.title ?? legacy.role, 'موظف');
@@ -401,7 +589,7 @@ async function copyAgentsAndDesks(
         can_mutate_apps, color, created_at, updated_at
       ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       args: [
-        id,
+        canonicalId,
         name,
         roleTitle,
         roleCode,
@@ -423,8 +611,8 @@ async function copyAgentsAndDesks(
 
     if (existingTarget.has('desks_v2')) {
       const currentDesk = await targetClient.execute({
-        sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1',
-        args: [id],
+        sql: 'SELECT id FROM desks_v2 WHERE agent_id IN (?, ?) LIMIT 1',
+        args: [canonicalId, id],
       });
       if (currentDesk.rows.length) continue;
 
@@ -432,13 +620,14 @@ async function copyAgentsAndDesks(
       const hasLegacyY = legacy.desk_y != null || legacy.deskY != null;
       const fallbackX = 50 + (index % 3) * 70;
       const fallbackY = 160 + Math.floor(index / 3) * 42;
-      const x = numberValue(legacy.desk_x ?? legacy.deskX, fallbackX);
-      const y = numberValue(legacy.desk_y ?? legacy.deskY, fallbackY);
-      const deskId = `legacy-desk-${id}`;
+      const preferredX = hasLegacyX ? numberValue(legacy.desk_x ?? legacy.deskX, fallbackX) : null;
+      const preferredY = hasLegacyY ? numberValue(legacy.desk_y ?? legacy.deskY, fallbackY) : null;
+      const position = await allocateDeskPosition(targetClient, preferredX, preferredY, index);
+      const deskId = `legacy-desk-${canonicalId}`;
       const insertDesk = await targetClient.execute({
         sql: `INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, id, x, y, 1, createdAt],
+        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, canonicalId, position.x, position.y, 1, createdAt],
       });
       counts.desks_v2 += insertDesk.rowsAffected;
       if (!hasLegacyX || !hasLegacyY) {
@@ -450,19 +639,110 @@ async function copyAgentsAndDesks(
   return counts;
 }
 
+function quoteIdentifier(value: string): string {
+  return `"${value.replace(/"/g, '""')}"`;
+}
+
+async function reconcileCopyKeys(
+  sourceClient: ReturnType<typeof createClient>,
+  targetClient: ReturnType<typeof createClient>,
+  sourceTables: Set<string>,
+  targetTables: Set<string>,
+): Promise<Record<string, number>> {
+  const result: Record<string, number> = {};
+  let missingTotal = 0;
+
+  for (const spec of COPIES) {
+    if (!sourceTables.has(spec.source)) continue;
+    const keyColumn = spec.targetColumns[0];
+    if (!keyColumn) continue;
+    const reconciliationPrefix = `reconcile_${spec.source}_to_${spec.target}`;
+    const sourceRows = await sourceClient.execute(
+      `SELECT ${quoteIdentifier(keyColumn)} AS copy_key FROM ${quoteIdentifier(spec.source)}`,
+    );
+    const sourceKeys = new Set(sourceRows.rows
+      .map((row) => row.copy_key)
+      .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+      .map(String));
+
+    let targetKeys = new Set<string>();
+    if (targetTables.has(spec.target)) {
+      const targetRows = await targetClient.execute(
+        `SELECT ${quoteIdentifier(keyColumn)} AS copy_key FROM ${quoteIdentifier(spec.target)}`,
+      );
+      targetKeys = new Set(targetRows.rows
+        .map((row) => row.copy_key)
+        .filter((value): value is string | number => typeof value === 'string' || typeof value === 'number')
+        .map(String));
+    }
+
+    const missing = [...sourceKeys].filter((key) => !targetKeys.has(key));
+    result[`${reconciliationPrefix}_source_keys`] = sourceKeys.size;
+    result[`${reconciliationPrefix}_target_keys`] = targetKeys.size;
+    result[`${reconciliationPrefix}_missing_keys`] = missing.length;
+    missingTotal += missing.length;
+    if (missing.length) {
+      console.error(`[db:copy] Missing ${missing.length} source keys in ${spec.target}; sample: ${missing.slice(0, 10).join(', ')}`);
+    }
+  }
+
+  if (sourceTables.has('agents_v2') || sourceTables.has('agents')) {
+    const expectedAgentIds = new Set<string>();
+    for (const table of ['agents_v2', 'agents']) {
+      if (!sourceTables.has(table)) continue;
+      const rows = await sourceClient.execute(`SELECT id FROM ${quoteIdentifier(table)}`);
+      for (const row of rows.rows) {
+        if (typeof row.id !== 'string') continue;
+        expectedAgentIds.add(LEGACY_TO_CANONICAL[row.id] ?? row.id);
+      }
+    }
+    let targetAgentRows: Array<{ id: unknown }> = [];
+    if (targetTables.has('agents_v2')) {
+      const targetRows = await targetClient.execute('SELECT id FROM agents_v2');
+      targetAgentRows = targetRows.rows as unknown as Array<{ id: unknown }>;
+    }
+    const targetAgentIds = new Set(targetAgentRows
+      .map((row) => row.id)
+      .filter((value): value is string => typeof value === 'string'));
+    const missingAgents = [...expectedAgentIds].filter((id) => !targetAgentIds.has(id));
+    result.reconcile_agents_expected = expectedAgentIds.size;
+    result.reconcile_agents_missing = missingAgents.length;
+    missingTotal += missingAgents.length;
+    if (missingAgents.length) {
+      console.error(`[db:copy] Missing canonical agent IDs after recovery: ${missingAgents.join(', ')}`);
+    }
+  }
+
+  result.reconciliation_missing_total = missingTotal;
+  return result;
+}
+
 export async function copyLegacyData(): Promise<Record<string, number>> {
-  const sourcePath = localDatabasePath(process.env.DATABASE_PATH || './data/office.db');
+  const configuredSourcePath = process.env.DATABASE_PATH?.trim();
+  const sourcePath = localDatabasePath(configuredSourcePath || './data/office.db');
   const targetUrl = process.env.DATABASE_URL || 'file:./data/office.db';
   const targetPath = targetLocalPath(targetUrl);
+  const remoteTarget = targetPath === null;
 
+  if (remoteTarget && process.env.NODE_ENV === 'production' && !configuredSourcePath) {
+    throw new Error('DATABASE_PATH must explicitly identify the legacy SQLite source for remote production data recovery.');
+  }
   if (!existsSync(sourcePath)) {
-    console.warn(`[db:copy] Legacy source database not found at ${sourcePath}; no legacy rows were copied.`);
+    if (configuredSourcePath) {
+      throw new Error(`Configured DATABASE_PATH does not exist: ${sourcePath}`);
+    }
+    console.warn(`[db:copy] Default legacy source database not found at ${sourcePath}; no legacy rows were copied.`);
     return {};
   }
 
   const sameLocalDatabase = targetPath !== null && resolve(sourcePath) === resolve(targetPath);
+  const authToken = process.env.DATABASE_AUTH_TOKEN?.trim();
+  const isRemoteTarget = !targetUrl.startsWith('file:') && targetUrl !== ':memory:';
+  if (isRemoteTarget && process.env.NODE_ENV === 'production' && !authToken) {
+    throw new Error('DATABASE_AUTH_TOKEN is required to copy legacy data into a remote production database.');
+  }
   const sourceClient = createClient({ url: pathToFileURL(sourcePath).href });
-  const targetClient = sameLocalDatabase ? sourceClient : createClient({ url: targetUrl });
+  const targetClient = sameLocalDatabase ? sourceClient : createClient({ url: targetUrl, ...(authToken ? { authToken } : {}) });
 
   try {
     const sourceTables = await sourceClient.execute("SELECT name FROM sqlite_master WHERE type='table'");
@@ -489,6 +769,12 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     // historical actors, because activity_events_v2.agent_id is nullable.
     copied.activity_events_v2 = await copyActivityRows(sourceClient, targetClient, 'activity_events_v2', '');
     copied.activity_events_v2 += await copyActivityRows(sourceClient, targetClient, 'agent_activities_v2', 'migrated-');
+    copied.canonicalized_agent_references = await canonicalizeAgentReferences(targetClient, existingTarget);
+    const reconciliation = await reconcileCopyKeys(sourceClient, targetClient, existingSource, existingTarget);
+    Object.assign(copied, reconciliation);
+    if (process.env.NODE_ENV === 'production' && reconciliation.reconciliation_missing_total > 0) {
+      throw new Error(`Legacy recovery reconciliation failed: ${reconciliation.reconciliation_missing_total} source keys are missing in the canonical target.`);
+    }
 
     const summary = Object.entries(copied).map(([table, count]) => `${table}+${count}`).join(', ');
     console.info(`[db:copy] Source: ${sourcePath}`);

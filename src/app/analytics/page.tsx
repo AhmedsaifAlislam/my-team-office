@@ -16,7 +16,7 @@ interface Analytics {
   runtime: { byStatus: Counts };
   bridge: { byStatus: Counts };
   activity: { last24h: number };
-  requestLatency: { window: string; samples: number; routes: Array<{ route: string; samples: number; p50Ms: number; p95Ms: number; errors: number; errorRate: number }> };
+  requestLatency: { window: string; samples: number; routes: Array<{ method: string; route: string; samples: number; p50Ms: number; p95Ms: number; errors: number; errorRate: number }> };
   usage: { last24h: MetricWindow; last7d: MetricWindow; byModel: Array<MetricWindow & { model: string }> };
   measurementGaps: string[];
 }
@@ -147,8 +147,8 @@ export default function AnalyticsPage() {
             {data.requestLatency.routes.length === 0 ? <p className="text-xs text-fg-tertiary">لم تُجمع عينات بعد. ستظهر القياسات بعد استخدام المسارات التي تم تفعيل instrumentation لها.</p> : (
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[620px] text-xs text-right">
-                  <thead className="text-fg-tertiary border-b border-border-primary"><tr><th className="py-2">المسار</th><th className="py-2">العينات</th><th className="py-2">P50</th><th className="py-2">P95</th><th className="py-2">أخطاء 5xx</th></tr></thead>
-                  <tbody>{data.requestLatency.routes.map((row) => <tr key={row.route} className="border-b border-border-primary/60"><td className="py-2 font-mono" dir="ltr">{row.route}</td><td className="py-2 tabular-nums">{number(row.samples)}</td><td className="py-2 tabular-nums">{number(row.p50Ms)} ms</td><td className="py-2 tabular-nums">{number(row.p95Ms)} ms</td><td className="py-2 tabular-nums">{number(row.errors)} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody>
+                  <thead className="text-fg-tertiary border-b border-border-primary"><tr><th className="py-2">الطريقة</th><th className="py-2">المسار</th><th className="py-2">العينات</th><th className="py-2">P50</th><th className="py-2">P95</th><th className="py-2">أخطاء 5xx</th></tr></thead>
+                  <tbody>{data.requestLatency.routes.map((row) => <tr key={`${row.method}:${row.route}`} className="border-b border-border-primary/60"><td className="py-2 font-mono" dir="ltr">{row.method}</td><td className="py-2 font-mono" dir="ltr">{row.route}</td><td className="py-2 tabular-nums">{number(row.samples)}</td><td className="py-2 tabular-nums">{number(row.p50Ms)} ms</td><td className="py-2 tabular-nums">{number(row.p95Ms)} ms</td><td className="py-2 tabular-nums">{number(row.errors)} ({(row.errorRate * 100).toFixed(1)}%)</td></tr>)}</tbody>
                 </table>
               </div>
             )}

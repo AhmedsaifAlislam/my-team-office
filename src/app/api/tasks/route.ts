@@ -104,7 +104,7 @@ async function postTask(req: NextRequest) {
     }
 
     const session = auth.session!;
-    const manager = canManageAllTasks(session);
+    const manager = await canManageAllTasks(session);
     let assigneeId: string | null = null;
     if (body.assigneeId !== undefined && body.assigneeId !== null && body.assigneeId !== '') {
       if (typeof body.assigneeId !== 'string' || !body.assigneeId.trim()) {
@@ -175,13 +175,14 @@ async function postTask(req: NextRequest) {
         eventType: 'task_created',
         zone: 'tasks',
         summary: `تم إنشاء المهمة: ${task.title}`,
-        payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority }),
+        payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority, actor: { type: session.userType, id: session.userId } }),
+        correlationId: task.id,
         createdAt: now,
       });
       await tx.insert(runtimeEventsV2).values({
         id: generateId('runtime-event'),
         eventType: 'task_created',
-        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId, status, priority }),
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId, status, priority, actor: { type: session.userType, id: session.userId } }),
         correlationId: task.id,
         dedupeKey: `task-created:${task.id}`,
         status: 'pending',

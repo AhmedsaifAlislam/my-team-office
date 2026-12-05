@@ -73,18 +73,21 @@ async function getAnalytics(req: NextRequest) {
     const [usage7d] = usage7dRows;
     const [completedLast7d] = completedRows;
     const [activityLast24h] = activityRows;
-    const groupedMetrics = new Map<string, Array<{ durationMs: number; statusCode: number }>>();
+    const groupedMetrics = new Map<string, { method: string; route: string; rows: Array<{ durationMs: number; statusCode: number }> }>();
     for (const row of requestMetricRows) {
-      const bucket = groupedMetrics.get(row.route) ?? [];
-      bucket.push({ durationMs: Number(row.durationMs), statusCode: Number(row.statusCode) });
-      groupedMetrics.set(row.route, bucket);
+      const method = String(row.method);
+      const key = `${method} ${row.route}`;
+      const bucket = groupedMetrics.get(key) ?? { method, route: row.route, rows: [] };
+      bucket.rows.push({ durationMs: Number(row.durationMs), statusCode: Number(row.statusCode) });
+      groupedMetrics.set(key, bucket);
     }
     const percentile = (values: number[], p: number) => {
       if (!values.length) return 0;
       const sorted = [...values].sort((a, b) => a - b);
       return sorted[Math.min(sorted.length - 1, Math.ceil(p * sorted.length) - 1)];
     };
-    const routeLatency = Array.from(groupedMetrics.entries()).map(([route, rows]) => ({
+    const routeLatency = Array.from(groupedMetrics.values()).map(({ method, route, rows }) => ({
+      method,
       route,
       samples: rows.length,
       p50Ms: percentile(rows.map((row) => row.durationMs), 0.5),

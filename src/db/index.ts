@@ -3,6 +3,7 @@ import { drizzle } from 'drizzle-orm/libsql';
 import * as schema from './schema';
 import { eq, desc, asc, and, or, sql, max, isNull, gt } from 'drizzle-orm';
 import crypto from 'node:crypto';
+import { filterCanonicalAgentRows } from '@/lib/auth/identity-maps';
 import type {
   MaintenanceResult,
   Order as OrderShape,
@@ -15,7 +16,12 @@ const globalForDb = globalThis as unknown as {
 
 function createDrizzleClient() {
   const url = process.env.DATABASE_URL || 'file:./data/office.db';
-  const client = createClient({ url });
+  const authToken = process.env.DATABASE_AUTH_TOKEN?.trim();
+  const isRemote = !url.startsWith('file:') && url !== ':memory:';
+  if (isRemote && process.env.NODE_ENV === 'production' && !authToken) {
+    throw new Error('DATABASE_AUTH_TOKEN is required for a remote production DATABASE_URL.');
+  }
+  const client = createClient({ url, ...(authToken ? { authToken } : {}) });
   return drizzle(client, { schema });
 }
 
@@ -30,7 +36,8 @@ if (process.env.NODE_ENV !== 'production') {
 // ============================================
 
 export async function getAllAgents() {
-  return db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt));
+  const rows = await db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt));
+  return filterCanonicalAgentRows(rows);
 }
 
 export async function getAgentById(id: string) {
@@ -219,21 +226,33 @@ export async function updateProposalDecision(id: string, decisionStatus: string,
 // Activity Events Helpers
 // ============================================
 
-export async function getRecentEvents(limit = 50) {
+export async function listActivityEvents(agentId?: string | null, limit = 50) {
+  const requested = Number.isFinite(limit) ? Math.floor(limit) : 50;
+  const safeLimit = Math.min(Math.max(requested, 1), 200);
+  const normalizedAgentId = agentId?.trim();
+
+  if (normalizedAgentId) {
+    return db
+      .select()
+      .from(schema.activityEvents)
+      .where(eq(schema.activityEvents.agentId, normalizedAgentId))
+      .orderBy(desc(schema.activityEvents.createdAt), desc(schema.activityEvents.id))
+      .limit(safeLimit);
+  }
+
   return db
     .select()
     .from(schema.activityEvents)
-    .orderBy(desc(schema.activityEvents.createdAt))
-    .limit(limit);
+    .orderBy(desc(schema.activityEvents.createdAt), desc(schema.activityEvents.id))
+    .limit(safeLimit);
+}
+
+export async function getRecentEvents(limit = 50) {
+  return listActivityEvents(null, limit);
 }
 
 export async function getEventsByAgent(agentId: string, limit = 20) {
-  return db
-    .select()
-    .from(schema.activityEvents)
-    .where(eq(schema.activityEvents.agentId, agentId))
-    .orderBy(desc(schema.activityEvents.createdAt))
-    .limit(limit);
+  return listActivityEvents(agentId, limit);
 }
 
 export async function createEvent(data: schema.NewActivityEvent) {
@@ -893,7 +912,7 @@ export async function completeBridgeJob(id: string, resultData: Record<string, u
 
 export async function getState() {
   const [agents, channels, orders, approvals, inbox, tasks, bridgeJobs, stats] = await Promise.all([
-    db.select().from(schema.agents).orderBy(asc(schema.agents.createdAt)),
+    getAllAgents(),
     db.select().from(schema.channelsV2).orderBy(asc(schema.channelsV2.createdAt)),
     db.select().from(schema.ordersV2).orderBy(desc(schema.ordersV2.createdAt)).limit(80),
     db.select().from(schema.approvalsV2).orderBy(desc(schema.approvalsV2.createdAt)).limit(100),

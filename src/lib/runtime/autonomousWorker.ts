@@ -268,20 +268,37 @@ async function handleTaskCreated(event: AutonomousEvent): Promise<void> {
 async function handleTaskChanged(event: AutonomousEvent): Promise<void> {
   const { payload } = event;
   const assigneeId = typeof payload.assigneeId === 'string' ? payload.assigneeId : null;
-  if (!assigneeId) return;
+  const previousAssigneeId = typeof payload.previousAssigneeId === 'string' ? payload.previousAssigneeId : null;
+  const recipients = [...new Set([assigneeId, previousAssigneeId].filter((id): id is string => Boolean(id)))];
+  if (!recipients.length) return;
   const nowIso = new Date().toISOString();
-  await db.insert(activityEvents).values({
-    id: event.id ? `evt-${event.id}-task-changed` : generateId('evt-task-change'),
-    agentId: assigneeId,
-    eventType: event.type,
-    zone: 'boardroom',
-    kind: 'notification',
-    summary: event.type === 'task_completed' ? `تم إنجاز المهمة: ${payload.title ?? ''}` : `تم تحديث المهمة: ${payload.title ?? ''}`,
-    payloadJson: JSON.stringify(payload),
-    riskLevel: 'low',
-    correlationId: event.correlationId,
-    createdAt: nowIso,
-  }).onConflictDoNothing();
+
+  for (const recipientId of recipients) {
+    const isNewAssignee = recipientId === assigneeId && recipientId !== previousAssigneeId;
+    const isRemovedAssignee = recipientId === previousAssigneeId && recipientId !== assigneeId;
+    const summary = event.type === 'task_completed'
+      ? `تم إنجاز المهمة: ${payload.title ?? ''}`
+      : payload.status === 'ARCHIVED'
+        ? `تمت أرشفة المهمة: ${payload.title ?? ''}`
+        : isNewAssignee
+          ? `تم إسناد مهمة إليك: ${payload.title ?? ''}`
+          : isRemovedAssignee
+            ? `تم سحب إسناد المهمة: ${payload.title ?? ''}`
+            : `تم تحديث المهمة: ${payload.title ?? ''}`;
+
+    await db.insert(activityEvents).values({
+      id: event.id ? `evt-${event.id}-task-changed-${recipientId}` : generateId('evt-task-change'),
+      agentId: recipientId,
+      eventType: event.type,
+      zone: 'boardroom',
+      kind: 'notification',
+      summary,
+      payloadJson: JSON.stringify(payload),
+      riskLevel: 'low',
+      correlationId: event.correlationId,
+      createdAt: nowIso,
+    }).onConflictDoNothing();
+  }
 }
 
 /**
