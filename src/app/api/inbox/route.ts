@@ -3,11 +3,12 @@ import { addInboxItem, getBridgeToken, getInboxItems } from "@/db";
 import type { InboxItem, StructuredMessage } from "@/lib/types";
 import { verifyBridgeTokenHeader } from "@/lib/auth/bridge";
 import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_INBOX);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_INBOX);
   if (!auth.authorized) return auth.response!;
 
   const items = await getInboxItems(40);
@@ -21,6 +22,13 @@ export async function POST(req: NextRequest) {
   if (!bridgeResult.valid) {
     const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_BRIDGE);
     if (!auth.authorized) return auth.response!;
+    if (!(await hasSessionCapability(auth.session!, "inbox.write", "inbox/items"))) {
+      return NextResponse.json({ ok: false, error: "INBOX_CAPABILITY_NOT_GRANTED" }, { status: 403 });
+    }
+  } else {
+    if (!(await hasSessionCapability({ userType: "agent", userId: "ops" }, "inbox.write", "inbox/items"))) {
+      return NextResponse.json({ ok: false, error: "INBOX_CAPABILITY_NOT_GRANTED" }, { status: 403 });
+    }
   }
 
   const body = (await req.json().catch(() => ({}))) as {
