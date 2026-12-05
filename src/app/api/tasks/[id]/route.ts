@@ -5,7 +5,7 @@ import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
-import { canTransitionTask, isTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
+import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -49,7 +49,11 @@ export async function GET(
     const result = await getTaskForActor(id, auth.session!);
     if (result.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!result.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    return NextResponse.json({ ok: true, task: result.task });
+    return NextResponse.json({ ok: true, task: {
+      ...result.task,
+      status: normalizeTaskStatus(result.task.status) ?? 'INBOX',
+      priority: normalizeTaskPriority(result.task.priority),
+    } });
   } catch (error) {
     console.error('GET /api/tasks/[id] error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to fetch task' }, { status: 500 });
