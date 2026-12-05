@@ -248,6 +248,9 @@ export async function DELETE(
   try {
     const { id } = await context.params;
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'tasks.write', `tasks/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'TASK_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const access = await getTaskForActor(id, session);
     if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
     if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
