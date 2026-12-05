@@ -336,7 +336,7 @@ export async function getMessagesByChannel(channelId: string, limit = 60) {
     .select()
     .from(schema.messagesV2)
     .where(eq(schema.messagesV2.channelId, channelId))
-    .orderBy(desc(schema.messagesV2.createdAt))
+    .orderBy(desc(schema.messagesV2.createdAt), desc(schema.messagesV2.id))
     .limit(limit);
 }
 
