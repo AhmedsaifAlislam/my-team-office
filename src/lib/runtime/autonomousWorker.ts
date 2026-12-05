@@ -440,12 +440,48 @@ export async function executeAutonomousTick(): Promise<AgentJobV2[]> {
 async function reconcileAssignedTasks(): Promise<void> {
   const assigned = await db.select({
     id: tasksV2.id,
+    title: tasksV2.title,
     assigneeId: tasksV2.assigneeId,
     assignmentVersion: tasksV2.assignmentVersion,
   }).from(tasksV2).where(inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS'])).limit(100);
 
   for (const task of assigned) {
-    if (task.assigneeId) await enqueueTaskExecution(task);
+    if (!task.assigneeId) continue;
+    const [assignee] = await db.select({ id: agents.id }).from(agents)
+      .where(eq(agents.id, task.assigneeId)).limit(1);
+    if (!assignee) {
+      const now = new Date().toISOString();
+      await db.transaction(async (tx) => {
+        await tx.update(tasksV2).set({
+          status: 'BLOCKED',
+          nextAction: 'الموظف المكلف غير موجود في دليل الموظفين؛ يلزم إعادة الإسناد',
+          updatedAt: now,
+        }).where(and(
+          eq(tasksV2.id, task.id),
+          eq(tasksV2.assigneeId, task.assigneeId),
+          inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
+        ));
+        await tx.insert(activityEvents).values({
+          id: `task-assignee-missing-${task.id}-${task.assignmentVersion}`,
+          agentId: null,
+          eventType: 'task_assignment_invalid',
+          zone: 'tasks',
+          kind: 'task_execution',
+          summary: `تم إيقاف المهمة بسبب موظف مكلف غير موجود: ${task.title}`,
+          payloadJson: JSON.stringify({ taskId: task.id, assigneeId: task.assigneeId }),
+          riskLevel: 'high',
+          correlationId: task.id,
+          createdAt: now,
+        }).onConflictDoNothing();
+      });
+      continue;
+    }
+
+    try {
+      await enqueueTaskExecution(task);
+    } catch (error) {
+      console.error('[AutonomousWorker] Task enqueue deferred until next reconciliation', task.id, error);
+    }
   }
 }
 
