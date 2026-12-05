@@ -57,7 +57,7 @@ function tokens(value: string): Set<string> {
 export async function getAgentProjectIds(agentId: string): Promise<string[]> {
   const rows = await db.select({ project: tasksV2.project })
     .from(tasksV2)
-    .where(and(eq(tasksV2.assigneeId, agentId), sql`${tasksV2.status} NOT IN ('ARCHIVED', 'CANCELLED')`));
+    .where(and(eq(tasksV2.assigneeId, agentId), sql`${tasksV2.status} NOT IN ('DONE', 'COMPLETED', 'ARCHIVED', 'CANCELLED')`));
   return [...new Set(rows.map((row) => row.project).filter((project): project is string => Boolean(project)))];
 }
 
