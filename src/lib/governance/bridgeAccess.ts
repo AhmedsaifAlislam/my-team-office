@@ -19,6 +19,8 @@ export async function authorizeBridgeJobAccess(
 ): Promise<NextResponse | null> {
   const bridge = await verifyBridgeTokenHeader(req);
   let agentId: string | null = null;
+  const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
+  const resource = `bridge.jobs/${jobType}`;
 
   if (bridge.valid) {
     agentId = 'ops';
@@ -26,10 +28,9 @@ export async function authorizeBridgeJobAccess(
     const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_BRIDGE);
     if (!auth.authorized) return auth.response!;
     const session = auth.session!;
+
     if (session.userType === 'owner' || session.userType === 'system') {
-      if (!agentId) return NextResponse.json({ ok: false, error: 'BRIDGE_CAPABILITY_FORBIDDEN' }, { status: 403 });
-  const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
-      await hasSessionCapability(session, capability, `bridge.jobs/${jobType}`);
+      await hasSessionCapability(session, capability, resource);
       return null;
     }
     if (session.userType !== 'agent') {
@@ -38,18 +39,17 @@ export async function authorizeBridgeJobAccess(
     agentId = await requireCanonicalAgentId(session.userId);
   }
 
-  const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
   const decision = await authorizeAgentCapability({
     agentId,
     capability,
-    resource: `bridge.jobs/${jobType}`,
+    resource,
   });
   if (!decision.allowed) {
     return NextResponse.json({
       ok: false,
       error: 'BRIDGE_CAPABILITY_NOT_GRANTED',
       capability,
-      resource: `bridge.jobs/${jobType}`,
+      resource,
     }, { status: 403 });
   }
   return null;
