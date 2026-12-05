@@ -265,22 +265,10 @@ export async function resolveAgentIdentity(inputId: string): Promise<ResolvedIde
     };
   }
 
-  // 1. Try exact database match (canonical)
-  let agent = await getAgentFromDb(trimmed);
-  if (agent) {
-    return {
-      canonicalId: agent.id,
-      displayName: agent.name,
-      role: agent.role,
-      permissions: getPermissionsForRole(agent.role),
-      isLegacy: false,
-      isSystem: [SYSTEM_AGENT_IDS.OPS, SYSTEM_AGENT_IDS.SULTAN].includes(agent.id as typeof SYSTEM_AGENT_IDS.OPS),
-      isOwner: false,
-      source: 'database',
-    };
-  }
-
-  // 2. Check legacy map
+  // 1. Resolve explicit legacy aliases before exact matches. If both an old
+  // alias row and its canonical row exist, all auth decisions must converge
+  // on the canonical row rather than whichever ID happened to be queried.
+  let agent: CanonicalAgent | null = null;
   const canonicalFromLegacy = LEGACY_TO_CANONICAL[trimmed];
   if (canonicalFromLegacy) {
     agent = await getAgentFromDb(canonicalFromLegacy);
@@ -296,6 +284,21 @@ export async function resolveAgentIdentity(inputId: string): Promise<ResolvedIde
         source: 'legacy-map',
       };
     }
+  }
+
+  // 2. Exact database match for canonical IDs and custom agents.
+  agent = await getAgentFromDb(trimmed);
+  if (agent) {
+    return {
+      canonicalId: agent.id,
+      displayName: agent.name,
+      role: agent.role,
+      permissions: getPermissionsForRole(agent.role),
+      isLegacy: false,
+      isSystem: [SYSTEM_AGENT_IDS.OPS, SYSTEM_AGENT_IDS.SULTAN].includes(agent.id as typeof SYSTEM_AGENT_IDS.OPS),
+      isOwner: false,
+      source: 'database',
+    };
   }
 
   // 3. Try name match in database (for legacy IDs that might not map directly)
