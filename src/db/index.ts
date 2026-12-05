@@ -806,7 +806,14 @@ export async function upsertWindow(data: schema.NewWindowV2) {
     // A window ID is globally unique. Never let an upsert transfer ownership.
     if (existingById[0].userId !== data.userId) return null;
 
-    const { id, userId, createdAt: _createdAt, ...patch } = data;
+    const { id, userId } = data;
+    const patch = {
+      type: data.type,
+      title: data.title,
+      bounds: data.bounds,
+      state: data.state,
+      metadata: data.metadata,
+    };
     await db
       .update(schema.windowsV2)
       .set({ ...patch, updatedAt: now })
