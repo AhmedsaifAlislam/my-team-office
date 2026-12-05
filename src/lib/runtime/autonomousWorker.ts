@@ -242,7 +242,7 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
     degraded: true,
   });
   const [latestTask] = await db.select().from(tasksV2).where(eq(tasksV2.id, task.id)).limit(1);
-  if (!latestTask || latestTask.assigneeId !== agent.id) {
+  if (!latestTask || latestTask.assigneeId !== agent.id || latestTask.assignmentVersion !== jobAssignmentVersion) {
     await cancelClaimedAgentJob(job.id, workerId, 'Task was removed or reassigned after generation');
     return;
   }
