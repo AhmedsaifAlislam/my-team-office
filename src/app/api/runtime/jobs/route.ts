@@ -15,7 +15,7 @@ export async function GET(req: NextRequest) {
   try {
     const session = auth.session!;
     const manager = session.userType === 'owner' || session.userType === 'system' ||
-      sessionHasPermission(session, Permission.CAN_TRIGGER_AUTONOMOUS);
+      sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
     const filters: SQL[] = [];
     if (!manager) {
       if (session.userType !== 'agent') {
