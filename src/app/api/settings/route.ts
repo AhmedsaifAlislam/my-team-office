@@ -20,7 +20,7 @@ export async function GET(req: Request) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_SETTINGS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_SETTINGS);
   if (!auth.authorized) return auth.response!;
 
   const body = (await req.json().catch(() => ({}))) as { elarabyExtensionId?: string };
