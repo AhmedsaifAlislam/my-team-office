@@ -113,6 +113,16 @@ export async function POST(
         seq: (sequence?.maxSeq ?? 0) + 1,
         createdAt: now,
       }).returning();
+      await tx.insert(activityEvents).values({
+        id: generateId('evt'),
+        agentId: actorAgentId,
+        eventType: 'message_posted',
+        zone: agent.zone,
+        summary: `رسالة جديدة في المحادثة المباشرة مع ${agent.name}`,
+        payloadJson: JSON.stringify({ discussionId: activeDiscussionId, messageId: userMessageId, role: actorRole }),
+        correlationId: activeDiscussionId,
+        createdAt: now,
+      });
       await tx.update(discussions).set({ updatedAt: now }).where(eq(discussions.id, activeDiscussionId));
       return inserted;
     });
