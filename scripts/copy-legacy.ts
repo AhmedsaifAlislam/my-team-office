@@ -296,6 +296,83 @@ async function copyActivityRows(
   return copied;
 }
 
+async function canonicalizeAgentReferences(
+  targetClient: ReturnType<typeof createClient>,
+  targetTables: Set<string>,
+): Promise<number> {
+  const directColumns: Array<{ table: string; column: string }> = [
+    { table: 'discussions_v2', column: 'initiator_id' },
+    { table: 'discussion_messages_v2', column: 'agent_id' },
+    { table: 'agent_window_preferences_v2', column: 'agent_id' },
+    { table: 'windows_v2', column: 'user_id' },
+    { table: 'tasks_v2', column: 'assignee_id' },
+    { table: 'tasks_v2', column: 'created_by' },
+    { table: 'approvals_v2', column: 'agent_id' },
+    { table: 'approvals_v2', column: 'decided_by' },
+    { table: 'memories_v2', column: 'agent_id' },
+    { table: 'usage_v2', column: 'agent_id' },
+    { table: 'messages_v2', column: 'sender_id' },
+  ];
+  let changed = 0;
+
+  for (const [legacyId, canonicalId] of Object.entries(LEGACY_TO_CANONICAL)) {
+    if (legacyId === canonicalId) continue;
+    const canonical = await targetClient.execute({
+      sql: 'SELECT id FROM agents_v2 WHERE id = ? LIMIT 1',
+      args: [canonicalId],
+    });
+    if (!canonical.rows.length) continue;
+
+    for (const spec of directColumns) {
+      if (!targetTables.has(spec.table)) continue;
+      const info = await targetClient.execute(`PRAGMA table_info(${'`'}${spec.table}${'`'})`);
+      if (!info.rows.some((row) => String(row.name) === spec.column)) continue;
+      const result = await targetClient.execute({
+        sql: `UPDATE ${'`'}${spec.table}${'`'} SET ${'`'}${spec.column}${'`'} = ? WHERE ${'`'}${spec.column}${'`'} = ?`,
+        args: [canonicalId, legacyId],
+      });
+      changed += result.rowsAffected;
+    }
+
+    if (targetTables.has('audit_log_v2')) {
+      for (const [oldActor, newActor] of [[legacyId, canonicalId], [`agent:${legacyId}`, `agent:${canonicalId}`]]) {
+        const result = await targetClient.execute({
+          sql: 'UPDATE audit_log_v2 SET actor = ? WHERE actor = ?',
+          args: [newActor, oldActor],
+        });
+        changed += result.rowsAffected;
+      }
+    }
+
+    for (const jsonSpec of [
+      { table: 'channels_v2', column: 'participant_ids' },
+      { table: 'proposals_v2', column: 'proposed_by_agent_ids' },
+    ]) {
+      if (!targetTables.has(jsonSpec.table)) continue;
+      const info = await targetClient.execute(`PRAGMA table_info(${'`'}${jsonSpec.table}${'`'})`);
+      if (!info.rows.some((row) => String(row.name) === jsonSpec.column)) continue;
+      const rows = await targetClient.execute(`SELECT id, ${'`'}${jsonSpec.column}${'`'} AS value FROM ${'`'}${jsonSpec.table}${'`'}`);
+      for (const row of rows.rows) {
+        if (typeof row.value !== 'string') continue;
+        try {
+          const value = JSON.parse(row.value);
+          if (!Array.isArray(value) || !value.includes(legacyId)) continue;
+          const nextValue = JSON.stringify(value.map((item) => item === legacyId ? canonicalId : item));
+          const result = await targetClient.execute({
+            sql: `UPDATE ${'`'}${jsonSpec.table}${'`'} SET ${'`'}${jsonSpec.column}${'`'} = ? WHERE id = ?`,
+            args: [nextValue, row.id as string],
+          });
+          changed += result.rowsAffected;
+        } catch {
+          console.warn(`[db:copy] Could not normalize ${jsonSpec.table}.${jsonSpec.column} for row ${String(row.id)}; source JSON retained.`);
+        }
+      }
+    }
+  }
+
+  return changed;
+}
+
 async function copyCanonicalAgents(
   sourceClient: ReturnType<typeof createClient>,
   targetClient: ReturnType<typeof createClient>,
@@ -311,7 +388,7 @@ async function copyCanonicalAgents(
   const canonicalFirstRows = [...rows.rows].sort((a, b) => {
     const aId = textValue((a as unknown as LegacyRow).id, '');
     const bId = textValue((b as unknown as LegacyRow).id, '');
-    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
   });
   for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
@@ -357,7 +434,7 @@ async function copyCanonicalDesks(
   const canonicalFirstRows = [...rows.rows].sort((a, b) => {
     const aId = textValue((a as unknown as LegacyRow).agent_id, '');
     const bId = textValue((b as unknown as LegacyRow).agent_id, '');
-    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
   });
   for (const raw of canonicalFirstRows) {
     const row = raw as unknown as LegacyRow;
@@ -401,7 +478,7 @@ async function copyAgentsAndDesks(
   const legacyAgents = (legacyResult.rows as unknown as LegacyRow[]).sort((a, b) => {
     const aId = textValue(a.id, '');
     const bId = textValue(b.id, '');
-    return Number(LEGACY_TO_CANONICAL.hasOwnProperty(aId)) - Number(LEGACY_TO_CANONICAL.hasOwnProperty(bId));
+    return Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, aId)) - Number(Object.prototype.hasOwnProperty.call(LEGACY_TO_CANONICAL, bId));
   });
 
   for (let index = 0; index < legacyAgents.length; index += 1) {
@@ -523,6 +600,7 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     // historical actors, because activity_events_v2.agent_id is nullable.
     copied.activity_events_v2 = await copyActivityRows(sourceClient, targetClient, 'activity_events_v2', '');
     copied.activity_events_v2 += await copyActivityRows(sourceClient, targetClient, 'agent_activities_v2', 'migrated-');
+    copied.canonicalized_agent_references = await canonicalizeAgentReferences(targetClient, existingTarget);
 
     const summary = Object.entries(copied).map(([table, count]) => `${table}+${count}`).join(', ');
     console.info(`[db:copy] Source: ${sourcePath}`);
