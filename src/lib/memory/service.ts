@@ -96,7 +96,19 @@ export async function listReadableMemories(
   }
 
   if (options.scope) filters.push(eq(memoriesV2.scope, options.scope));
-  if (access.requestedAgentId) filters.push(eq(memoriesV2.agentId, access.requestedAgentId));
+  if (access.requestedAgentId) {
+    const requestedScopes: SQL[] = [
+      eq(memoriesV2.scope, 'team_shared'),
+      and(eq(memoriesV2.scope, 'agent_private'), eq(memoriesV2.agentId, access.requestedAgentId))!,
+    ];
+    if (access.projectIds?.length) {
+      requestedScopes.push(and(
+        eq(memoriesV2.scope, 'project'),
+        inArray(memoriesV2.projectId, access.projectIds),
+      )!);
+    }
+    filters.push(or(...requestedScopes)!);
+  }
 
   return db.select().from(memoriesV2)
     .where(and(...filters))
