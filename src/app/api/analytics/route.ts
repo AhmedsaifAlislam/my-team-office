@@ -1,3 +1,4 @@
+import { withApiMetrics } from '@/lib/observability/withApiMetrics';
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, gte, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
@@ -10,7 +11,7 @@ function rowsToCounts(rows: Array<{ status: string; count: number }>) {
   return Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
 }
 
-export async function GET(req: NextRequest) {
+async function getAnalytics(req: NextRequest) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
@@ -105,3 +106,5 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: false, error: 'ANALYTICS_UNAVAILABLE' }, { status: 500 });
   }
 }
+
+export const GET = withApiMetrics(getAnalytics);
