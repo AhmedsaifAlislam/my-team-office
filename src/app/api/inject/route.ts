@@ -16,12 +16,17 @@ export async function POST(req: NextRequest) {
   }
 
   const session = auth.session!;
-  let actor = "human";
-  if (session.userType === "system") actor = "system";
-  if (session.userType === "agent") {
+  let actor: string;
+  if (session.userType === "owner") {
+    actor = "human";
+  } else if (session.userType === "system") {
+    actor = "system";
+  } else if (session.userType === "agent") {
     const canonicalAgentId = await requireCanonicalAgentId(session.userId).catch(() => null);
     if (!canonicalAgentId) return NextResponse.json({ ok: false, error: "UNKNOWN_AGENT_IDENTITY" }, { status: 403 });
     actor = `agent:${canonicalAgentId}`;
+  } else {
+    return NextResponse.json({ ok: false, error: "INJECTION_ACTOR_FORBIDDEN" }, { status: 403 });
   }
   const result = await createInjectionJob(orderId, actor);
   return NextResponse.json({
