@@ -14,6 +14,8 @@ import {
   failAgentJob,
   persistAgentJobResult,
   releaseRuntimeLease,
+  renewAgentJobLease,
+  renewRuntimeLease,
   cancelClaimedAgentJob,
 } from './queue';
 import type { AgentJobV2 } from '@/db/schema/runtime';
@@ -161,7 +163,9 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
 
   const marker = `[agent-job:${job.id}]`;
   if (task.status === 'REVIEW' && task.evidence?.includes(marker)) {
-    await completeAgentJob(job.id, workerId, parseJson(job.resultJson, { recovered: true }));
+    if (!await completeAgentJob(job.id, workerId, parseJson(job.resultJson, { recovered: true }))) {
+      throw new Error('JOB_LEASE_LOST_BEFORE_COMPLETION');
+    }
     return;
   }
   if (!['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) {
@@ -233,10 +237,11 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
       reason: generated.reason ?? null,
       generatedAt: new Date().toISOString(),
     };
-    await persistAgentJobResult(job.id, workerId, result);
+    if (!await persistAgentJobResult(job.id, workerId, result)) throw new Error('JOB_LEASE_LOST_BEFORE_RESULT_PERSIST');
     job.resultJson = JSON.stringify(result);
   }
 
+  if (!await renewAgentJobLease(job.id, workerId, 90_000)) throw new Error('JOB_LEASE_LOST_BEFORE_TASK_HANDOFF');
   const result = parseJson<{ content: string; modelUsed?: string; degraded?: boolean; generatedAt?: string }>(job.resultJson, {
     content: 'تعذر استرجاع مخرجات المهمة.',
     degraded: true,
@@ -296,7 +301,7 @@ async function processTaskExecution(job: AgentJobV2, workerId: string): Promise<
     await cancelClaimedAgentJob(job.id, workerId, 'Task changed before review handoff');
     return;
   }
-  await completeAgentJob(job.id, workerId, result);
+  if (!await completeAgentJob(job.id, workerId, result)) throw new Error('JOB_LEASE_LOST_AFTER_TASK_HANDOFF');
 }
 
 async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise<void> {
@@ -364,9 +369,10 @@ async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise
       stats,
       generatedAt: new Date().toISOString(),
     };
-    await persistAgentJobResult(job.id, workerId, result);
+    if (!await persistAgentJobResult(job.id, workerId, result)) throw new Error('JOB_LEASE_LOST_BEFORE_TICK_RESULT_PERSIST');
   }
 
+  if (!await renewAgentJobLease(job.id, workerId, 90_000)) throw new Error('JOB_LEASE_LOST_BEFORE_TICK_ACTIVITY');
   await writeJobActivity(
     `job-tick-${job.id}`,
     agent.id,
@@ -376,7 +382,7 @@ async function processAutonomousTick(job: AgentJobV2, workerId: string): Promise
     result.degraded ? 'medium' : (result.riskLevel as 'low' | 'medium' | 'high') ?? 'low',
     String(result.zone ?? agent.zone),
   );
-  await completeAgentJob(job.id, workerId, result);
+  if (!await completeAgentJob(job.id, workerId, result)) throw new Error('JOB_LEASE_LOST_AFTER_TICK_ACTIVITY');
 }
 
 async function processEventHandler(job: AgentJobV2, workerId: string): Promise<void> {
@@ -434,6 +440,8 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
     }
   }
 
+  if (!await renewAgentJobLease(job.id, workerId, 90_000)) throw new Error('JOB_LEASE_LOST_BEFORE_EVENT_ACTIVITY');
+
   const summaryByType: Record<string, string> = {
     task_created: 'تم تسجيل حدث إنشاء مهمة',
     task_updated: 'تم تسجيل تحديث مهمة',
@@ -457,7 +465,7 @@ async function processEventHandler(job: AgentJobV2, workerId: string): Promise<v
     eventType === 'order_failed' ? 'high' : 'low',
     'boardroom',
   );
-  await completeAgentJob(job.id, workerId, { handled: true, eventType });
+  if (!await completeAgentJob(job.id, workerId, { handled: true, eventType })) throw new Error('JOB_LEASE_LOST_AFTER_EVENT_ACTIVITY');
 }
 
 async function processJob(job: AgentJobV2, workerId: string): Promise<void> {
@@ -600,10 +608,34 @@ async function pumpQueueOnce(): Promise<void> {
   pumping = true;
   let ownsLease = false;
   let job: AgentJobV2 | null = null;
+  let heartbeatTimer: NodeJS.Timeout | undefined;
+  let heartbeatBusy = false;
 
   try {
     ownsLease = await acquireRuntimeLease(workerId, 120_000);
     if (!ownsLease) return;
+
+    heartbeatTimer = setInterval(() => {
+      if (heartbeatBusy || stopping) return;
+      heartbeatBusy = true;
+      void (async () => {
+        try {
+          const runtimeRenewed = await renewRuntimeLease(workerId, 120_000);
+          if (!runtimeRenewed) {
+            console.error('[AutonomousWorker] Global runtime lease was lost');
+            return;
+          }
+          if (job) {
+            const jobRenewed = await renewAgentJobLease(job.id, workerId, 90_000);
+            if (!jobRenewed) console.error('[AutonomousWorker] Job lease was lost:', job.id);
+          }
+        } catch (error) {
+          console.error('[AutonomousWorker] Lease heartbeat failed:', error);
+        } finally {
+          heartbeatBusy = false;
+        }
+      })();
+    }, 30_000);
 
     if (Date.now() - lastReconcileAt > 30_000) {
       await reconcileAssignedTasks();
@@ -623,6 +655,7 @@ async function pumpQueueOnce(): Promise<void> {
   } catch (error) {
     console.error('[AutonomousWorker] Queue pump error:', error);
   } finally {
+    if (heartbeatTimer) clearInterval(heartbeatTimer);
     if (ownsLease) {
       try { await releaseRuntimeLease(workerId); } catch (error) {
         console.error('[AutonomousWorker] Lease release failed:', error);
