@@ -89,6 +89,9 @@ export async function POST(req: Request) {
 export async function PATCH(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_APPROVE);
   if (!auth.authorized) return auth.response!;
+  if (!(await hasSessionCapability(auth.session!, 'proposals.approve', 'proposals/*'))) {
+    return NextResponse.json({ ok: false, error: 'APPROVAL_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+  }
 
   try {
     const body = (await req.json()) as {
