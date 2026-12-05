@@ -15,7 +15,7 @@ function nowIso(): string {
 function canManageAllTasks(session: NonNullable<ReturnType<typeof requirePermission>['session']>): boolean {
   return session.userType === 'owner' ||
     session.userType === 'system' ||
-    sessionHasPermission(session, Permission.CAN_CREATE_TASKS);
+    sessionHasPermission(session, Permission.CAN_MANAGE_AGENTS);
 }
 
 async function getTaskForActor(id: string, session: NonNullable<ReturnType<typeof requirePermission>['session']>) {
@@ -225,11 +225,12 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
-    const [current] = await db.select().from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
-    if (!current) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    if (current.status === 'ARCHIVED') return NextResponse.json({ ok: true, task: current, archived: true });
-
     const session = auth.session!;
+    const access = await getTaskForActor(id, session);
+    if (access.forbidden) return NextResponse.json({ ok: false, error: 'TASK_ACCESS_FORBIDDEN' }, { status: 403 });
+    if (!access.task) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    const current = access.task;
+    if (current.status === 'ARCHIVED') return NextResponse.json({ ok: true, task: current, archived: true });
     const actorAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
       : null;
