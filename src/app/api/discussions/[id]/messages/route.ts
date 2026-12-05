@@ -17,6 +17,9 @@ export async function POST(
     const body = await req.json().catch(() => ({})) as { content?: unknown };
     const content = typeof body.content === 'string' ? body.content : '';
     const session = auth.session!;
+    if (session.userType !== 'owner' && session.userType !== 'system' && session.userType !== 'agent') {
+      return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+    }
     let agentId: string | null = null;
     let role: 'user' | 'agent' | 'system' = 'user';
     if (session.userType === 'agent') {
@@ -28,6 +31,9 @@ export async function POST(
 
     if (!content || !content.trim()) {
       return NextResponse.json({ error: 'Content is required' }, { status: 400 });
+    }
+    if (content.trim().length > 10000) {
+      return NextResponse.json({ error: 'MESSAGE_TOO_LONG', maxLength: 10000 }, { status: 400 });
     }
 
     // Check discussion exists
