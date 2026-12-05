@@ -64,6 +64,13 @@
       "when": 1796600600000,
       "tag": "0008_discussion_title",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796600700000,
+      "tag": "0009_memory_scopes_provenance",
+      "breakpoints": true
     }
   ]
 }

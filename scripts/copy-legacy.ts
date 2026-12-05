@@ -125,9 +125,31 @@ const COPIES: CopySpec[] = [
   },
   {
     target: 'memories_v2',
+    source: 'memories_v2',
+    targetColumns: ['id', 'agent_id', 'kind', 'content', 'importance', 'embedding', 'order_id', 'created_at', 'last_accessed_at', 'scope', 'project_id', 'source', 'source_id', 'tags', 'provenance', 'status', 'retention_until', 'updated_at', 'archived_at', 'access_count'],
+    select: (columns) => [
+      'id', 'agent_id', 'kind', 'content', 'COALESCE(importance, 5)', 'embedding', 'order_id', 'created_at', 'last_accessed_at',
+      columns.has('scope') ? "CASE WHEN scope IN ('agent_private', 'team_shared', 'project') THEN scope ELSE 'agent_private' END" : "'agent_private'",
+      columns.has('project_id') ? 'project_id' : 'NULL',
+      columns.has('source') ? "COALESCE(source, 'legacy')" : "'legacy'",
+      columns.has('source_id') ? 'source_id' : 'NULL',
+      columns.has('tags') ? "COALESCE(tags, '[]')" : "'[]'",
+      columns.has('provenance') ? "COALESCE(provenance, '{}')" : "'{}'",
+      columns.has('status') ? "CASE WHEN status IN ('active', 'archived') THEN status ELSE 'active' END" : "'active'",
+      columns.has('retention_until') ? 'retention_until' : 'NULL',
+      columns.has('updated_at') ? "COALESCE(updated_at, created_at)" : 'created_at',
+      columns.has('archived_at') ? 'archived_at' : 'NULL',
+      columns.has('access_count') ? 'COALESCE(access_count, 0)' : '0',
+    ],
+  },
+  {
+    target: 'memories_v2',
     source: 'memories',
-    targetColumns: ['id', 'agent_id', 'kind', 'content', 'importance', 'embedding', 'order_id', 'created_at', 'last_accessed_at'],
-    select: ['id', 'agent_id', 'kind', 'content', 'COALESCE(importance, 5)', 'embedding', 'order_id', 'created_at', 'last_accessed_at'],
+    targetColumns: ['id', 'agent_id', 'kind', 'content', 'importance', 'embedding', 'order_id', 'created_at', 'last_accessed_at', 'scope', 'project_id', 'source', 'source_id', 'tags', 'provenance', 'status', 'retention_until', 'updated_at', 'archived_at', 'access_count'],
+    select: (columns) => [
+      'id', 'agent_id', 'kind', 'content', 'COALESCE(importance, 5)', 'embedding', 'order_id', 'created_at', 'last_accessed_at',
+      "'agent_private'", 'NULL', "'legacy'", 'NULL', "'[]'", "'{}'", "'active'", 'NULL', 'created_at', 'NULL', '0',
+    ],
   },
   {
     target: 'audit_log_v2',
