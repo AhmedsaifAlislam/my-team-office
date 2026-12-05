@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { activityEvents, discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, desc, max, and } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
 
@@ -10,7 +10,7 @@ export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
-  const auth = requirePermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_DISCUSSIONS);
   if (!auth.authorized) return auth.response!;
 
   try {
