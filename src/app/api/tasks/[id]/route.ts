@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
-import { tasksV2 } from '@/db/schema';
+import { agents, tasksV2 } from '@/db/schema';
 import { eq, sql } from 'drizzle-orm';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 
@@ -41,6 +41,22 @@ export async function PATCH(
   try {
     const { id } = await context.params;
     const body = await req.json().catch(() => ({})) as any;
+
+    if (body.assigneeId !== undefined) {
+      const assigneeId = typeof body.assigneeId === 'string' ? body.assigneeId.trim() : body.assigneeId;
+      if (assigneeId !== null && assigneeId !== '') {
+        if (typeof assigneeId !== 'string') {
+          return NextResponse.json({ ok: false, error: 'Invalid assigneeId' }, { status: 400 });
+        }
+        const assignee = await db.select({ id: agents.id }).from(agents).where(eq(agents.id, assigneeId)).limit(1);
+        if (!assignee[0]) {
+          return NextResponse.json({ ok: false, error: 'Assignee not found', assigneeId }, { status: 422 });
+        }
+        body.assigneeId = assigneeId;
+      } else {
+        body.assigneeId = null;
+      }
+    }
 
     const patch: Record<string, unknown> = { updatedAt: nowIso() };
     const allowedFields = [
