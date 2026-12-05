@@ -588,6 +588,7 @@ async function handleDeadJob(job: AgentJobV2, error: unknown): Promise<void> {
 }
 
 let initialized = false;
+let stopping = false;
 let pumping = false;
 let pumpTimer: NodeJS.Timeout | undefined;
 let scheduleTimer: NodeJS.Timeout | undefined;
@@ -595,7 +596,7 @@ let lastReconcileAt = 0;
 const workerId = generateId('worker');
 
 async function pumpQueueOnce(): Promise<void> {
-  if (pumping) return;
+  if (pumping || stopping) return;
   pumping = true;
   let ownsLease = false;
   let job: AgentJobV2 | null = null;
@@ -638,6 +639,7 @@ async function pumpQueueOnce(): Promise<void> {
 export function initializeAutonomousWorker(): void {
   if (initialized) return;
   initialized = true;
+  stopping = false;
 
   void pumpQueueOnce();
   void executeAutonomousTick().catch((error) => console.error('[AutonomousWorker] Initial tick enqueue failed:', error));
@@ -651,11 +653,12 @@ export function initializeAutonomousWorker(): void {
 }
 
 export function stopAutonomousWorker(): void {
+  stopping = true;
   if (pumpTimer) clearInterval(pumpTimer);
   if (scheduleTimer) clearInterval(scheduleTimer);
   pumpTimer = undefined;
   scheduleTimer = undefined;
   initialized = false;
-  void releaseRuntimeLease(workerId);
+  if (!pumping) void releaseRuntimeLease(workerId);
   console.log('[AutonomousWorker] Durable queue worker stopped');
 }
