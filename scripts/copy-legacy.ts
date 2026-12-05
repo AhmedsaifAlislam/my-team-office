@@ -89,8 +89,8 @@ const COPIES: CopySpec[] = [
   {
     target: 'activity_events_v2',
     source: 'agent_activities_v2',
-    targetColumns: ['id', 'agent_id', 'event_type', 'zone', 'kind', 'summary', 'risk_level', 'created_at'],
-    select: ['id', 'agent_id', "COALESCE(event_type, kind, 'legacy_activity')", 'zone', 'kind', 'summary', "COALESCE(risk_level, 'low')", 'created_at'],
+    targetColumns: ['id', 'agent_id', 'event_type', 'zone', 'kind', 'summary', 'payload_json', 'risk_level', 'created_at'],
+    select: ['id', 'agent_id', "COALESCE(event_type, kind, 'legacy_activity')", 'zone', 'kind', 'summary', "COALESCE(payload_json, '{}')", "COALESCE(risk_level, 'low')", 'created_at'],
   },
 ];
 
@@ -261,12 +261,14 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
     const existingTarget = new Set(targetTables.rows.map((row) => String(row.name)));
     const copied: Record<string, number> = {};
 
+    // Copy agents before dependent activity rows; activity_events_v2.agent_id
+    // references agents_v2 and must never be populated ahead of its parent rows.
+    const workforceCounts = await copyAgentsAndDesks(sourceClient, targetClient, existingSource, existingTarget);
+    Object.assign(copied, workforceCounts);
+
     for (const spec of COPIES) {
       copied[spec.target] = await copyRows(sourceClient, targetClient, existingSource, existingTarget, spec);
     }
-
-    const workforceCounts = await copyAgentsAndDesks(sourceClient, targetClient, existingSource, existingTarget);
-    Object.assign(copied, workforceCounts);
 
     const summary = Object.entries(copied).map(([table, count]) => `${table}+${count}`).join(', ');
     console.info(`[db:copy] Source: ${sourcePath}`);
