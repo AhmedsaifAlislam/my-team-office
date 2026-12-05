@@ -3,6 +3,7 @@ import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
@@ -179,6 +180,7 @@ export async function POST(req: NextRequest) {
       });
     });
 
+    void emitAutonomousEvent('task_created', { taskId: task.id, title: task.title, assigneeId: task.assigneeId, status: task.status, priority: task.priority }, task.id, `task-created:${task.id}`).catch((error) => console.error('[tasks] Failed to enqueue task_created event:', error));
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
