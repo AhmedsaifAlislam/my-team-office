@@ -509,9 +509,19 @@ export function initializeAutonomousWorker(): void {
     autonomousEventBus.subscribe('proposal_decided', handleProposalDecided),
   ];
 
-  // Start the scheduler
-  autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
-  startRuntimeQueue();
+  // Long-lived Node deployments may use the internal timers. Serverless deployments
+  // can set both modes to 'external' and invoke the authenticated worker endpoint
+  // from their platform scheduler instead.
+  if (process.env.RUNTIME_SCHEDULER_MODE !== 'external') {
+    autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
+  } else {
+    console.log('[AutonomousWorker] Internal scheduler disabled; external scheduler mode is active');
+  }
+  if (process.env.RUNTIME_WORKER_MODE !== 'external') {
+    startRuntimeQueue();
+  } else {
+    console.log('[AutonomousWorker] Internal queue polling disabled; external worker mode is active');
+  }
 
   console.log('[AutonomousWorker] Initialized with event-driven architecture');
 }
