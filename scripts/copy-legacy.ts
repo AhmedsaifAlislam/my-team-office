@@ -461,8 +461,13 @@ export async function copyLegacyData(): Promise<Record<string, number>> {
   }
 
   const sameLocalDatabase = targetPath !== null && resolve(sourcePath) === resolve(targetPath);
+  const authToken = process.env.DATABASE_AUTH_TOKEN?.trim();
+  const isRemoteTarget = !targetUrl.startsWith('file:') && targetUrl !== ':memory:';
+  if (isRemoteTarget && process.env.NODE_ENV === 'production' && !authToken) {
+    throw new Error('DATABASE_AUTH_TOKEN is required to copy legacy data into a remote production database.');
+  }
   const sourceClient = createClient({ url: pathToFileURL(sourcePath).href });
-  const targetClient = sameLocalDatabase ? sourceClient : createClient({ url: targetUrl });
+  const targetClient = sameLocalDatabase ? sourceClient : createClient({ url: targetUrl, ...(authToken ? { authToken } : {}) });
 
   try {
     const sourceTables = await sourceClient.execute("SELECT name FROM sqlite_master WHERE type='table'");
