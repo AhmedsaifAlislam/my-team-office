@@ -366,7 +366,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `IMPLEMENTED — OPERATIONS BASELINE PARTIAL` (persisted analytics API/dashboard, real task/agent/runtime/bridge/usage aggregates, database readiness health check, truthful live StatusBar values, and request correlation IDs implemented; request/chat/retrieval latency instrumentation, alerting, complete bridge reliability runbooks, performance budgets, and final backup/restore/release validation remain open).
+**Current status:** `IMPLEMENTED — OPERATIONS AND SELECTED API LATENCY` (persisted operational dashboard, live health/workforce status, request correlation IDs, and persisted p50/p95/status/error metrics for selected task, chat, message, runtime-worker, and bridge routes implemented; full API coverage, retrieval/render instrumentation, alerting, performance budgets, bridge reliability runbooks, retention policy, backup/restore, and final release validation remain open).
 
 ---
 
@@ -495,6 +495,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #21 | Draft/open; Stage 9 responsive navigation/chat-dock corrections, based on `fix/stage-8-capability-governance`; unmerged |
 | PR #23 | Draft/open; Stage 10 observability baseline, based on `fix/stage-9-ui-ux`; unmerged |
 | PR #24 | Draft/open; Stage 8 scoped capability grants and external-action gates, based on `fix/stage-10-observability-release`; unmerged |
+| PR #25 | Stage 10 request metrics and selected-route latency instrumentation; being prepared on `fix/stage-10-request-metrics` |
 | Stage 3–8 implementation | Source-level implementation batches exist; acceptance and runtime validation remain deferred |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
@@ -520,3 +521,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 9 responsive UI batch (PR #21, `fix/stage-9-ui-ux`): added mobile Sidebar drawer/escape dismissal, corrected mobile ChatDock width, and stabilized dock composer sizing. Menu overlap root cause, broader responsive/accessibility/theme audit, and browser validation remain open.
 - **2026-12-05:** Stage 10 observability batch (PR #23, `fix/stage-10-observability-release`): replaced the analytics placeholder with manager-scoped persisted aggregates for workforce, task lifecycle, activity, runtime queue, bridge jobs, model usage/tokens/cost; replaced fake StatusBar metrics with live agent counts and database readiness; reduced the public health response to non-sensitive readiness data; added validated request correlation IDs. Latency metrics, alerting, performance budgets, bridge hardening, runbooks, and final validation remain open.
 - **2026-12-05:** Stage 8 capability follow-up (PR #24, `fix/stage-8-capability-grants`): added migration `0012_capability_grants`, owner-only grant issuance/revocation UI and APIs, exact order resource scopes, maximum-use and expiry enforcement, atomic single-grant consumption and audit records. Autonomous ERP injection and maintenance webhook forwarding now require explicit grants; ERP still requires an approved order. Task-scoped grants are not enabled until a task-to-order contract exists. Grant consumption and job creation still need a shared transaction. Migration execution and validation remain deferred.
+- **2026-12-05:** Stage 10 latency instrumentation follow-up (`fix/stage-10-request-metrics`): added migration `0013_request_metrics`, a reusable route wrapper that persists method/normalized route/status/duration/correlation ID and returns `Server-Timing`; instrumented selected chat, task, messages, workforce, runtime worker, and bridge endpoints; added p50/p95/error-rate reporting to the analytics page. Full route coverage and metrics retention remain open; migration and validation are deferred.
