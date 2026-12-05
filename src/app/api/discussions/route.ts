@@ -17,7 +17,7 @@ import { generateId } from '@/lib/utils';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 
 export async function GET(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
   if (!(await hasSessionCapability(auth.session!, 'discussions.read', 'discussions/*'))) {
     return NextResponse.json({ ok: false, error: 'DISCUSSION_READ_CAPABILITY_NOT_GRANTED' }, { status: 403 });
