@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { proposals } from '@/db/schema';
+import { proposals, runtimeEventsV2 } from '@/db/schema';
 import crypto from 'node:crypto';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 
@@ -60,7 +60,19 @@ export async function POST(req: Request) {
       updatedAt: now,
     };
 
-    await db.insert(proposals).values(record);
+    await db.transaction(async (tx) => {
+      await tx.insert(proposals).values(record);
+      await tx.insert(runtimeEventsV2).values({
+        id: `runtime-proposal-${record.id}-created`,
+        eventType: 'proposal_created',
+        payloadJson: JSON.stringify({ proposalId: record.id, title: record.title, proposedByAgentIds: body.proposedByAgentIds ?? [] }),
+        correlationId: record.id,
+        dedupeKey: `proposal-created:${record.id}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+    });
     return NextResponse.json({ ok: true, proposal: record }, { status: 201 });
   } catch (error) {
     return NextResponse.json(
@@ -85,16 +97,28 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ ok: false, error: 'معرف المقترح وحالة القرار مطلوبان' }, { status: 400 });
     }
 
-    await db
-      .update(proposals)
-      .set({
+    const now = new Date().toISOString();
+    const [updated] = await db.transaction(async (tx) => {
+      const rows = await tx.update(proposals).set({
         decisionStatus: body.decisionStatus,
         saifNote: body.saifNote ?? null,
-        updatedAt: new Date().toISOString(),
-      })
-      .where(eq(proposals.id, body.id));
-
-    return NextResponse.json({ ok: true });
+        updatedAt: now,
+      }).where(eq(proposals.id, body.id!)).returning();
+      if (!rows[0]) return [];
+      await tx.insert(runtimeEventsV2).values({
+        id: `runtime-proposal-${rows[0].id}-${now}`,
+        eventType: 'proposal_decided',
+        payloadJson: JSON.stringify({ proposalId: rows[0].id, decisionStatus: rows[0].decisionStatus, title: rows[0].title }),
+        correlationId: rows[0].id,
+        dedupeKey: `proposal-decision:${rows[0].id}:${now}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+      return rows;
+    });
+    if (!updated) return NextResponse.json({ ok: false, error: 'PROPOSAL_NOT_FOUND' }, { status: 404 });
+    return NextResponse.json({ ok: true, proposal: updated });
   } catch (error) {
     return NextResponse.json(
       { ok: false, error: 'فشل تحديث قرار المقترح', details: String(error) },
