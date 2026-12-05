@@ -165,9 +165,7 @@ export function DockedChatWindow({
 
         // Replace the optimistic user message with its persisted server version.
         setMessages((prev) => {
-          const confirmedHuman = result.human
-            ? { ...result.human, role: "user" }
-            : optimisticMessage;
+          const confirmedHuman = result.human ?? optimisticMessage;
           const withoutOptimistic = prev.map((item) =>
             item.id === optimisticId ? confirmedHuman : item
           );
