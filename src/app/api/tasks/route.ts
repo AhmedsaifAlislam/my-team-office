@@ -72,7 +72,7 @@ export async function GET(req: NextRequest) {
       .orderBy(desc(tasksV2.createdAt))
       .limit(limit);
 
-    return NextResponse.json({ ok: true, tasks });
+    return NextResponse.json({ ok: true, tasks, canManageTasks: manager });
   } catch (error) {
     console.error('GET /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to fetch tasks' }, { status: 500 });
