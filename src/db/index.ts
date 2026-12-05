@@ -283,6 +283,7 @@ export async function createTask(
   const task = {
     id: data.id ?? `task_${crypto.randomUUID()}`,
     ...data,
+    assignmentVersion: data.assignmentVersion ?? (data.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(data.status) ? 1 : 0),
     createdAt: now,
     updatedAt: now,
     completedAt: null,
@@ -314,6 +315,18 @@ export async function createTask(
       updatedAt: now,
       processedAt: null,
     }).onConflictDoNothing();
+    if (task.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) {
+      await tx.insert(schema.runtimeEventsV2).values({
+        id: `runtime-task-assigned-${task.id}-${task.assignmentVersion}`,
+        eventType: 'task_assigned',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId: task.assigneeId, assignmentVersion: task.assignmentVersion, priority: task.priority, description: task.description, project: task.project, dueAt: task.dueAt }),
+        correlationId: task.id,
+        dedupeKey: `task:${task.id}:assignment:${task.assignmentVersion}:${task.assigneeId}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+    }
   });
   return task;
 }
@@ -322,9 +335,16 @@ export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
   const current = await getTaskById(id);
   if (!current) return null;
   const now = new Date().toISOString();
+  const nextAssignee = data.assigneeId === undefined ? current.assigneeId : data.assigneeId;
+  const nextStatus = data.status === undefined ? current.status : String(data.status);
+  const assignmentChanged = nextAssignee !== current.assigneeId;
+  const wasExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(String(current.status).toUpperCase());
+  const isExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus.toUpperCase());
+  const newlyExecutable = isExecutable && !wasExecutable;
+  const assignmentVersion = (current.assignmentVersion ?? 0) + (assignmentChanged || newlyExecutable ? 1 : 0);
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.update(schema.tasksV2)
-      .set({ ...data, updatedAt: now })
+      .set({ ...data, ...(assignmentChanged || newlyExecutable ? { assignmentVersion } : {}), updatedAt: now })
       .where(and(eq(schema.tasksV2.id, id), eq(schema.tasksV2.updatedAt, current.updatedAt)))
       .returning();
     if (!row) return null;
@@ -355,6 +375,18 @@ export async function updateTask(id: string, data: Partial<schema.NewTaskV2>) {
       updatedAt: now,
       processedAt: null,
     }).onConflictDoNothing();
+    if (nextAssignee && isExecutable && (assignmentChanged || newlyExecutable)) {
+      await tx.insert(schema.runtimeEventsV2).values({
+        id: `runtime-task-assigned-${id}-${assignmentVersion}`,
+        eventType: 'task_assigned',
+        payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, assignmentVersion: row.assignmentVersion, priority: row.priority, description: row.description, project: row.project, dueAt: row.dueAt }),
+        correlationId: id,
+        dedupeKey: `task:${id}:assignment:${row.assignmentVersion}:${row.assigneeId}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+    }
     return row;
   });
   return updated ?? getTaskById(id);
@@ -367,6 +399,11 @@ export async function updateTaskStatus(id: string, status: string) {
   const patch: Record<string, unknown> = { status, updatedAt: now };
   if (status === 'DONE' || status === 'COMPLETED') patch.completedAt = now;
   else if (current.status === 'DONE' || current.status === 'COMPLETED') patch.completedAt = null;
+  const wasExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(String(current.status).toUpperCase());
+  const isExecutable = ['ASSIGNED', 'IN_PROGRESS'].includes(status.toUpperCase());
+  const newlyExecutable = isExecutable && !wasExecutable;
+  const assignmentVersion = (current.assignmentVersion ?? 0) + (newlyExecutable ? 1 : 0);
+  if (newlyExecutable) patch.assignmentVersion = assignmentVersion;
 
   const updated = await db.transaction(async (tx) => {
     const [row] = await tx.update(schema.tasksV2).set(patch)
@@ -400,6 +437,18 @@ export async function updateTaskStatus(id: string, status: string) {
       updatedAt: now,
       processedAt: null,
     }).onConflictDoNothing();
+    if (row.assigneeId && isExecutable && newlyExecutable) {
+      await tx.insert(schema.runtimeEventsV2).values({
+        id: `runtime-task-assigned-${id}-${assignmentVersion}`,
+        eventType: 'task_assigned',
+        payloadJson: JSON.stringify({ taskId: id, title: row.title, assigneeId: row.assigneeId, assignmentVersion: row.assignmentVersion, priority: row.priority, description: row.description, project: row.project, dueAt: row.dueAt }),
+        correlationId: id,
+        dedupeKey: `task:${id}:assignment:${row.assignmentVersion}:${row.assigneeId}`,
+        status: 'pending', attempts: 0, availableAt: now,
+        leaseOwner: null, leaseExpiresAt: null, lastError: null,
+        createdAt: now, updatedAt: now, processedAt: null,
+      }).onConflictDoNothing();
+    }
     return row;
   });
   return updated ?? getTaskById(id);
