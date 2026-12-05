@@ -65,20 +65,22 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
     <>
       <AutonomousHeartbeat />
       <ChatDockProvider>
-        <div className="sticky top-0 z-40 w-full shrink-0">
+        <div className="sticky top-0 z-40 w-full shrink-0" inert={mobileSidebarOpen} aria-hidden={mobileSidebarOpen}>
           <TopBar onMenuClick={() => setMobileSidebarOpen(true)} />
           <ContextBar />
           <NavBar />
         </div>
         <div className="flex-1 flex min-h-0 relative overflow-hidden">
-          {mobileSidebarOpen && <button type="button" className="fixed inset-0 z-[60] bg-black/55 sm:hidden" onClick={() => setMobileSidebarOpen(false)} aria-label="إغلاق القائمة الرئيسية" />}
+          {mobileSidebarOpen && <button type="button" tabIndex={-1} aria-hidden="true" className="fixed inset-0 z-[60] bg-black/55 sm:hidden" onClick={() => setMobileSidebarOpen(false)} />}
           <Sidebar unreadChatCount={0} agents={sidebarAgents} mobileOpen={mobileSidebarOpen} onClose={() => setMobileSidebarOpen(false)} />
-          <main className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
+          <main inert={mobileSidebarOpen} aria-hidden={mobileSidebarOpen} className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
             {children}
           </main>
         </div>
-        <StatusBar agents={agents} />
-        <ChatDock agents={agents} />
+        <div className="contents" inert={mobileSidebarOpen} aria-hidden={mobileSidebarOpen}>
+          <StatusBar agents={agents} />
+          <ChatDock agents={agents} />
+        </div>
       </ChatDockProvider>
     </>
   );
