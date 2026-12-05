@@ -191,6 +191,39 @@ function numberValue(value: unknown, fallback: number): number {
   return fallback;
 }
 
+async function allocateDeskPosition(
+  targetClient: ReturnType<typeof createClient>,
+  preferredX: number | null,
+  preferredY: number | null,
+  fallbackIndex: number,
+): Promise<{ x: number; y: number }> {
+  const existingRows = await targetClient.execute('SELECT x, y FROM desks_v2');
+  const occupied = existingRows.rows.map((row) => ({
+    x: numberValue(row.x, 50),
+    y: numberValue(row.y, 160),
+  }));
+  const collides = (x: number, y: number) =>
+    occupied.some((desk) => Math.abs(desk.x - x) < 60 && Math.abs(desk.y - y) < 42);
+  const inBounds = (x: number, y: number) => x >= 50 && x <= 192 && y >= 160 && y <= 356;
+
+  if (preferredX !== null && preferredY !== null &&
+      inBounds(preferredX, preferredY) && !collides(preferredX, preferredY)) {
+    return { x: preferredX, y: preferredY };
+  }
+
+  for (let slot = 0; slot < 15; slot += 1) {
+    const x = 50 + (slot % 3) * 70;
+    const y = 160 + Math.floor(slot / 3) * 42;
+    if (!collides(x, y)) return { x, y };
+  }
+
+  // Preserve the record even if the current visual floor is at capacity.
+  const fallbackX = preferredX ?? 50 + (fallbackIndex % 3) * 70;
+  const fallbackY = preferredY ?? 160 + Math.floor(fallbackIndex / 3) * 42;
+  console.warn('[db:copy] Office floor has no free canonical slot; preserving coordinates for later layout expansion.');
+  return { x: fallbackX, y: fallbackY };
+}
+
 function roleCodeForLegacy(row: LegacyRow, id: string, name: string): string {
   const raw = textValue(row.role_code ?? row.roleCode ?? row.role, '').toLowerCase().replace(/[\s-]+/g, '_');
   const aliases: Record<string, string> = {
@@ -488,11 +521,17 @@ async function copyCanonicalDesks(
     const existing = await targetClient.execute({ sql: 'SELECT id FROM desks_v2 WHERE agent_id = ? LIMIT 1', args: [agentId] });
     if (existing.rows.length) continue;
 
+    const position = await allocateDeskPosition(
+      targetClient,
+      row.x == null ? null : numberValue(row.x, 50),
+      row.y == null ? null : numberValue(row.y, 160),
+      copied,
+    );
     const result = await targetClient.execute({
       sql: 'INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)',
       args: [
         id, textValue(row.label, `DESK-${agentId}`), agentId,
-        numberValue(row.x, 180), numberValue(row.y, 210),
+        position.x, position.y,
         row.is_occupied === 0 || row.is_occupied === false ? 0 : 1,
         textValue(row.created_at, new Date().toISOString()),
       ],
@@ -567,13 +606,14 @@ async function copyAgentsAndDesks(
       const hasLegacyY = legacy.desk_y != null || legacy.deskY != null;
       const fallbackX = 50 + (index % 3) * 70;
       const fallbackY = 160 + Math.floor(index / 3) * 42;
-      const x = numberValue(legacy.desk_x ?? legacy.deskX, fallbackX);
-      const y = numberValue(legacy.desk_y ?? legacy.deskY, fallbackY);
+      const preferredX = hasLegacyX ? numberValue(legacy.desk_x ?? legacy.deskX, fallbackX) : null;
+      const preferredY = hasLegacyY ? numberValue(legacy.desk_y ?? legacy.deskY, fallbackY) : null;
+      const position = await allocateDeskPosition(targetClient, preferredX, preferredY, index);
       const deskId = `legacy-desk-${canonicalId}`;
       const insertDesk = await targetClient.execute({
         sql: `INSERT OR IGNORE INTO desks_v2 (id, label, agent_id, x, y, is_occupied, created_at)
           VALUES (?, ?, ?, ?, ?, ?, ?)`,
-        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, canonicalId, x, y, 1, createdAt],
+        args: [deskId, `DESK-${String(index + 1).padStart(2, '0')}`, canonicalId, position.x, position.y, 1, createdAt],
       });
       counts.desks_v2 += insertDesk.rowsAffected;
       if (!hasLegacyX || !hasLegacyY) {
