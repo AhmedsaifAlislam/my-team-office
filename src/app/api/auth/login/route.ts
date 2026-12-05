@@ -10,9 +10,32 @@ const WINDOW_MS = 15 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60 * 1000;
 
+function constantTimeSecretMatch(provided: string, expected: string): boolean {
+  const left = Buffer.from(provided, 'utf8');
+  const right = Buffer.from(expected, 'utf8');
+  return left.length === right.length && timingSafeEqual(left, right);
+}
+
+/**
+ * Client-IP headers are untrusted unless an edge proxy proves that it set them.
+ * The proxy must overwrite x-myteam-proxy-secret and the client-IP header.
+ */
 function getRateLimitKey(req: Request): string {
-  const forwarded = req.headers.get('x-forwarded-for')?.split(',')[0]?.trim();
-  const address = req.headers.get('x-real-ip')?.trim() || forwarded || 'unknown';
+  const expectedProxySecret = process.env.TRUSTED_PROXY_SHARED_SECRET ?? '';
+  const presentedProxySecret = req.headers.get('x-myteam-proxy-secret') ?? '';
+  const trustedProxy = expectedProxySecret.length >= 32
+    && constantTimeSecretMatch(presentedProxySecret, expectedProxySecret);
+
+  if (process.env.NODE_ENV === 'production' && !trustedProxy) {
+    // Do not let callers choose their own rate-limit identity via spoofed headers.
+    return createHash('sha256').update('my-team:untrusted-proxy:global').digest('hex');
+  }
+
+  const forwarded = trustedProxy
+    ? req.headers.get('x-forwarded-for')?.split(',')[0]?.trim()
+    : null;
+  const realIp = trustedProxy ? req.headers.get('x-real-ip')?.trim() : null;
+  const address = realIp || forwarded || 'untrusted-client';
   return createHash('sha256').update(address).digest('hex');
 }
 
