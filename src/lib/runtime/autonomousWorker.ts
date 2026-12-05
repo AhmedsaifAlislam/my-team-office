@@ -719,8 +719,7 @@ async function reconcileAssignedTasks(): Promise<void> {
   }).from(tasksV2).where(inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS'])).limit(100);
 
   const deadJobs = await db.select().from(agentJobsV2)
-    .where(and(eq(agentJobsV2.kind, 'task_execution'), eq(agentJobsV2.status, 'dead')))
-    .limit(100);
+    .where(and(eq(agentJobsV2.kind, 'task_execution'), eq(agentJobsV2.status, 'dead')));
   for (const deadJob of deadJobs) {
     await handleDeadJob(deadJob, deadJob.lastError ?? 'Maximum retry attempts exhausted');
   }
@@ -739,6 +738,7 @@ async function reconcileAssignedTasks(): Promise<void> {
         }).where(and(
           eq(tasksV2.id, task.id),
           eq(tasksV2.assigneeId, task.assigneeId),
+          eq(tasksV2.assignmentVersion, task.assignmentVersion),
           inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS']),
         )).returning({ id: tasksV2.id });
         if (blocked[0]) await tx.insert(activityEvents).values({
