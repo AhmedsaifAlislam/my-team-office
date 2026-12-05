@@ -375,7 +375,25 @@ export async function getInboxItemById(id: string) {
 export async function createInboxItem(data: schema.NewInboxItemV2) {
   const now = new Date().toISOString();
   const item = { ...data, createdAt: now };
-  await db.insert(schema.inboxItemsV2).values(item);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.inboxItemsV2).values(item);
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-inbox-${id}`,
+      eventType: 'inbox_item_new',
+      payloadJson: JSON.stringify({ inboxId: id, source: item.source }),
+      correlationId: id,
+      dedupeKey: `inbox-item-new:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return item;
 }
 
@@ -562,11 +580,32 @@ export async function updateApproval(id: string, data: Partial<schema.NewApprova
 
 export async function decideApproval(id: string, decision: 'approved' | 'rejected', decidedBy: string, note?: string) {
   const now = new Date().toISOString();
-  await db
-    .update(schema.approvalsV2)
-    .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
-    .where(eq(schema.approvalsV2.id, id));
-  return getApprovalById(id);
+  const updated = await db.transaction(async (tx) => {
+    const [current] = await tx.select().from(schema.approvalsV2)
+      .where(eq(schema.approvalsV2.id, id)).limit(1);
+    if (!current) return false;
+    await tx.update(schema.approvalsV2)
+      .set({ status: decision, decidedBy, decidedAt: now, note: note ?? null })
+      .where(eq(schema.approvalsV2.id, id));
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-approval-${id}-${decision}`,
+      eventType: 'approval_decided',
+      payloadJson: JSON.stringify({ approvalId: id, decisionStatus: decision, decidedBy, note: note ?? null }),
+      correlationId: id,
+      dedupeKey: `approval-decision:${id}:${decision}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+    return true;
+  });
+  return updated ? getApprovalById(id) : null;
 }
 
 // ============================================
