@@ -19,6 +19,7 @@ export async function GET(
     if (!discussion) return NextResponse.json({ error: 'Discussion not found' }, { status: 404 });
 
     if (session.userType !== 'owner' && session.userType !== 'system') {
+      if (session.userType !== 'agent') return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
       const canonicalAgentId = await requireCanonicalAgentId(session.userId);
       const [participation] = await db.select({ id: discussionMessages.id })
         .from(discussionMessages)

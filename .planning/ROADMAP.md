@@ -179,16 +179,19 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Record conversation events in the unified activity stream.
 
 **Known findings to resolve**
-- `UnifiedChat.tsx` had a legacy `api.chat(...)` path plus fallback to the per-agent chat API.
-- P1 reportedly returns 410 from `/api/chat`; every consumer must be migrated first.
-- Dock and full chat synchronization had prior improvements but need regression coverage at final validation.
+- Full chat, docked chat, and the older `ChatPanel` used separate request/reconciliation paths; they now share the typed `api.chat` transport. The old panel's `dm:<agentId>` selector now resolves through canonical direct discussions instead of incorrectly treating it as a channel ID.
+- The deprecated `/api/chat` endpoint remains HTTP 410. The current source inventory found chat consumers in `UnifiedChat`, `DockedChatWindow`, and `ChatPanel`; all three now use the canonical endpoint. Keep the deprecated route until a final repository-wide consumer scan confirms no hidden callers.
+- Private channels now have scoped directory/create APIs and chat UI; both requester and responding agent must be channel members. Team/private channel history is returned chronologically, and direct Dock/full-chat cache synchronization is updated.
+- Discussion creation now stores a separate title and commits discussion, generated messages, and activity together. User discussion posts also commit message, sequence, updated timestamp, and activity together.
+- **OPEN:** Direct messages remain in `discussion_messages_v2`, while team/private messages remain in `messages_v2`. A consolidation/backfill or formally accepted compatibility boundary is still required before Stage 5 sign-off.
+- Delegated handoff orchestration, durable retries, streaming, and end-to-end regression remain outstanding.
 
 **Acceptance evidence (deferred)**
-- No accidental cross-agent or cross-channel history.
-- Direct/group chat works from all entry points with consistent persisted history.
-- No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
+- No accidental cross-agent or cross-channel history; requester and responder membership are enforced for private channels.
+- Direct/team/private chat works from full chat, docked chat, and the legacy ChatPanel entry point with chronological persisted history.
+- All consumers avoid the deprecated `/api/chat` route; storage consolidation/compatibility and routing are auditable.
 
-**Current status:** `IMPLEMENTED` (human actor schema and chat persistence/rendering corrections are in place; full chat regression and cross-entry-point validation deferred).
+**Current status:** `IMPLEMENTED — PARTIAL` (shared client transport, direct/team/private channel flows, scoped channel access, discussion title and transactional writes, and chat history reconciliation are implemented. Direct and group/private messages still use separate canonical stores; delegated handoff, durable delivery, final consumer inventory, and validation remain open).
 
 ---
 
@@ -375,6 +378,13 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-034 | Task deletion could remove operational history instead of archiving it | 4, 10 | DELETE now performs soft archival and records an activity event |
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
+| F-037 | Direct and team chat used separate client transports and team UI did not immediately reconcile both persisted message sides | 5 | Unified typed API transport; reconcile persisted human and agent messages in full chat, dock, and ChatPanel |
+| F-038 | Private channels had storage/access primitives but no directory, creation API, or chat selector | 5, 9 | Added participant-scoped channel directory/create API and private channel controls in UnifiedChat |
+| F-039 | Private-channel requests could select a responding agent outside the channel participant set | 5, 8 | Require both requesting and responding agent to satisfy canonical channel membership |
+| F-040 | Discussions had no separate title field and creation/message activity could be partially persisted | 5 | Added title migration/backfill and transactional discussion/message + activity writes |
+| F-041 | Discussion endpoints attempted canonical-agent resolution for unsupported non-agent sessions | 5, 8 | Explicitly reject unsupported non-agent/non-owner session types on scoped discussion reads/writes |
+| F-042 | Channel history ordering could be unstable for equal timestamps and newest-first API results rendered out of order | 5, 9 | Add message-ID tie-breaker and return the latest channel page in chronological order |
+| F-043 | Direct conversations and team/private channels still persist in two separate canonical message stores | 5, 6, 7 | OPEN — unify storage or document an explicit compatibility boundary and migration/backfill plan before stage sign-off |
 
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
@@ -439,10 +449,16 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 |---|---|
 | `main` | Protected from this work; no merge performed |
 | `fix/p1-architecture-unification` | P1 architecture branch |
-| `fix/p1-runtime-data-recovery` | Current recovery branch |
+| `fix/p1-runtime-data-recovery` | Stage 1 recovery branch |
+| `fix/stage-1-dual-database-recovery` | Stage 1 implementation branch |
+| `fix/stage-2-canonical-data-contracts` | Stage 2 implementation branch |
 | PR #3 | Draft/open; not merged |
-| Agent/state recovery | Dual-client copy includes canonical and legacy workforce, desks, discussions, window preferences, and activity history; final validation deferred |
-| Task assignee validation | API-level validation added; UI/lifecycle remains |
+| PR #5 | Draft/open; not merged |
+| `fix/stage-3-workforce-office` / PR #6 | Draft/open; not merged |
+| `fix/stage-4-task-lifecycle` / PR #7 | Draft/open; not merged |
+| `fix/stage-5-communication-routing-v3` / PR #18 | Current Stage 5 branch based on latest Stage 4 head; Draft/open |
+| PR #14 (`-v2` branch) | Older parallel Stage 5 draft; based on an earlier Stage 4 head and not merged |
+| Open Stage 5 finding | F-043: direct and team/private message storage remains split |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
@@ -460,3 +476,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
+
+- **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat requests through the typed API client; migrated the older ChatPanel direct-message selector to canonical discussion history; added private channel creation/listing and participant checks for both requester and responding agent; stabilized channel ordering; added discussion titles and migration 0008; made discussion creation and user-message persistence transactional with activity history; fixed the legacy ChatPanel direct-message route and synchronized it with DockedChatWindow. Direct and team/private messages remain in separate canonical stores (F-043 OPEN). No tests or migrations were run.
