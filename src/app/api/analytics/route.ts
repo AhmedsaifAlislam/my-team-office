@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { and, desc, eq, gte, isNotNull, sql } from 'drizzle-orm';
+import { and, desc, gte, isNotNull, sql } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, tasksV2, activityEvents, runtimeEventsV2, bridgeJobsV2, usageV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
