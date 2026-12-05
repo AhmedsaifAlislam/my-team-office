@@ -5,6 +5,7 @@ import { eq, desc, max, and } from 'drizzle-orm';
 import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { generateId } from '@/lib/utils';
+import { hasSessionCapability } from '@/lib/governance/capabilities';
 
 export async function POST(
   req: NextRequest,
@@ -18,6 +19,9 @@ export async function POST(
     const body = await req.json().catch(() => ({})) as { content?: unknown };
     const content = typeof body.content === 'string' ? body.content : '';
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'discussions.manage', `discussions/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'DISCUSSION_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     let agentId: string | null = null;
     let role: 'user' | 'agent' | 'system' = 'user';
     if (session.userType === 'agent') {
