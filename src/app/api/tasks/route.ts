@@ -1,9 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
@@ -178,9 +177,24 @@ export async function POST(req: NextRequest) {
         payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_created',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId, status, priority }),
+        correlationId: task.id,
+        dedupeKey: `task-created:${task.id}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
     });
 
-    void emitAutonomousEvent('task_created', { taskId: task.id, title: task.title, assigneeId: task.assigneeId, status: task.status, priority: task.priority }, task.id, `task-created:${task.id}`).catch((error) => console.error('[tasks] Failed to enqueue task_created event:', error));
     return NextResponse.json({ ok: true, task }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
