@@ -184,7 +184,11 @@ export async function PATCH(
     });
 
     if (!updated) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    return NextResponse.json({ ok: true, task: updated });
+    return NextResponse.json({ ok: true, task: {
+      ...updated,
+      status: normalizeTaskStatus(updated.status) ?? 'INBOX',
+      priority: normalizeTaskPriority(updated.priority),
+    } });
   } catch (error) {
     console.error('PATCH /api/tasks/[id] error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to update task' }, { status: 500 });
@@ -229,7 +233,11 @@ export async function DELETE(
     });
 
     if (!archived) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
-    return NextResponse.json({ ok: true, task: archived, archived: true });
+    return NextResponse.json({ ok: true, task: {
+      ...archived,
+      status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',
+      priority: normalizeTaskPriority(archived.priority),
+    }, archived: true });
   } catch (error) {
     console.error('DELETE /api/tasks/[id] error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to archive task' }, { status: 500 });
