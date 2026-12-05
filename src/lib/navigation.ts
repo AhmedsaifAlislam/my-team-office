@@ -5,6 +5,7 @@ export const APP_ROUTES = [
   { label: 'الطلبات', href: '/orders', icon: '🧾' },
   { label: 'المهام', href: '/tasks', icon: '📌' },
   { label: 'الذاكرة والمعرفة', href: '/memory', icon: '🧠' },
+  { label: 'تفويضات الصلاحيات', href: '/capabilities', icon: '🛡️' },
   { label: 'غرفة الاجتماعات', href: '/boardroom', icon: '🤝' },
   { label: 'الموظفون', href: '/agents', icon: '👥' },
   { label: 'المكتب', href: '/office', icon: '🏢' },
