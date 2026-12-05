@@ -50,7 +50,7 @@ export function isTaskPriority(value: unknown): value is TaskPriority {
 
 export function getAllowedTaskTransitions(status: unknown): TaskStatus[] {
   const normalized = normalizeTaskStatus(status);
-  return normalized ? [...TRANSITIONS[normalized]] : [];
+  return normalized ? [...TASK_TRANSITIONS[normalized]] : [];
 }
 
 export function isInitialTaskStatus(status: TaskStatus, hasAssignee: boolean): boolean {
