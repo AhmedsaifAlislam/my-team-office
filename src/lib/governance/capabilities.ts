@@ -57,7 +57,17 @@ export async function authorizeAgentCapability(input: {
   )).orderBy(desc(capabilityGrantsV2.createdAt);
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
-  if (grant) return { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' };
+  if (grant) {
+    await db.insert(auditLogV2).values({
+      id: generateId('audit'),
+      actor: input.agentId,
+      action: 'capability_authorized',
+      target: grant.id,
+      details: JSON.stringify({ capability: input.capability, resource: input.resource }),
+      createdAt: now,
+    });
+    return { allowed: true, grantId: grant.id, reason: 'ACTIVE_CAPABILITY_GRANT' };
+  }
 
   await db.insert(auditLogV2).values({
     id: generateId('audit'),
