@@ -39,6 +39,7 @@ export async function PATCH(
       return NextResponse.json({ ok: false, error: 'Proposal not found' }, { status: 404 });
     }
 
+    if (action === 'convert_to_task') saifNote = `تم تحويل المقترح إلى مهمة (task_proposal_${id})`;
     const now = new Date().toISOString();
     const updateData: Record<string, unknown> = {
       decisionStatus,
