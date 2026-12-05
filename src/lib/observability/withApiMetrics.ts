@@ -29,6 +29,9 @@ function normalizeRoute(pathname: string): string {
   if (parts[1] === 'api' && parts[2] === 'tasks' && parts.length === 4) {
     return '/api/tasks/:id';
   }
+  if (parts[1] === 'api' && parts[2] === 'tasks' && parts.length === 5 && parts[4] === 'events') {
+    return '/api/tasks/:id/events';
+  }
   if (parts[1] === 'api' && parts[2] === 'bridge' && parts[3] === 'jobs' && parts.length === 6 && ['claim', 'result'].includes(parts[5])) {
     return `/api/bridge/jobs/:id/${parts[5]}`;
   }
