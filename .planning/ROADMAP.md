@@ -179,16 +179,18 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Record conversation events in the unified activity stream.
 
 **Known findings to resolve**
-- `UnifiedChat.tsx` had a legacy `api.chat(...)` path plus fallback to the per-agent chat API.
-- P1 reportedly returns 410 from `/api/chat`; every consumer must be migrated first.
-- Dock and full chat synchronization had prior improvements but need regression coverage at final validation.
+- `UnifiedChat.tsx` and `DockedChatWindow.tsx` used separate request/reconciliation paths for the same direct-chat endpoint; team chat did not immediately reconcile the human side of the exchange.
+- Team messaging used the canonical channel store, but there was no private-channel directory/create API or in-chat channel selector.
+- Private-channel chat needed to validate both the requesting participant and the responding agent against channel membership.
+- Discussion creation did not persist a distinct title, and discussion creation/message writes needed atomic activity recording and strict participant validation.
+- P1 reportedly returns 410 from `/api/chat`; the route remains deprecated, so all remaining consumers must be inventoried before any further removal.
 
 **Acceptance evidence (deferred)**
 - No accidental cross-agent or cross-channel history.
 - Direct/group chat works from all entry points with consistent persisted history.
 - No legacy caller receives a broken 410 response; all routing and handoffs are auditable.
 
-**Current status:** `IMPLEMENTED` (human actor schema and chat persistence/rendering corrections are in place; full chat regression and cross-entry-point validation deferred).
+**Current status:** `IMPLEMENTED` (direct/team/private chat now share the typed API client; private channel listing/creation and participant-scoped history are wired into the chat UI; responding-agent membership is enforced; discussion titles and transactional discussion/message activity are persisted. Delegated handoff orchestration and full consumer inventory/validation remain outstanding).
 
 ---
 
@@ -376,6 +378,13 @@ These findings remain open until explicitly mapped to an implementation item and
 | F-035 | Task reads/updates did not consistently scope agents to assigned/created work | 4, 8 | Agent reads and updates are limited to their own tasks; managers/owner retain team scope |
 | F-036 | Task create/assign/status operations did not consistently produce unified activity events | 2, 4, 10 | Task mutations now write activity events transactionally with the task change |
 
+| F-037 | Direct and team chat used separate client transports and team UI did not immediately reconcile both persisted message sides | 5 | Unified chat transport through the typed API client and reconcile human + agent messages from server responses |
+| F-038 | Private channels had storage/access primitives but no directory, creation API, or chat selector | 5, 9 | Added participant-scoped channel directory/create API and private channel controls in UnifiedChat |
+| F-039 | Private channel requests could select a responding agent outside the channel participant set | 5, 8 | Require the responding agent and requesting agent to satisfy canonical channel membership |
+| F-040 | Discussions had no separate title field and creation/message activity could be partially persisted | 5 | Added title migration/backfill and transactional discussion/message + activity writes |
+| F-041 | Discussion endpoints attempted canonical-agent resolution for non-agent session types | 5, 8 | Explicitly reject unsupported non-agent/non-owner session types on scoped discussion reads/writes |
+| F-042 | Channel history ordering could be unstable when messages shared a timestamp | 5 | Add message ID as deterministic secondary ordering key |
+
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
 ---
@@ -460,3 +469,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
+
+- **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat through the typed API client; reconciled both human and agent messages in full chat; aligned DockedChatWindow to the same transport and response contract; added private channel directory and creation with canonical participant IDs; enforced participant and responding-agent membership; stabilized channel history ordering; added discussion title migration/backfill; made discussion creation and message persistence atomic with activity events; bounded message length and rejected unsupported actor types. Validation remains deferred.
