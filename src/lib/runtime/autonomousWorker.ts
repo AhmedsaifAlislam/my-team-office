@@ -39,6 +39,7 @@ const RUNTIME_WORKER_ID = generateId('runtime-worker');
 const MAX_EVENT_ATTEMPTS = 5;
 let runtimeQueueTimer: NodeJS.Timeout | undefined;
 let runtimeQueueBusy = false;
+let workerUnsubscribers: Array<() => void> = [];
 
 async function gatherWorkspaceStats(): Promise<LiveWorkspaceStats> {
   let pendingTasks = 0;
@@ -471,18 +472,18 @@ export function initializeAutonomousWorker(): void {
   runtimeGlobal.__myTeamWorkerInitialized = true;
 
   // Schedule tick (replaces AutonomousHeartbeat)
-  autonomousEventBus.subscribe('schedule_tick', async (event) => {
-    await executeAutonomousTick(event.id);
-  });
-
-  // Reactive event handlers
-  autonomousEventBus.subscribe('task_created', handleTaskCreated);
-  autonomousEventBus.subscribe('task_updated', handleTaskChanged);
-  autonomousEventBus.subscribe('task_completed', handleTaskChanged);
-  autonomousEventBus.subscribe('order_injected', handleOrderInjected);
-  autonomousEventBus.subscribe('approval_decided', handleApprovalDecided);
-  autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew);
-  autonomousEventBus.subscribe('proposal_decided', handleProposalDecided);
+  workerUnsubscribers = [
+    autonomousEventBus.subscribe('schedule_tick', async (event) => {
+      await executeAutonomousTick(event.id);
+    }),
+    autonomousEventBus.subscribe('task_created', handleTaskCreated),
+    autonomousEventBus.subscribe('task_updated', handleTaskChanged),
+    autonomousEventBus.subscribe('task_completed', handleTaskChanged),
+    autonomousEventBus.subscribe('order_injected', handleOrderInjected),
+    autonomousEventBus.subscribe('approval_decided', handleApprovalDecided),
+    autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew),
+    autonomousEventBus.subscribe('proposal_decided', handleProposalDecided),
+  ];
 
   // Start the scheduler
   autonomousEventBus.startScheduler(4 * 60 * 1000); // 4 minutes
@@ -497,6 +498,8 @@ export function initializeAutonomousWorker(): void {
 export function stopAutonomousWorker(): void {
   stopRuntimeQueue();
   autonomousEventBus.stopScheduler();
+  for (const unsubscribe of workerUnsubscribers) unsubscribe();
+  workerUnsubscribers = [];
   const runtimeGlobal = globalThis as typeof globalThis & { __myTeamWorkerInitialized?: boolean };
   runtimeGlobal.__myTeamWorkerInitialized = false;
   console.log('[AutonomousWorker] Stopped');
