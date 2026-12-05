@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { createHash } from "node:crypto";
-import { and, eq } from "drizzle-orm";
+import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { db, getMemories } from "@/db";
 import { agents, auditLogV2, memoriesV2 } from "@/db/schema";
 import { generateId } from "@/lib/utils";
@@ -99,6 +99,8 @@ export async function POST(req: NextRequest) {
       eq(memoriesV2.agentId, agentId),
       eq(memoriesV2.contentHash, contentHash),
       eq(memoriesV2.visibility, "private"),
+      isNull(memoriesV2.deletedAt),
+      or(isNull(memoriesV2.expiresAt), gt(memoriesV2.expiresAt, new Date().toISOString())),
     )).limit(1);
     if (duplicate) return NextResponse.json({ ok: false, error: "MEMORY_DUPLICATE", existingId: duplicate.id }, { status: 409 });
     const memory = {
