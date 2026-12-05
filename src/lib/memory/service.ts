@@ -17,6 +17,7 @@ export type MemorySource = (typeof MEMORY_SOURCES)[number];
 
 export interface MemoryAccess {
   agentId: string;
+  actorId?: string;
   isOwner?: boolean;
   canManageShared?: boolean;
   projectIds?: string[];
@@ -262,7 +263,7 @@ export async function retrieveAgentMemories(
     }
     await tx.insert(auditLogV2).values({
       id: generateId('audit'),
-      actor: access.agentId,
+      actor: access.actorId ?? access.agentId,
       action: 'memory_retrieval',
       target: access.agentId,
       details: JSON.stringify({
