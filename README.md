@@ -217,3 +217,8 @@ FREELLM_API_KEY=... FREELLM_MODEL=free-router npx tsx scripts/test-llm-extract.t
 ## 10. خارج النطاق حاليًا
 
 3D، اجتماعات صوتية، Bland AI، وكلاء HR/Security/CFO، n8n، knowledge graph، قراءة ERP من المكتب مباشرة.
+
+
+## Runtime Operations
+
+See [Runtime Queue Operations](.planning/RUNTIME.md) for job states, worker hosting modes, operations endpoints, and migration gates.
