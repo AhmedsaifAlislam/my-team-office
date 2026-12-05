@@ -13,7 +13,7 @@ export async function GET(req: NextRequest) {
     const session = auth.session!;
     const channelId = req.nextUrl.searchParams.get("channelId") || "team";
     const requested = Number(req.nextUrl.searchParams.get("limit") || 60);
-    const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, requested)) : 60;
+    const limit = Number.isFinite(requested) ? Math.min(200, Math.max(1, Math.floor(requested))) : 60;
     const channel = await getChannelById(channelId);
 
     // The team stream is intentionally readable by every authenticated
@@ -33,8 +33,11 @@ export async function GET(req: NextRequest) {
       }
       let participants: string[] = [];
       try {
-        const parsed = JSON.parse(channel.participantIds || "[]");
-        if (Array.isArray(parsed)) participants = parsed.filter((item): item is string => typeof item === "string");
+        const parsed: unknown = JSON.parse(channel.participantIds || "[]");
+        if (!Array.isArray(parsed) || parsed.some((item) => typeof item !== "string")) {
+          return NextResponse.json({ ok: false, error: "INVALID_CHANNEL_MEMBERSHIP" }, { status: 403 });
+        }
+        participants = parsed;
       } catch {
         return NextResponse.json({ ok: false, error: "INVALID_CHANNEL_MEMBERSHIP" }, { status: 403 });
       }
