@@ -56,10 +56,11 @@ export async function PATCH(
       saifNote = `تم تحويل المقترح إلى مهمة (${createdTask.id})`;
     }
 
+    const updatedAt = new Date().toISOString();
     const updateData: Record<string, unknown> = {
       decisionStatus,
       saifNote,
-      updatedAt: new Date().toISOString(),
+      updatedAt,
     };
 
     const [proposal] = await db.update(proposals).set(updateData).where(eq(proposals.id, id)).returning();
@@ -78,6 +79,7 @@ export async function PATCH(
       correlationId: id,
       createdAt: now,
     });
+    await emitAutonomousEvent('proposal_decided', { proposalId: id, decisionStatus, action, taskId: createdTask?.id ?? null }, `proposal:${id}:${decisionStatus}:${updatedAt}`).catch((eventError) => console.error('[proposals] event enqueue failed', eventError));
 
     return NextResponse.json({ ok: true, proposal, task: createdTask });
   } catch (error) {
