@@ -6,6 +6,7 @@ import { agents, auditLogV2, memoriesV2 } from "@/db/schema";
 import { generateId } from "@/lib/utils";
 import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
+import { hasSessionCapability } from "@/lib/governance/capabilities";
 
 export const dynamic = "force-dynamic";
 
@@ -47,6 +48,9 @@ export async function POST(req: NextRequest) {
 
   try {
     const session = auth.session!;
+    if (!(await hasSessionCapability(session, 'memory.write', 'memory/private'))) {
+      return NextResponse.json({ ok: false, error: 'MEMORY_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const body = await req.json().catch(() => ({})) as Record<string, unknown>;
     const sessionAgentId = session.userType === "agent"
       ? await requireCanonicalAgentId(session.userId)
