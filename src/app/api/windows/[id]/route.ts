@@ -31,7 +31,7 @@ export async function GET(
 
   try {
     const { id } = await context.params;
-    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+    if (!(await hasSessionCapability(auth.session!, 'windows.read', `windows/${id}`))) {
       return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
     }
     const userId = await resolveWindowUserId(auth.session!);
@@ -62,6 +62,9 @@ export async function PATCH(
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const userId = await resolveWindowUserId(auth.session!);
     const body = await req.json().catch(() => ({})) as any;
 
@@ -122,6 +125,9 @@ export async function DELETE(
 
   try {
     const { id } = await context.params;
+    if (!(await hasSessionCapability(auth.session!, 'windows.manage', `windows/${id}`))) {
+      return NextResponse.json({ ok: false, error: 'WINDOW_CAPABILITY_NOT_GRANTED' }, { status: 403 });
+    }
     const userId = await resolveWindowUserId(auth.session!);
     const result = await db
       .delete(windowsV2)
