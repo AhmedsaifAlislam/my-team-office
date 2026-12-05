@@ -151,15 +151,17 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 
 **Known findings to resolve**
 - P1 introduced `tasks_v2` and API routes, and the recovery branch added assignee existence checks to POST/PATCH.
-- There was no complete task UI in the audited implementation; `/tasks` now provides creation, assignment, status, evidence, next-action, and archive controls.
-- The earlier P1 spec and the current task API needed one agreed status/permission contract; lifecycle transitions, actor scope, normalized statuses/priorities, and activity events are now defined.
+- `/tasks` already existed in the branch; this batch aligned its controls with separate create/manage capabilities and only exposes valid next-state choices.
+- `CAN_CREATE_TASKS` was incorrectly treated as global task-management authority, which let idea-scout-like roles inherit broad visibility/assignment scope. Global management now requires the management capability; task creators can create their own work, while assignment to other agents remains manager-only.
+- DELETE previously archived a task by ID without checking whether a non-manager agent owned or was assigned that task. Archive now uses the same actor-scope resolver as task reads and updates.
+- The lifecycle vocabulary, normalized status/priority values, actor scope, and activity events are now represented in the canonical API; notifications/runtime event fan-out and a richer task detail/review surface remain outstanding.
 
 **Acceptance evidence (deferred)**
 - Owner and authorized agents can create, assign, update, review, complete, and reopen tasks within permitted transitions.
 - Invalid/nonexistent assignees are rejected; unassignment works intentionally.
 - Every material task change is visible in activity history and has correct authorization.
 
-**Current status:** `IMPLEMENTED` (task workspace, assignment validation, lifecycle transitions, scoped access, soft archive, evidence/next-action, and activity events are in place; validation deferred).
+**Current status:** `IMPLEMENTED` (task workspace and core API lifecycle are present; this batch separates create/manage authorization, restricts self-service assignment, scopes archive operations, exposes create capability separately, and aligns UI status choices. Notifications/runtime event fan-out and expanded detail/review UX remain; validation deferred).
 
 ---
 
@@ -454,5 +456,6 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 2 implementation batch: expanded migration copy coverage to canonical workforce, desks, discussions, discussion messages, proposals, window preferences, windows, and both activity streams; aligned discussion-message SQL schema; fixed invalid window conflict targets and ownership-safe upserts; made bridge claims atomic with `RETURNING`; awaited bridge API reads/claims. Validation remains deferred.
 - **2026-12-05:** Additional security correction: removed the hardcoded owner login password, introduced timing-safe password comparison, and required a strong explicit session secret in Production. Validation remains deferred.
 - **2026-12-05:** Chat/data-scope correction: made discussion actor identity nullable for human messages; migrated synthetic owner IDs; updated direct chat and discussion message routes/UI to use explicit roles; prevented cross-thread discussion reads/writes; scoped private channel reads to participants and private memory reads to the owning agent. Validation remains deferred.
+- **2026-12-05:** Stage 4 implementation batch: separated `CAN_CREATE_TASKS` from global management (now based on agent-management authority), restricted non-manager task creation to self-assignment, scoped archive operations through the same task actor resolver used by GET/PATCH, exposed `canCreateTasks` independently in the API, and aligned `/tasks` create/archive/status controls with those permissions and allowed transitions. No tests were run.
 - **2026-12-05:** Stage 3 implementation batch: enabled pointer drag/drop of employees between office zones; desk drops now persist x/y, validate bounds, and reject collisions; aligned the office grid and recovery/new-hire coordinates; made agent+desk+activity creation transactional; added drag ordering for per-agent windows; preserved canonical IDs in profile navigation; unified `/` and `/office` on the same office experience. Browser validation remains deferred.
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
