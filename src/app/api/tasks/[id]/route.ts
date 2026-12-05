@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
@@ -163,7 +163,11 @@ export async function PATCH(
         : 'task_updated';
 
     const updated = await db.transaction(async (tx) => {
-      const rows = await tx.update(tasksV2).set(patch).where(eq(tasksV2.id, id)).returning();
+      const rows = await tx.update(tasksV2).set(patch).where(and(
+        eq(tasksV2.id, id),
+        eq(tasksV2.status, current.status),
+        eq(tasksV2.updatedAt, current.updatedAt),
+      )).returning();
       if (!rows[0]) return null;
       await tx.insert(activityEvents).values({
         id: generateId('evt'),
@@ -183,7 +187,10 @@ export async function PATCH(
       return rows[0];
     });
 
-    if (!updated) return NextResponse.json({ ok: false, error: 'TASK_NOT_FOUND' }, { status: 404 });
+    if (!updated) {
+      const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
+      return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
+    }
     return NextResponse.json({ ok: true, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
