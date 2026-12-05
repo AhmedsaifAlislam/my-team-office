@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -70,9 +71,12 @@ export async function POST(req: Request) {
     }
 
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
+    const requestedParticipants = Array.isArray(body.participantIds)
+      ? [...new Set(body.participantIds.filter((id): id is string => typeof id === 'string' && id.trim()).map((id) => id.trim()))]
+      : [];
     const selectedAgents = (
-      body.participantIds && body.participantIds.length > 0
-        ? team.filter((a) => body.participantIds?.includes(a.id))
+      requestedParticipants.length > 0
+        ? team.filter((agent) => requestedParticipants.includes(agent.id))
         : team
     ).slice(0, 6);
 
@@ -81,7 +85,7 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toISOString();
-    const discussionId = `disc-${Date.now()}`;
+    const discussionId = generateId('disc');
     const zone = body.locationZone || 'boardroom';
 
     await db.insert(discussions).values({
@@ -129,7 +133,7 @@ export async function POST(req: Request) {
         degraded = true;
       }
 
-      const msgId = `msg-${Date.now()}-${member.id}`;
+      const msgId = generateId('msg');
       const stance = threadLog.length === 0 ? 'proposal' : 'critique';
 
       await db.insert(messages).values({
@@ -141,6 +145,7 @@ export async function POST(req: Request) {
         stance,
         content: replyText,
         risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
+        seq: threadLog.length + 1,
         createdAt: new Date().toISOString(),
       });
 
@@ -153,7 +158,7 @@ export async function POST(req: Request) {
     }
 
     await db.insert(activityEvents).values({
-      id: `evt-${Date.now()}`,
+      id: generateId('evt'),
       agentId: selectedAgents[0].id,
       eventType: 'message_posted',
       zone,
