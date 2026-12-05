@@ -71,7 +71,7 @@ export async function GET(req: NextRequest) {
       : accessibleScopes;
 
     if (!filteredScopes.length) {
-      return NextResponse.json({ ok: true, agentId, memories: [] });
+      return NextResponse.json({ ok: true, agentId, memories: [], canManageShared: privileged });
     }
 
     const memories = await db.select().from(memoriesV2)
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
       ));
     }
 
-    return NextResponse.json({ ok: true, agentId, memories });
+    return NextResponse.json({ ok: true, agentId, memories, canManageShared: privileged });
   } catch (error) {
     console.error("GET /api/memories error:", error);
     return NextResponse.json({ ok: false, error: "Unable to resolve memory scope" }, { status: 404 });
