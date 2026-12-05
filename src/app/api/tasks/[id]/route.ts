@@ -136,10 +136,13 @@ export async function PATCH(
       nextStatus = requestedStatus;
     } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
       nextStatus = 'ASSIGNED';
-    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+    } else if (body.assigneeId !== undefined && !nextAssignee && ['ASSIGNED', 'IN_PROGRESS'].includes(currentStatus)) {
       nextStatus = 'INBOX';
     }
 
+    if (['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus) && !nextAssignee) {
+      return NextResponse.json({ ok: false, error: 'EXECUTABLE_TASK_REQUIRES_ASSIGNEE' }, { status: 400 });
+    }
     if (!canTransitionTask(normalizeTaskStatus(current.status) ?? 'INBOX', nextStatus)) {
       return NextResponse.json({
         ok: false,
