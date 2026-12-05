@@ -141,7 +141,7 @@ export default function AnalyticsPage() {
 
           <section className="rounded-xl border border-border-primary bg-bg-secondary p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-              <h2 className="font-semibold text-sm">زمن استجابة API – آخر 24 ساعة</h2>
+              <h2 className="font-semibold text-sm">زمن استجابة المسارات المراقبة – آخر 24 ساعة</h2>
               <span className="text-[10px] text-fg-tertiary">عينات محفوظة: {number(data.requestLatency.samples)} (آخر 2000 سجل كحد أقصى)</span>
             </div>
             {data.requestLatency.routes.length === 0 ? <p className="text-xs text-fg-tertiary">لم تُجمع عينات بعد. ستظهر القياسات بعد استخدام المسارات التي تم تفعيل instrumentation لها.</p> : (
@@ -184,7 +184,7 @@ export default function AnalyticsPage() {
             <h2 className="font-semibold text-sm">مؤشرات لم تُقَس بعد</h2>
             <p className="mt-1 text-xs text-fg-secondary">لن نعرض أرقامًا تقديرية على أنها قياسات حقيقية. ما زالت هذه القياسات تحتاج إلى instrumentation مستقل:</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              {data.measurementGaps.map((key) => <span key={key} className="rounded-md border border-border-primary px-2 py-1 text-[10px] text-fg-secondary">{({ retrieval_latency: 'زمن استرجاع الذاكرة', render_performance: 'أداء الواجهة' } as Record<string, string>)[key] ?? key}</span>)}
+              {data.measurementGaps.map((key) => <span key={key} className="rounded-md border border-border-primary px-2 py-1 text-[10px] text-fg-secondary">{({ all_api_latency_coverage: 'تغطية قياس كل مسارات API', retrieval_latency: 'زمن استرجاع الذاكرة', render_performance: 'أداء الواجهة' } as Record<string, string>)[key] ?? key}</span>)}
             </div>
           </section>
         </>
