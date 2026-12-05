@@ -3,7 +3,7 @@ import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { executeAutonomousTick } from '@/lib/runtime/autonomousWorker';
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
+  const auth = requirePermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
 
   try {
