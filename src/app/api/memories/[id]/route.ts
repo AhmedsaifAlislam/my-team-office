@@ -35,7 +35,7 @@ async function authorizeMemoryMutation(req: NextRequest, id: string) {
   const memory = await getMemoryById(id);
   if (!memory) return { response: NextResponse.json({ ok: false, error: 'MEMORY_NOT_FOUND' }, { status: 404 }) } as const;
 
-  let actor;
+  let actor: Awaited<ReturnType<typeof resolveMemoryActorContext>>;
   try { actor = await resolveMemoryActorContext(auth.session!); }
   catch (error) {
     const message = error instanceof Error ? error.message : String(error);
