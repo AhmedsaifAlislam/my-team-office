@@ -1,29 +1,30 @@
 import { NextResponse } from 'next/server';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
-import { executeAutonomousTick } from '@/lib/runtime/autonomousWorker';
+import { hasRuntimeWorkerToken } from '@/lib/auth/runtime';
+import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
+import { runRuntimeQueueOnce } from '@/lib/runtime/autonomousWorker';
 
 export async function POST(req: Request) {
-  const auth = requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
-  if (!auth.authorized) return auth.response!;
+  const tokenAuthorized = hasRuntimeWorkerToken(req);
+  const auth = tokenAuthorized ? null : requirePermission(req as any, Permission.CAN_TRIGGER_AUTONOMOUS);
+  if (!tokenAuthorized && !auth?.authorized) return auth?.response ?? NextResponse.json({ ok: false, error: 'UNAUTHORIZED' }, { status: 401 });
 
   try {
     const startedAt = Date.now();
-    const nowIso = new Date().toISOString();
-
-    // Execute the autonomous tick using the shared worker function
-    await executeAutonomousTick();
+    const dedupeKey = `manual-schedule-tick:${Math.floor(Date.now() / 60_000)}`;
+    const eventId = await emitAutonomousEvent('schedule_tick', { requestedBy: auth?.session?.userId ?? (tokenAuthorized ? 'external-runtime' : 'unknown') }, 'manual-tick', dedupeKey);
+    const claimed = await runRuntimeQueueOnce();
 
     return NextResponse.json({
       ok: true,
-      tickedAt: nowIso,
+      eventId,
+      queued: true,
+      claimed,
       durationMs: Date.now() - startedAt,
-      message: 'Autonomous tick executed successfully',
+      message: 'Manual autonomous tick queued through the durable runtime',
     });
   } catch (error) {
     console.error('POST /api/agents/tick error:', error);
-    return NextResponse.json(
-      { ok: false, error: 'Failed to execute autonomous agent tick', details: String(error) },
-      { status: 500 }
-    );
+    return NextResponse.json({ ok: false, error: 'Failed to queue autonomous tick' }, { status: 500 });
   }
 }

@@ -15,6 +15,7 @@ export const tasksV2 = sqliteTable('tasks_v2', {
   createdAt: text('created_at').notNull(),
   updatedAt: text('updated_at').notNull(),
   completedAt: text('completed_at'),
+  assignmentVersion: integer('assignment_version').notNull().default(0),
 }, (table) => ({
   assigneeStatusIdx: index('idx_tasks_assignee_status').on(table.assigneeId, table.status),
   projectStatusIdx: index('idx_tasks_project_status').on(table.project, table.status),

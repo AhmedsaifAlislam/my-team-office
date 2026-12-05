@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { canTransitionTask, isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 import { sql, desc } from 'drizzle-orm';
 
 function nowIso(): string {
@@ -141,18 +140,19 @@ export async function PATCH(
       patch.dueAt = dueAt;
     }
 
-    let nextStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    let nextStatus = currentStatus;
     if (body.status !== undefined) {
       const requestedStatus = normalizeTaskStatus(body.status);
       if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
       nextStatus = requestedStatus;
-    } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
+    } else if (body.assigneeId !== undefined && currentStatus === 'INBOX' && nextAssignee) {
       nextStatus = 'ASSIGNED';
-    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+    } else if (body.assigneeId !== undefined && !nextAssignee && ['ASSIGNED', 'IN_PROGRESS'].includes(currentStatus)) {
       nextStatus = 'INBOX';
     }
 
-    if ((nextStatus === 'ASSIGNED' && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
+    if ((['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus) && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
       return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 409 });
     }
 
@@ -167,7 +167,14 @@ export async function PATCH(
 
     if (body.status !== undefined || nextStatus !== current.status) patch.status = nextStatus;
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
-    else if (current.status === 'DONE') patch.completedAt = null;
+    else if (currentStatus === 'DONE') patch.completedAt = null;
+
+    const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
+    const assignmentChanged = nextAssignee !== current.assigneeId;
+    const newlyExecutable = (isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus)) || (currentStatus === 'ASSIGNED' && nextStatus === 'IN_PROGRESS');
+    const assignmentVersion = (current.assignmentVersion ?? 0) + (assignmentChanged || newlyExecutable ? 1 : 0);
+    if (assignmentChanged || newlyExecutable) patch.assignmentVersion = assignmentVersion;
+    const shouldEnqueueExecution = Boolean(nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable));
 
     const sessionAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
@@ -204,6 +211,58 @@ export async function PATCH(
         }),
         createdAt: now,
       });
+      const runtimeEventType = rows[0].status === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: runtimeEventType,
+        payloadJson: JSON.stringify({
+          taskId: rows[0].id,
+          title: rows[0].title,
+          assigneeId: rows[0].assigneeId,
+          previousStatus: current.status,
+          status: rows[0].status,
+          priority: rows[0].priority,
+          assignmentVersion: rows[0].assignmentVersion,
+        }),
+        correlationId: rows[0].id,
+        dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
+      if (shouldEnqueueExecution && rows[0].assigneeId) {
+        await tx.insert(runtimeEventsV2).values({
+          id: generateId('runtime-event'),
+          eventType: 'task_assigned',
+          payloadJson: JSON.stringify({
+            taskId: rows[0].id,
+            title: rows[0].title,
+            assigneeId: rows[0].assigneeId,
+            assignmentVersion: rows[0].assignmentVersion,
+            priority: rows[0].priority,
+            description: rows[0].description,
+            project: rows[0].project,
+            dueAt: rows[0].dueAt,
+          }),
+          correlationId: rows[0].id,
+          dedupeKey: `task:${rows[0].id}:assignment:${rows[0].assignmentVersion}:${rows[0].assigneeId}`,
+          status: 'pending',
+          attempts: 0,
+          availableAt: now,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          lastError: null,
+          createdAt: now,
+          updatedAt: now,
+          processedAt: null,
+        }).onConflictDoNothing();
+      }
       return rows[0];
     });
 
@@ -211,20 +270,7 @@ export async function PATCH(
       const [latest] = await db.select({ id: tasksV2.id }).from(tasksV2).where(eq(tasksV2.id, id)).limit(1);
       return NextResponse.json({ ok: false, error: latest ? 'TASK_CONFLICT_RELOAD_AND_RETRY' : 'TASK_NOT_FOUND' }, { status: latest ? 409 : 404 });
     }
-    const runtimeEvent = nextStatus === 'DONE' && current.status !== 'DONE' ? 'task_completed' : 'task_updated';
-    await emitAutonomousEvent(runtimeEvent, {
-      taskId: id,
-      title: updated.title,
-      fromStatus: current.status,
-      toStatus: updated.status,
-      previousAssigneeId: current.assigneeId,
-      assigneeId: updated.assigneeId,
-      actorId: session.userId,
-      actorType: session.userType,
-      reason,
-    }, id).catch((error) => console.error(`[tasks] Runtime ${runtimeEvent} signal failed:`, error));
-
-    return NextResponse.json({ ok: true, task: {
+    return NextResponse.json({ ok: true, executionQueued: shouldEnqueueExecution, task: {
       ...updated,
       status: normalizeTaskStatus(updated.status) ?? 'INBOX',
       priority: normalizeTaskPriority(updated.priority),
@@ -257,7 +303,7 @@ export async function DELETE(
 
     const archived = await db.transaction(async (tx) => {
       const [task] = await tx.update(tasksV2)
-        .set({ status: 'ARCHIVED', updatedAt: now })
+        .set({ status: 'ARCHIVED', assignmentVersion: (current.assignmentVersion ?? 0) + 1, updatedAt: now })
         .where(and(eq(tasksV2.id, id), eq(tasksV2.status, current.status), eq(tasksV2.updatedAt, current.updatedAt)))
         .returning();
       if (!task) return null;
@@ -270,18 +316,26 @@ export async function DELETE(
         payloadJson: JSON.stringify({ taskId: id, previousStatus: current.status, actorId: session.userId, actorType: session.userType }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_updated',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, fromStatus: current.status, toStatus: 'ARCHIVED', actorId: session.userId, actorType: session.userType }),
+        correlationId: task.id,
+        dedupeKey: `task-archive:${task.id}:${task.updatedAt}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
       return task;
     });
 
     if (!archived) return NextResponse.json({ ok: false, error: 'TASK_MODIFIED_CONCURRENTLY', message: 'تم تعديل المهمة من جلسة أخرى؛ أعد تحميلها قبل الأرشفة' }, { status: 409 });
-    await emitAutonomousEvent('task_updated', {
-      taskId: id,
-      title: archived.title,
-      fromStatus: current.status,
-      toStatus: 'ARCHIVED',
-      actorId: session.userId,
-      actorType: session.userType,
-    }, id).catch((error) => console.error('[tasks] Runtime archive signal failed:', error));
     return NextResponse.json({ ok: true, task: {
       ...archived,
       status: normalizeTaskStatus(archived.status) ?? 'ARCHIVED',

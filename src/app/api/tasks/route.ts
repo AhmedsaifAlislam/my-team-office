@@ -1,12 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { requirePermission, Permission, sessionHasPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
-import { emitAutonomousEvent } from '@/lib/runtime/eventBus';
 
 function nowIso(): string {
   return new Date().toISOString();
@@ -124,6 +123,12 @@ export async function POST(req: NextRequest) {
       ? (assigneeId ? 'ASSIGNED' : 'INBOX')
       : normalizeTaskStatus(body.status);
     if (!status) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
+    if (['ASSIGNED', 'IN_PROGRESS'].includes(status) && !assigneeId) {
+      return NextResponse.json({ ok: false, error: 'EXECUTABLE_TASK_REQUIRES_ASSIGNEE' }, { status: 400 });
+    }
+    if (status === 'INBOX' && assigneeId) {
+      return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 400 });
+    }
     if (status !== 'INBOX' && status !== 'ASSIGNED') {
       return NextResponse.json({ ok: false, error: 'TASK_MUST_START_IN_INBOX_OR_ASSIGNED' }, { status: 400 });
     }
@@ -170,6 +175,7 @@ export async function POST(req: NextRequest) {
       createdAt: now,
       updatedAt: now,
       completedAt: status === 'DONE' ? now : null,
+      assignmentVersion: assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(status) ? 1 : 0,
     };
 
     await db.transaction(async (tx) => {
@@ -183,20 +189,43 @@ export async function POST(req: NextRequest) {
         payloadJson: JSON.stringify({ taskId: task.id, assigneeId, status, priority, actorId: session.userId, actorType: session.userType, reason }),
         createdAt: now,
       });
+      await tx.insert(runtimeEventsV2).values({
+        id: generateId('runtime-event'),
+        eventType: 'task_created',
+        payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId, createdBy: actor.createdBy, status, priority }),
+        correlationId: task.id,
+        dedupeKey: `task-created:${task.id}`,
+        status: 'pending',
+        attempts: 0,
+        availableAt: now,
+        leaseOwner: null,
+        leaseExpiresAt: null,
+        lastError: null,
+        createdAt: now,
+        updatedAt: now,
+        processedAt: null,
+      }).onConflictDoNothing();
+      if (task.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) {
+        await tx.insert(runtimeEventsV2).values({
+          id: generateId('runtime-event'),
+          eventType: 'task_assigned',
+          payloadJson: JSON.stringify({ taskId: task.id, title: task.title, assigneeId: task.assigneeId, assignmentVersion: task.assignmentVersion, priority: task.priority, description: task.description, project: task.project, dueAt: task.dueAt }),
+          correlationId: task.id,
+          dedupeKey: `task:${task.id}:assignment:${task.assignmentVersion}:${task.assigneeId}`,
+          status: 'pending',
+          attempts: 0,
+          availableAt: now,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          lastError: null,
+          createdAt: now,
+          updatedAt: now,
+          processedAt: null,
+        }).onConflictDoNothing();
+      }
     });
 
-    await emitAutonomousEvent('task_created', {
-      taskId: task.id,
-      title: task.title,
-      assigneeId,
-      createdBy: actor.createdBy,
-      actorId: session.userId,
-      actorType: session.userType,
-      priority,
-      dueAt: task.dueAt,
-    }, task.id).catch((error) => console.error('[tasks] Runtime task_created signal failed:', error));
-
-    return NextResponse.json({ ok: true, task }, { status: 201 });
+    return NextResponse.json({ ok: true, task, executionQueued: Boolean(task.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(task.status)) }, { status: 201 });
   } catch (error) {
     console.error('POST /api/tasks error:', error);
     return NextResponse.json({ ok: false, error: 'Failed to create task' }, { status: 500 });
