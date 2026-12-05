@@ -32,11 +32,8 @@ export function ChatDock({ agents: initialAgents }: ChatDockProps) {
   // Sort by zIndex so highest is on top
   const sortedWindows = [...openWindows].sort((a, b) => a.zIndex - b.zIndex);
 
-  // Leave space for sidebar (256px + 10px margin = 266px from right)
-  const sidebarWidth = 266;
-
   return (
-    <div className="fixed bottom-16 left-4 z-50 w-[min(calc(100vw-2rem),calc(4*22rem))] max-w-[calc(4*22rem)] pointer-events-none" style={{ maxWidth: `calc(100vw - ${sidebarWidth}px)` }}>
+    <div className="fixed bottom-16 left-4 z-50 w-[calc(100vw-2rem)] max-w-[calc(100vw-2rem)] sm:max-w-[calc(100vw-282px)] pointer-events-none">
       <div dir="rtl" className="pointer-events-auto flex w-full max-w-full flex-nowrap gap-2 overflow-x-auto overflow-y-hidden justify-end">
         {sortedWindows.map((window) => {
           const agent = agents.find(a => a.id === window.agentId);
