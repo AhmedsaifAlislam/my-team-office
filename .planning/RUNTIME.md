@@ -1,6 +1,6 @@
 # Durable Runtime Operations
 
-This document describes the durable event queue introduced by migration `0010_durable_runtime_events`.
+This document describes the durable event queue introduced by migration `0010_durable_runtime_events` and versioned task execution introduced by migration `0011_task_assignment_version`.
 
 ## Deployment modes
 
@@ -62,7 +62,7 @@ There is not yet a generic cursor-based reconciler for every historical business
 
 ## Migration and release gate
 
-Migration `0010_durable_runtime_events.sql` is additive. Before applying it to a remote or production database:
+Migrations `0010_durable_runtime_events.sql` and `0011_task_assignment_version.sql` are additive. Before applying them to a remote or production database:
 
 1. Take and verify a provider-side backup.
 2. Confirm `DATABASE_URL` points to the intended target and `DATABASE_PATH` to the read-only legacy source, if a legacy copy is needed.
