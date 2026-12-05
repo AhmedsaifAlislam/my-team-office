@@ -14,7 +14,7 @@ export type TaskStatus = (typeof TASK_STATUSES)[number];
 export const TASK_PRIORITIES = ['low', 'medium', 'high', 'urgent'] as const;
 export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
-const TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
+export const TASK_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
   INBOX: ['ASSIGNED', 'IN_PROGRESS', 'CANCELLED', 'ARCHIVED'],
   ASSIGNED: ['IN_PROGRESS', 'BLOCKED', 'INBOX', 'CANCELLED', 'ARCHIVED'],
   IN_PROGRESS: ['BLOCKED', 'REVIEW', 'DONE', 'ASSIGNED', 'CANCELLED', 'ARCHIVED'],
@@ -33,7 +33,7 @@ export function normalizeTaskStatus(value: unknown): TaskStatus | null {
 }
 
 export function canTransitionTask(from: TaskStatus, to: TaskStatus): boolean {
-  return from === to || TRANSITIONS[from].includes(to);
+  return from === to || TASK_TRANSITIONS[from].includes(to);
 }
 
 export function normalizeTaskPriority(value: unknown): TaskPriority {
@@ -45,7 +45,7 @@ export function normalizeTaskPriority(value: unknown): TaskPriority {
 }
 
 export function isTaskPriority(value: unknown): value is TaskPriority {
-  return typeof value === 'string' && TASK_PRIORITIES.includes(value as TaskPriority);
+  return typeof value === 'string' && TASK_PRIORITIES.includes(value.trim().toLowerCase() as TaskPriority);
 }
 
 export function getAllowedTaskTransitions(status: unknown): TaskStatus[] {
