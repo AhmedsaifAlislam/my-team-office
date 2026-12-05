@@ -451,7 +451,25 @@ export async function addInboxItem(data: {
     createdAt: now,
     processedAt: null,
   };
-  await db.insert(schema.inboxItemsV2).values(item);
+  await db.transaction(async (tx) => {
+    await tx.insert(schema.inboxItemsV2).values(item);
+    await tx.insert(schema.runtimeEventsV2).values({
+      id: `runtime-inbox-${id}`,
+      eventType: 'inbox_item_new',
+      payloadJson: JSON.stringify({ inboxId: id, source: item.source }),
+      correlationId: id,
+      dedupeKey: `inbox-item-new:${id}`,
+      status: 'pending',
+      attempts: 0,
+      availableAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
+      lastError: null,
+      createdAt: now,
+      updatedAt: now,
+      processedAt: null,
+    }).onConflictDoNothing();
+  });
   return item;
 }
 
