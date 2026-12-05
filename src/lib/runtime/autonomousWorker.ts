@@ -347,6 +347,22 @@ async function handleInboxItemNew(event: AutonomousEvent): Promise<void> {
   }).onConflictDoNothing();
 }
 
+async function handleProposalCreated(event: AutonomousEvent): Promise<void> {
+  const nowIso = new Date().toISOString();
+  await db.insert(activityEvents).values({
+    id: event.id ? `evt-${event.id}-proposal-created` : generateId('evt-proposal-created'),
+    agentId: 'sultan',
+    eventType: 'proposal_created',
+    zone: 'boardroom',
+    kind: 'notification',
+    summary: `مقترح جديد للمراجعة: ${event.payload.title ?? 'بدون عنوان'}`,
+    payloadJson: JSON.stringify(event.payload),
+    riskLevel: 'low',
+    correlationId: event.correlationId,
+    createdAt: nowIso,
+  }).onConflictDoNothing();
+}
+
 /**
  * Handle proposal decided event
  */
@@ -489,6 +505,7 @@ export function initializeAutonomousWorker(): void {
     autonomousEventBus.subscribe('order_injected', handleOrderInjected),
     autonomousEventBus.subscribe('approval_decided', handleApprovalDecided),
     autonomousEventBus.subscribe('inbox_item_new', handleInboxItemNew),
+    autonomousEventBus.subscribe('proposal_created', handleProposalCreated),
     autonomousEventBus.subscribe('proposal_decided', handleProposalDecided),
   ];
 
