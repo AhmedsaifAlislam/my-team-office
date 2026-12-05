@@ -14,7 +14,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ ok: false, error: "MISSING_ORDER_ID" }, { status: 400 });
   }
 
-  const result = await createInjectionJob(orderId, "human");
+  const session = auth.session!;
+  const actor = session.userType === "owner"
+    ? "human"
+    : session.userType === "system"
+      ? "system"
+      : `agent:${session.userId}`;
+  const result = await createInjectionJob(orderId, actor);
   return NextResponse.json({
     ok: !result.error,
     jobId: result.jobId ?? null,
