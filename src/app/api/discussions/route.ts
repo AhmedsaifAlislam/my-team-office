@@ -12,6 +12,7 @@ import {
 } from '@/lib/ai/guardrails';
 import { requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
+import { generateId } from '@/lib/utils';
 
 export async function GET(req: Request) {
   const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
@@ -25,24 +26,40 @@ export async function GET(req: Request) {
     const allMessages = await db.select().from(messages).orderBy(asc(messages.createdAt));
     const session = auth.session!;
 
+    const visibleDiscussionIds = new Set<string>();
     if (session.userType === 'owner' || session.userType === 'system') {
-      return NextResponse.json({ discussions: allDiscussions, messages: allMessages });
+      for (const discussion of allDiscussions) visibleDiscussionIds.add(discussion.id);
+    } else {
+      if (session.userType !== 'agent') {
+        return NextResponse.json({ error: 'Discussion access forbidden' }, { status: 403 });
+      }
+      const canonicalAgentId = await requireCanonicalAgentId(session.userId);
+      for (const discussion of allDiscussions) {
+        if (discussion.initiatorId === canonicalAgentId) visibleDiscussionIds.add(discussion.id);
+      }
+      for (const message of allMessages) {
+        if (message.agentId === canonicalAgentId) visibleDiscussionIds.add(message.discussionId);
+      }
     }
 
-    const canonicalAgentId = await requireCanonicalAgentId(session.userId);
-    const visibleDiscussionIds = new Set(
-      allDiscussions
-        .filter((discussion) => discussion.initiatorId === canonicalAgentId)
-        .map((discussion) => discussion.id),
-    );
-    for (const message of allMessages) {
-      if (message.agentId === canonicalAgentId) visibleDiscussionIds.add(message.discussionId);
-    }
+    const visibleMessages = allMessages.filter((message) => visibleDiscussionIds.has(message.discussionId));
+    const discussionRows = allDiscussions
+      .filter((discussion) => visibleDiscussionIds.has(discussion.id))
+      .map((discussion) => {
+        const discussionMessages = visibleMessages.filter((message) => message.discussionId === discussion.id);
+        const participantIds = new Set<string>([discussion.initiatorId]);
+        for (const message of discussionMessages) {
+          if (message.agentId) participantIds.add(message.agentId);
+        }
+        return {
+          ...discussion,
+          title: discussion.title || discussion.topic,
+          participants: [...participantIds].join(','),
+          messageCount: discussionMessages.length,
+        };
+      });
 
-    return NextResponse.json({
-      discussions: allDiscussions.filter((discussion) => visibleDiscussionIds.has(discussion.id)),
-      messages: allMessages.filter((message) => visibleDiscussionIds.has(message.discussionId)),
-    });
+    return NextResponse.json({ discussions: discussionRows, messages: visibleMessages });
   } catch (error) {
     return NextResponse.json(
       { error: 'فشل جلب النقاشات', details: String(error) },
@@ -56,38 +73,51 @@ export async function POST(req: Request) {
   if (!auth.authorized) return auth.response!;
 
   try {
-    const body = (await req.json()) as {
-      topic?: string;
-      contextSource?: string;
-      locationZone?: string;
-      participantIds?: string[];
+    const body = (await req.json().catch(() => ({}))) as {
+      title?: unknown;
+      topic?: unknown;
+      contextSource?: unknown;
+      locationZone?: unknown;
+      participantIds?: unknown;
+      participants?: unknown;
     };
 
-    const topic = normalizeUserInput(body.topic, 500);
-
-    if (!topic) {
-      return NextResponse.json({ error: 'موضوع النقاش مطلوب' }, { status: 400 });
+    const title = normalizeUserInput(body.title ?? body.topic, 160);
+    const topic = normalizeUserInput(body.topic ?? body.title, 2000);
+    if (!title || !topic) {
+      return NextResponse.json({ error: 'عنوان النقاش وموضوعه مطلوبان' }, { status: 400 });
     }
 
-    const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
-    const selectedAgents = (
-      body.participantIds && body.participantIds.length > 0
-        ? team.filter((a) => body.participantIds?.includes(a.id))
-        : team
-    ).slice(0, 6);
+    const rawParticipants = Array.isArray(body.participantIds)
+      ? body.participantIds
+      : Array.isArray(body.participants)
+        ? body.participants
+        : [];
+    if (rawParticipants.length === 0 || rawParticipants.some((id) => typeof id !== 'string' || !id.trim())) {
+      return NextResponse.json({ error: 'اختر موظفًا واحدًا على الأقل للمشاركة' }, { status: 400 });
+    }
 
-    if (selectedAgents.length === 0) {
-      return NextResponse.json({ error: 'لا يوجد موظفون مشاركون' }, { status: 400 });
+    const requestedIds = [...new Set((rawParticipants as string[]).map((id) => id.trim()))].slice(0, 6);
+    const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
+    const selectedAgents = requestedIds
+      .map((id) => team.find((agent) => agent.id === id))
+      .filter((agent): agent is (typeof team)[number] => Boolean(agent));
+
+    if (selectedAgents.length !== requestedIds.length) {
+      return NextResponse.json({ error: 'أحد المشاركين المحددين غير موجود' }, { status: 422 });
     }
 
     const now = new Date().toISOString();
-    const discussionId = `disc-${Date.now()}`;
-    const zone = body.locationZone || 'boardroom';
+    const discussionId = generateId('disc');
+    const zone = typeof body.locationZone === 'string' && body.locationZone.trim()
+      ? body.locationZone.trim()
+      : 'boardroom';
 
     await db.insert(discussions).values({
       id: discussionId,
-      topic: topic,
-      contextSource: body.contextSource || 'saif_prompt',
+      title,
+      topic,
+      contextSource: typeof body.contextSource === 'string' ? body.contextSource : 'owner_created',
       locationZone: zone,
       status: 'open',
       currentPhase: 'proposal',
@@ -98,21 +128,21 @@ export async function POST(req: Request) {
 
     const threadLog: Array<{ speaker: string; role: string; text: string }> = [];
     let previousMessageId: string | null = null;
+    let sequence = 0;
 
     for (const member of selectedAgents) {
-      const priorContext =
-        threadLog.length === 0
-          ? `الموضوع المطروح للنقاش النقدي: "${topic}". قدم تقييمك من زاوية دورك، اذكر الثغرات أو المخاطر الواقعية، ثم اقترح خطوة عملية.`
-          : [
-              `الموضوع: "${topic}"`,
-              'آراء الزملاء السابقة في الجلسة:',
-              ...threadLog.map((t) => `- ${t.speaker} (${t.role}): ${t.text}`),
-              'ردّ بنقد بنّاء أو تعقيب أو إضافة عملية من زاويتك الخاصة دون تكرار حرفي لكلامهم.',
-            ].join('\n');
+      const priorContext = threadLog.length === 0
+        ? `عنوان النقاش: "${title}"\nالموضوع المطروح: "${topic}". قدم تقييمك من زاوية دورك، اذكر الثغرات أو المخاطر الواقعية، ثم اقترح خطوة عملية.`
+        : [
+            `عنوان النقاش: "${title}"`,
+            `الموضوع: "${topic}"`,
+            'آراء الزملاء السابقة في الجلسة:',
+            ...threadLog.map((item) => `- ${item.speaker} (${item.role}): ${item.text}`),
+            'ردّ بنقد بنّاء أو تعقيب أو إضافة عملية من زاويتك الخاصة دون تكرار حرفي لكلامهم.',
+          ].join('\n');
 
       let replyText = '';
       let degraded = false;
-
       try {
         const result = await generateForAgent(member, [
           { role: 'user', content: clipText(priorContext, 3000) },
@@ -129,47 +159,54 @@ export async function POST(req: Request) {
         degraded = true;
       }
 
-      const msgId = `msg-${Date.now()}-${member.id}`;
-      const stance = threadLog.length === 0 ? 'proposal' : 'critique';
-
+      const msgId = generateId('msg');
+      sequence += 1;
       await db.insert(messages).values({
         id: msgId,
         discussionId,
         agentId: member.id,
+        role: 'assistant',
+        seq: sequence,
         replyToMessageId: previousMessageId,
         phase: threadLog.length === 0 ? 'proposal' : 'critique',
-        stance,
+        stance: threadLog.length === 0 ? 'proposal' : 'critique',
         content: replyText,
         risksFound: JSON.stringify(degraded ? ['رد احتياطي'] : []),
         createdAt: new Date().toISOString(),
       });
 
       previousMessageId = msgId;
-      threadLog.push({
-        speaker: member.name,
-        role: member.roleTitle,
-        text: replyText,
-      });
+      threadLog.push({ speaker: member.name, role: member.roleTitle, text: replyText });
     }
 
+    const updatedAt = new Date().toISOString();
+    await db.update(discussions).set({ updatedAt }).where(eq(discussions.id, discussionId));
     await db.insert(activityEvents).values({
-      id: `evt-${Date.now()}`,
+      id: generateId('evt'),
       agentId: selectedAgents[0].id,
-      eventType: 'message_posted',
+      eventType: 'discussion_created',
       zone,
-      summary: `جلسة نقاش نقدي حول "${topic}" بمشاركة ${selectedAgents.length} موظفين`,
-      payloadJson: JSON.stringify({
-        discussionId,
-        participants: selectedAgents.map((a) => a.id),
-      }),
-      createdAt: new Date().toISOString(),
+      summary: `إنشاء نقاش "${title}" بمشاركة ${selectedAgents.length} موظفين`,
+      payloadJson: JSON.stringify({ discussionId, title, participants: selectedAgents.map((agent) => agent.id) }),
+      createdAt: updatedAt,
     });
 
-    return NextResponse.json({ discussionId, messages: threadLog }, { status: 201 });
+    const discussion = {
+      id: discussionId,
+      title,
+      topic,
+      status: 'open',
+      participants: selectedAgents.map((agent) => agent.id).join(','),
+      createdAt: now,
+      updatedAt,
+      messageCount: threadLog.length,
+    };
+    return NextResponse.json({ ok: true, discussion, messages: threadLog }, { status: 201 });
   } catch (error) {
+    console.error('POST /api/discussions error:', error);
     return NextResponse.json(
-      { error: 'فشل تشغيل جلسة النقاش', details: String(error) },
-      { status: 500 }
+      { ok: false, error: 'فشل تشغيل جلسة النقاش', details: String(error) },
+      { status: 500 },
     );
   }
 }
