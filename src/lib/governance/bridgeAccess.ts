@@ -23,11 +23,15 @@ export async function authorizeBridgeJobAccess(
     if (!auth.authorized) return auth.response!;
     const session = auth.session!;
     if (session.userType === 'owner' || session.userType === 'system') return null;
-    if (session.userType !== 'agent') {
+    if (session.userType === 'bridge') {
+      agentId = 'ops';
+      actor = 'bridge:ops';
+    } else if (session.userType === 'agent') {
+      agentId = await requireCanonicalAgentId(session.userId);
+      actor = session.userId;
+    } else {
       return NextResponse.json({ ok: false, error: 'BRIDGE_CAPABILITY_FORBIDDEN' }, { status: 403 });
     }
-    agentId = await requireCanonicalAgentId(session.userId);
-    actor = session.userId;
   }
 
   const capability = operation === 'read' ? 'bridge.jobs.read' : 'bridge.jobs.write';
