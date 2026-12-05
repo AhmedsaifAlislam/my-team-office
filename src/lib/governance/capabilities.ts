@@ -53,7 +53,7 @@ export async function authorizeAgentCapability(input: {
     eq(capabilityGrantsV2.capability, input.capability),
     isNull(capabilityGrantsV2.revokedAt),
     or(isNull(capabilityGrantsV2.expiresAt), gt(capabilityGrantsV2.expiresAt, now)),
-  )).orderBy(desc(capabilityGrantsV2.createdAt)).limit(100);
+  )).orderBy(desc(capabilityGrantsV2.createdAt);
 
   const grant = grants.find((candidate) => capabilityResourceMatches(candidate.resourceScope, input.resource));
   return grant
