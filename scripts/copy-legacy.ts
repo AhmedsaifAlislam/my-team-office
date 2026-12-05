@@ -90,7 +90,7 @@ const COPIES: CopySpec[] = [
     target: 'activity_events_v2',
     source: 'agent_activities_v2',
     targetColumns: ['id', 'agent_id', 'event_type', 'zone', 'kind', 'summary', 'payload_json', 'risk_level', 'created_at'],
-    select: ['id', 'agent_id', "COALESCE(event_type, kind, 'legacy_activity')", 'zone', 'kind', 'summary', "COALESCE(payload_json, '{}')", "COALESCE(risk_level, 'low')", 'created_at'],
+    select: ["'migrated-' || id", 'agent_id', "COALESCE(kind, 'legacy_activity')", 'zone', 'kind', 'summary', "json_object('riskLevel', risk_level)", "COALESCE(risk_level, 'low')", 'created_at'],
   },
 ];
 
