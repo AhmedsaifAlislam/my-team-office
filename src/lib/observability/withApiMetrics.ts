@@ -5,6 +5,13 @@ import { generateId } from '@/lib/utils';
 
 type ApiHandler = (request: NextRequest, ...args: any[]) => Promise<NextResponse>;
 
+function normalizeRoute(pathname: string): string {
+  return pathname
+    .replace(/^\\/api\\/agents\\/[^/]+\\/chat$/, '/api/agents/:id/chat')
+    .replace(/^\\/api\\/tasks\\/[^/]+$/, '/api/tasks/:id')
+    .replace(/^\\/api\\/bridge\\/jobs\\/[^/]+\\/(claim|result)$/, '/api/bridge/jobs/:id/$1');
+}
+
 async function persistMetric(input: {
   method: string;
   route: string;
@@ -33,7 +40,7 @@ async function persistMetric(input: {
 export function withApiMetrics<T extends ApiHandler>(handler: T): T {
   return (async (request: NextRequest, ...args: any[]) => {
     const startedAt = performance.now();
-    const route = new URL(request.url).pathname;
+    const route = normalizeRoute(new URL(request.url).pathname);
     const correlationId = request.headers.get('x-correlation-id');
 
     let response: NextResponse;
