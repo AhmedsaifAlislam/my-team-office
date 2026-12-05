@@ -470,16 +470,16 @@ UI work may be developed alongside the related feature once its API/data contrac
 
 No broad test execution or stage approval is required during the current implementation push. The following campaign is reserved for after all ten stages have reached `DEFERRED VALIDATION`.
 
-1. **Data and migration:** isolated copy of real-like legacy DB, backup/restore, source/target separation, row counts, ID preservation, repeat migration, rollback, and no legacy data loss.
+1. **Data and migration:** isolated copy of real-like legacy DB; local same-file and separate-file source/target paths; remote libSQL auth; explicit missing-source failure; backup/restore; source-key reconciliation; alias ID mapping and FK preservation; repeat migration; rollback; and no legacy data loss.
 2. **Security:** unauthenticated/unauthorized route matrix, owner boundaries, agent permissions, bridge token, session tampering, capability denial, audit integrity.
 3. **Workforce and office:** directory consistency, all agents visible, movement, desk assignment, window persistence, reload and multi-tab behavior.
-4. **Tasks:** CRUD, assignment, reassignment, invalid assignees, lifecycle transitions, evidence, permissions, activity history.
-5. **Communication:** direct/group chat, routing, dock/full chat sync, message ordering, retries, duplicate-send protection, legacy API caller audit.
+4. **Tasks:** CRUD, assignment, reassignment, invalid assignees, non-manager cross-agent assignment rejection, lifecycle transitions, archive outbox event, previous/new assignee notifications, task-history permission scope, evidence, and activity history.
+5. **Communication:** direct/group chat, routing, concurrent first-message thread creation, dock/full chat sync, message ordering, retries, duplicate-send protection, and repository-wide legacy API caller audit.
 6. **Memory and retrieval:** agent isolation, shared scopes, provenance, correction, stale context, retrieval failures, permission filtering.
 7. **Runtime:** event delivery, idempotency, retries, cancellation, concurrency limits, restart recovery, duplicate scheduler/worker prevention.
-8. **Governance:** approval gates, external action boundaries, capability grants, secret/log redaction, SSRF/path traversal protections.
+8. **Governance:** approval gates, external action boundaries, capability grant scope/expiry/use limits, atomic ERP grant+job+order transaction rollback, duplicate bridge-result rejection, secret/log redaction, SSRF/path traversal protections.
 9. **UI/UX:** responsive browser review at 375/768/1024/1440 px, keyboard/touch interactions, overlays, themes, loading/error/empty states.
-10. **Operations and integrations:** metrics accuracy, health checks, bridge contract failures, backup/restore runbook, performance and cost budgets.
+10. **Operations and integrations:** request metric persistence/retention, route normalization, p50/p95 and 5xx calculations, health checks, bridge contract and result-handler failures, backup/restore runbook, performance and cost budgets.
 
 Each failure returns to its originating stage, is fixed in a focused change, and is revalidated with relevant regression coverage. Passing a build alone is not acceptance.
 
