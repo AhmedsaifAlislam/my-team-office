@@ -6,10 +6,17 @@ import { generateId } from '@/lib/utils';
 type ApiHandler = (request: NextRequest, ...args: any[]) => Promise<NextResponse>;
 
 function normalizeRoute(pathname: string): string {
-  return pathname
-    .replace(/^\\/api\\/agents\\/[^/]+\\/chat$/, '/api/agents/:id/chat')
-    .replace(/^\\/api\\/tasks\\/[^/]+$/, '/api/tasks/:id')
-    .replace(/^\\/api\\/bridge\\/jobs\\/[^/]+\\/(claim|result)$/, '/api/bridge/jobs/:id/$1');
+  const parts = pathname.split('/');
+  if (parts[1] === 'api' && parts[2] === 'agents' && parts.length === 5 && parts[4] === 'chat') {
+    return '/api/agents/:id/chat';
+  }
+  if (parts[1] === 'api' && parts[2] === 'tasks' && parts.length === 4) {
+    return '/api/tasks/:id';
+  }
+  if (parts[1] === 'api' && parts[2] === 'bridge' && parts[3] === 'jobs' && parts.length === 6 && ['claim', 'result'].includes(parts[5])) {
+    return `/api/bridge/jobs/:id/${parts[5]}`;
+  }
+  return pathname;
 }
 
 async function persistMetric(input: {
