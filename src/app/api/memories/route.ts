@@ -4,7 +4,7 @@ import { and, eq, gt, isNull, or } from "drizzle-orm";
 import { db, getMemories } from "@/db";
 import { agents, auditLogV2, memoriesV2 } from "@/db/schema";
 import { generateId } from "@/lib/utils";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 import { requireCanonicalAgentId } from "@/lib/auth/identity";
 
 export const dynamic = "force-dynamic";
@@ -42,7 +42,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   try {
