@@ -314,13 +314,18 @@ export function UnifiedChat({
             agentRoleCode: item.agentRoleCode ?? agent?.role,
           };
         };
-        setMessages((previous) => {
-          const additions: DiscussionMessage[] = [];
-          if (result.human) additions.push(toDiscussionMessage(result.human));
-          if (result.agent) additions.push(toDiscussionMessage(result.agent, true));
-          else if (result.reply) additions.push(toDiscussionMessage({ content: result.reply }, true));
-          return [...previous, ...additions];
-        });
+        const additions: DiscussionMessage[] = [];
+        if (result.human) additions.push(toDiscussionMessage(result.human));
+        if (result.agent) additions.push(toDiscussionMessage(result.agent, true));
+        else if (result.reply) additions.push(toDiscussionMessage({ content: result.reply }, true));
+        setMessages((previous) => [...previous, ...additions]);
+        if (activeDiscussionId && activeDiscussionId !== "team" && !activeDiscussionId.startsWith("channel:")) {
+          setDiscussions((previous) => {
+            const next = new Map(previous);
+            next.set(activeDiscussionId, [...(previous.get(activeDiscussionId) ?? messages), ...additions]);
+            return next;
+          });
+        }
 
         await onChanged();
         if (activeDiscussionId !== "team" && !activeDiscussionId?.startsWith("channel:")) {
