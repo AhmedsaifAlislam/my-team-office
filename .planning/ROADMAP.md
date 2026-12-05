@@ -456,7 +456,7 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 | PR #5 | Draft/open; not merged |
 | `fix/stage-3-workforce-office` / PR #6 | Draft/open; not merged |
 | `fix/stage-4-task-lifecycle` / PR #7 | Draft/open; not merged |
-| `fix/stage-5-communication-routing-v3` | Current Stage 5 branch based on latest Stage 4 head |
+| `fix/stage-5-communication-routing-v3` / PR #18 | Current Stage 5 branch based on latest Stage 4 head; Draft/open |
 | PR #14 (`-v2` branch) | Older parallel Stage 5 draft; based on an earlier Stage 4 head and not merged |
 | Open Stage 5 finding | F-043: direct and team/private message storage remains split |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
@@ -477,4 +477,4 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 4 implementation batch: added canonical task statuses and transition rules; normalized legacy statuses/priorities in migration and copy; added task CRUD with scoped agent access, assignee validation, atomic activity events, soft archive, and `/tasks` UI for create/assign/status/evidence/next action. Validation remains deferred.
 - **2026-12-05:** Stage 4 hardening batch: centralized the UI transition list on the shared lifecycle registry; restricted task creation to `INBOX` or valid `ASSIGNED` starts; added server-side title length validation and normalized priority persistence; hid cross-agent assignment controls from non-managers; guarded task updates with status + `updatedAt` optimistic concurrency checks so stale writes return HTTP 409. Source review only; no tests were run.
 
-- **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat requests through the typed API client; migrated the older ChatPanel direct-message selector to canonical discussion history; added private channel creation/listing and participant checks for both requester and responding agent; stabilized channel ordering; added discussion titles and migration 0008; made discussion creation and user-message persistence transactional with activity history. Direct and team/private messages remain in separate canonical stores (F-043 OPEN). No tests or migrations were run.
+- **2026-12-05:** Stage 5 implementation batch: unified direct/team/private chat requests through the typed API client; migrated the older ChatPanel direct-message selector to canonical discussion history; added private channel creation/listing and participant checks for both requester and responding agent; stabilized channel ordering; added discussion titles and migration 0008; made discussion creation and user-message persistence transactional with activity history; fixed the legacy ChatPanel direct-message route and synchronized it with DockedChatWindow. Direct and team/private messages remain in separate canonical stores (F-043 OPEN). No tests or migrations were run.
