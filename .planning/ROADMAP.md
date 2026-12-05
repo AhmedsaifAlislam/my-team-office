@@ -1,6 +1,6 @@
 # MY TEAM — Master Engineering Roadmap
 
-> **Current implementation candidate:** `work/stage8-trusted-proxy-20261205` (sequential child of PR #36; PR #37). The complete deferred test plan is `docs/FINAL_VALIDATION_CHECKLIST.md`. No stage sign-off, merge, or release is claimed.
+> **Current implementation candidate:** `integration/ten-stage-candidate-20261205` (PR #38; 85 commits ahead of the Stage 8 baseline at creation). OpenCode should fetch this branch for the validation campaign. The complete test plan is `docs/FINAL_VALIDATION_CHECKLIST.md`. No stage sign-off, merge, or release is claimed.
 
 > **Document type:** Master execution plan and single progress register  
 > **Status:** Active — implementation in progress; validation and stage sign-off intentionally deferred  
