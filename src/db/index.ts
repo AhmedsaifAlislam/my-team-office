@@ -283,7 +283,7 @@ export async function createTask(
   const task = {
     id: data.id ?? `task_${crypto.randomUUID()}`,
     ...data,
-    assignmentVersion: data.assignmentVersion ?? (data.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(data.status) ? 1 : 0),
+    assignmentVersion: data.assignmentVersion ?? (data.assigneeId && ['ASSIGNED', 'IN_PROGRESS'].includes(String(data.status ?? 'INBOX')) ? 1 : 0),
     createdAt: now,
     updatedAt: now,
     completedAt: null,
