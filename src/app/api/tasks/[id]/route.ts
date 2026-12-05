@@ -53,7 +53,7 @@ export async function GET(
     const historyRows = await db.select().from(activityEvents)
       .where(sql`CASE WHEN json_valid(${activityEvents.payloadJson}) THEN json_extract(${activityEvents.payloadJson}, '$.taskId') ELSE NULL END = ${id}`)
       .orderBy(desc(activityEvents.createdAt)).limit(100);
-    return NextResponse.json({ ok: true, task: {
+    return NextResponse.json({ ok: true, executionQueued: shouldEnqueueExecution, task: {
       ...result.task,
       status: normalizeTaskStatus(result.task.status) ?? 'INBOX',
       priority: normalizeTaskPriority(result.task.priority),
@@ -140,18 +140,19 @@ export async function PATCH(
       patch.dueAt = dueAt;
     }
 
-    let nextStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    const currentStatus = normalizeTaskStatus(current.status) ?? 'INBOX';
+    let nextStatus = currentStatus;
     if (body.status !== undefined) {
       const requestedStatus = normalizeTaskStatus(body.status);
       if (!requestedStatus) return NextResponse.json({ ok: false, error: 'INVALID_TASK_STATUS' }, { status: 400 });
       nextStatus = requestedStatus;
-    } else if (body.assigneeId !== undefined && current.status === 'INBOX' && nextAssignee) {
+    } else if (body.assigneeId !== undefined && currentStatus === 'INBOX' && nextAssignee) {
       nextStatus = 'ASSIGNED';
-    } else if (body.assigneeId !== undefined && current.status === 'ASSIGNED' && !nextAssignee) {
+    } else if (body.assigneeId !== undefined && !nextAssignee && ['ASSIGNED', 'IN_PROGRESS'].includes(currentStatus)) {
       nextStatus = 'INBOX';
     }
 
-    if ((nextStatus === 'ASSIGNED' && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
+    if ((['ASSIGNED', 'IN_PROGRESS'].includes(nextStatus) && !nextAssignee) || (nextStatus === 'INBOX' && nextAssignee)) {
       return NextResponse.json({ ok: false, error: 'TASK_ASSIGNEE_STATUS_MISMATCH' }, { status: 409 });
     }
 
@@ -166,7 +167,14 @@ export async function PATCH(
 
     if (body.status !== undefined || nextStatus !== current.status) patch.status = nextStatus;
     if (nextStatus === 'DONE') patch.completedAt = current.completedAt ?? nowIso();
-    else if (current.status === 'DONE') patch.completedAt = null;
+    else if (currentStatus === 'DONE') patch.completedAt = null;
+
+    const isExecutableStatus = (value: string) => value === 'ASSIGNED' || value === 'IN_PROGRESS';
+    const assignmentChanged = nextAssignee !== current.assigneeId;
+    const newlyExecutable = isExecutableStatus(nextStatus) && !isExecutableStatus(currentStatus);
+    const assignmentVersion = (current.assignmentVersion ?? 0) + (assignmentChanged || newlyExecutable ? 1 : 0);
+    if (assignmentChanged || newlyExecutable) patch.assignmentVersion = assignmentVersion;
+    const shouldEnqueueExecution = Boolean(nextAssignee && isExecutableStatus(nextStatus) && (assignmentChanged || newlyExecutable));
 
     const sessionAgentId = session.userType === 'agent'
       ? await requireCanonicalAgentId(session.userId)
@@ -214,6 +222,7 @@ export async function PATCH(
           previousStatus: current.status,
           status: rows[0].status,
           priority: rows[0].priority,
+          assignmentVersion: rows[0].assignmentVersion,
         }),
         correlationId: rows[0].id,
         dedupeKey: `task-change:${rows[0].id}:${rows[0].updatedAt}`,
@@ -227,6 +236,33 @@ export async function PATCH(
         updatedAt: now,
         processedAt: null,
       }).onConflictDoNothing();
+      if (shouldEnqueueExecution && rows[0].assigneeId) {
+        await tx.insert(runtimeEventsV2).values({
+          id: generateId('runtime-event'),
+          eventType: 'task_assigned',
+          payloadJson: JSON.stringify({
+            taskId: rows[0].id,
+            title: rows[0].title,
+            assigneeId: rows[0].assigneeId,
+            assignmentVersion: rows[0].assignmentVersion,
+            priority: rows[0].priority,
+            description: rows[0].description,
+            project: rows[0].project,
+            dueAt: rows[0].dueAt,
+          }),
+          correlationId: rows[0].id,
+          dedupeKey: `task:${rows[0].id}:assignment:${rows[0].assignmentVersion}:${rows[0].assigneeId}`,
+          status: 'pending',
+          attempts: 0,
+          availableAt: now,
+          leaseOwner: null,
+          leaseExpiresAt: null,
+          lastError: null,
+          createdAt: now,
+          updatedAt: now,
+          processedAt: null,
+        }).onConflictDoNothing();
+      }
       return rows[0];
     });
 
@@ -267,7 +303,7 @@ export async function DELETE(
 
     const archived = await db.transaction(async (tx) => {
       const [task] = await tx.update(tasksV2)
-        .set({ status: 'ARCHIVED', updatedAt: now })
+        .set({ status: 'ARCHIVED', assignmentVersion: (current.assignmentVersion ?? 0) + 1, updatedAt: now })
         .where(and(eq(tasksV2.id, id), eq(tasksV2.status, current.status), eq(tasksV2.updatedAt, current.updatedAt)))
         .returning();
       if (!task) return null;
