@@ -275,7 +275,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Unauthorized actions are denied and audited.
 - Risky external actions cannot bypass approval/capability gates.
 
-**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (PR #19 adds persistent hashed-key login throttling/lockout, fresh DB-backed permission checks for protected reads and writes, canonical window ownership, agent-scoped activity feeds, native SQLite capability grants, scoped capability enforcement across agent-facing chat/discussion, task, memory, proposal/approval, window, inbox, ERP injection, Bridge job, and manual runtime API boundaries, plus application audit records for grant decisions, denials, and owner/system overrides. The autonomous worker's internal tool-execution boundary, generic risk-based approval broker, tamper-evident execution audit, automated verification of the route/action matrix, and broker-level SSRF/path/resource controls remain open. A documented 44-route server permission/capability matrix is now in `docs/SECURITY_PERMISSION_MATRIX.md`. The owner-only capability grant UI is now wired to the Stage 8 governance API, exposed in navigation, and documented in `docs/CAPABILITY_GRANT_PROVISIONING.md`. Automatic order approval now additionally requires the explicit order `autoApprove` flag, passing quality gates, and an exact per-order `orders/<order-id>/auto-approve` grant; otherwise the order remains in human review. Migrations 0011–0012 are authored but not executed; proxy-header trust, rate-limit concurrency, production grant provisioning, worker/tool broker enforcement, generic risk-based approval, tamper-evident audit, and final validation remain deferred).
+**Current status:** `IMPLEMENTED — PARTIAL SECURITY BASELINE` (PR #19 adds persistent hashed-key login throttling/lockout, fresh DB-backed permission checks for protected reads and writes, canonical window ownership, agent-scoped activity feeds, native SQLite capability grants, scoped capability enforcement across agent-facing chat/discussion, task, memory, proposal/approval, window, inbox, ERP injection, Bridge job, and manual runtime API boundaries, plus application audit records for grant decisions, denials, and owner/system overrides. The autonomous worker's internal tool-execution boundary, generic risk-based approval broker, tamper-evident execution audit, automated verification of the route/action matrix, and broker-level SSRF/path/resource controls remain open. A documented 44-route server permission/capability matrix is now in `docs/SECURITY_PERMISSION_MATRIX.md`. The owner-only capability grant UI is now wired to the Stage 8 governance API, exposed in navigation, and documented in `docs/CAPABILITY_GRANT_PROVISIONING.md`. Automatic order approval now additionally requires the explicit order `autoApprove` flag, passing quality gates, and an exact per-order `orders/<order-id>/auto-approve` grant; otherwise the order remains in human review. The current integration candidate adds a separate `orders.approve` grant scoped to `orders/<order-id>/approve` for human order decisions; unsupported approval targets fail closed. Migrations 0011–0012 are authored but not executed; proxy-header trust, rate-limit concurrency, production grant provisioning, worker/tool broker enforcement, generic risk-based approval, tamper-evident audit, and final validation remain deferred).
 
 ---
 
@@ -305,7 +305,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - No blocking overlay, clipped content, inaccessible primary action, or broken keyboard flow.
 - Theme changes preserve contrast and component state.
 
-**Current status:** `ANALYSIS — PARTIAL FIXES` (prior sidebar/header/composer fixes and Stage 3 office interactions exist, but browser evidence is incomplete. Remaining work includes stacking-context root cause, responsive chat/Dock, Window Registry integration, keyboard/touch accessibility, theme consistency, and loading/error/empty/offline states; final viewport review deferred).
+**Current status:** `IMPLEMENTED — RESPONSIVE BASELINE PARTIAL` (PR #29 manually ports the mobile Sidebar drawer/backdrop/dismissal, viewport-aware ChatDock width, and dock composer sizing onto the current Stage 8 governance head. Focus trapping/restoration, inert background, stacking-context root cause, Window Registry integration, theme consistency, broader keyboard/touch accessibility, loading/error/empty/offline states, and 375/768/1024/1440 browser validation remain open).
 
 ---
 
@@ -331,7 +331,7 @@ The stages are ordered by dependency. Some implementation work may be prepared i
 - Full integration, security, regression, responsive UI, and data migration validation passes.
 - Owner approves release; only then may merge/release proceed.
 
-**Current status:** `NOT STARTED — IMPLEMENTATION PENDING` (operational analytics, observability/health, performance budgets, bridge hardening/runbooks, and final release workflow have not yet received a dedicated implementation batch).
+**Current status:** `IMPLEMENTED — OPERATIONS BASELINE PARTIAL` (PR #29 ports persisted analytics API/dashboard, database readiness health, live StatusBar values, and request correlation IDs onto the current Stage 8 + Stage 9 integration candidate. Request latency/error-rate metrics, alerting, performance budgets, chat/retrieval timing, Bridge recovery runbooks, backup/restore exercises, and final release validation remain open).
 
 ---
 
@@ -405,6 +405,10 @@ These findings remain open until explicitly mapped to an implementation item and
 
 | F-060 | Inbox and maintenance-result processing could automatically approve orders without an explicit order-level approval authority | 8 | Fixed: require the order `autoApprove` flag, quality gates, and an exact `orders/<order-id>/auto-approve` grant; missing authority routes the order to human review |
 
+| F-061 | Mobile Sidebar drawer lacks verified focus trapping, focus restoration, and background inert behavior | 9 | Open; PR #29 includes drawer/backdrop/Escape/navigation dismissal only |
+| F-062 | Generic approvals endpoint used broad proposal capability for order review/ERP-injection decisions | 8 | PR #29 separates `orders.approve` and binds it to `orders/<order-id>/approve`; validation deferred |
+| F-063 | Analytics/StatusBar displayed placeholders instead of persisted operational data and database readiness | 10 | PR #29 ports persisted aggregate analytics and truthful database health/StatusBar values; latency metrics remain open |
+
 Add new findings here as soon as they are discovered. Every new finding must have an owner stage and a resolution note before final sign-off.
 
 ---
@@ -466,20 +470,21 @@ Each failure returns to its originating stage, is fixed in a focused change, and
 
 | Item | Current state |
 |---|---|
-| `main` | Protected. A roadmap-only commit `ddf1d7ca429bd82f6d97a81c9ac0a64ede7aa2db` was unintentionally written during a progress update; no application code was changed there. No further main-branch action without owner approval |
+| `main` | Public and currently **not protected** (`protected=false`; branch protection disabled; no repository rulesets returned). A roadmap-only commit `ddf1d7ca429bd82f6d97a81c9ac0a64ede7aa2db` exists; no application code was changed there. Do not disable protections; enable PR/review/status-check protection before any eventual release |
 | `fix/stage-8-capability-governance` / PR #19 | Draft/open; latest Stage 8 authorization baseline, capability UI/runbook, scoped auto-approval gate; unmerged |
 | `docs/roadmap-progress-2026-12-05` / PR #20 | Draft/open; master roadmap and issue register update; unmerged |
 | `fix/stage-9-ui-ux` / PR #21 | Draft/open; mobile Sidebar/ChatDock baseline, but based on an earlier Stage 8 commit and stale relative to PR #19 |
 | `fix/stage-10-observability-release` / PR #23 | Draft/open; persisted analytics/health/correlation baseline; descendant of stale PR #21 chain |
 | `fix/stage-8-capability-grants` / PR #24 | Draft/open; alternate bounded-use/order-scoped capability model; based on the stale Stage 10 chain; reconcile rather than merge independently |
 | `fix/stage-10-request-metrics` / PR #25 | Draft/open; selected-route latency metrics and mobile Sidebar accessibility follow-up; descendant of PR #24 |
+| `integration/stage8-stage9-safe-20261205` / PR #29 | Draft/open; safe current-head candidate with Stage 8 human approval scope fix, Stage 9 responsive port, and Stage 10 analytics/health/correlation baseline; not tested and not merged |
 | `fix/stage-8-approval-enforcement` / PR #28 | Draft/open alternate; based on PR #25's stale chain; same approval-bypass correction is already represented on PR #19; do not merge independently |
 | PRs #1–#10 and #13–#18 | Draft/open historical implementation branches; review dependency/base-branch overlap before integration |
 | PRs #11 and #12 | Closed as superseded duplicates; do not count as delivered changes |
 | PR #15 | Open Draft alternate Stage 6 implementation; reconcile against PR #16 before integration; do not double-count |
 | Tests and stage approvals | Deferred until all ten stages are implemented |
 
-**Integration constraint:** PR #21 was based on an earlier Stage 8 commit. The latest PR #19 branch is 113 commits ahead of that base. PRs #21, #23, #24, and #25 therefore do not contain the latest Stage 8 authorization changes and must be reconciled before integration. No PR is merged.
+**Integration constraint:** PR #29 is the current remote integration candidate, based on the latest PR #19 Stage 8 head. It manually ports selected Stage 9 and Stage 10 work without merging stale PR branches. PRs #21, #23, #24, #25, and #27 remain historical/alternate branches and must not be merged independently. The user's local working tree is materially different and was not available to this session; final local-vs-remote reconciliation remains blocked until a local snapshot/diff is supplied. No PR is merged.
 
 Update this section when branches/PRs change. Never mark a PR merged unless GitHub confirms it.
 
@@ -505,3 +510,5 @@ Update this section when branches/PRs change. Never mark a PR merged unless GitH
 - **2026-12-05:** Stage 8 follow-up: added owner-facing capability grant administration at `/capabilities`, connected to the active governance API contract, exposed the page in navigation, and documented deployment/provisioning/revocation safeguards. Source review also corrected a malformed capability query, duplicate capability names, null-expiry fail-open behavior, and an owner/system Bridge denial branch. No tests or migrations were run; runtime validation remains deferred.
 
 - **2026-12-05:** Stage 8 approval-governance follow-up: closed the automatic approval bypass in inbox and maintenance-result processing. Automated approval now requires an explicit order setting, passing quality gates, and an exact per-order `orders.auto_approve` grant; otherwise the order remains in human review. Added and synchronized the order-scoped capability provisioning runbook. No tests or migrations were run.
+
+- **2026-12-05:** Created PR #29 as a safe remote integration candidate based on the latest Stage 8 branch. It combines a narrowly ported Stage 9 responsive baseline, a Stage 8 exact-order human approval capability, and the Stage 10 analytics/health/correlation baseline. The local repository snapshot has not been inspected; do not merge before reconciling it. GitHub reports `main` is currently unprotected and no rulesets are configured; enable branch protection before any release. No tests or migrations were run.
