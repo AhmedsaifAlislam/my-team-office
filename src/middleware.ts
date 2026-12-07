@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
-import { verifySession } from '@/lib/auth/session';
+import { verifyRequestSession } from '@/lib/auth/session';
 import {
   isPublicApiRoute,
   isPublicPageRoute,
@@ -29,14 +29,22 @@ export async function middleware(request: NextRequest) {
   const correlationId = resolveCorrelationId(request);
 
   // Static/public paths bypass authentication but still receive a correlation ID.
-  if (isStaticAsset(pathname) || isPublicPageRoute(pathname) || isPublicApiRoute(pathname)) {
+  if (isStaticAsset(pathname) || isPublicApiRoute(pathname)) {
     return continueWithHeaders(request, correlationId);
   }
 
+  // Check if this is the login page
+  const isLoginPage = pathname === '/login';
+
   // Fail closed: verify a session for every other route.
-  const session = await verifySession(request);
+  const result = await verifyRequestSession(request, true);
+  const session = result.valid && result.session ? result.session : null;
 
   if (!session) {
+    // No session: if trying to access login page, allow it; otherwise redirect to login
+    if (isLoginPage) {
+      return continueWithHeaders(request, correlationId);
+    }
     if (isApiRoute(pathname)) {
       const response = NextResponse.json(
         { ok: false, error: 'Authentication required', code: 'UNAUTHENTICATED' },
@@ -49,6 +57,15 @@ export async function middleware(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = '/login';
     url.searchParams.set('redirect', pathname);
+    const response = NextResponse.redirect(url);
+    response.headers.set('x-correlation-id', correlationId);
+    return response;
+  }
+
+  // Has session: if trying to access login page, redirect to home
+  if (isLoginPage) {
+    const url = request.nextUrl.clone();
+    url.pathname = '/';
     const response = NextResponse.redirect(url);
     response.headers.set('x-correlation-id', correlationId);
     return response;

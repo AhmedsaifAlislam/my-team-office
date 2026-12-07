@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { db } from '@/db';
 import { discussionMessages, discussions, agents } from '@/db/schema';
 import { eq, asc, and } from 'drizzle-orm';
-import { requirePermission, Permission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 

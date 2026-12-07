@@ -126,7 +126,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
       ref={drawerRef}
       tabIndex={mobileOpen ? -1 : undefined}
       dir="rtl"
-      className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
+      className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-0 hidden sm:flex h-[calc(100dvh-40px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
       role={mobileOpen ? 'dialog' : undefined}
       aria-modal={mobileOpen ? true : undefined}
       aria-label={mobileOpen ? 'القائمة الرئيسية' : undefined}
@@ -134,8 +134,8 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
         display: mobileOpen ? 'flex' : undefined,
         width: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
         flexBasis: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
-        height: mobileOpen ? '100dvh' : 'calc(100dvh - 144px)',
-        top: mobileOpen ? 0 : undefined,
+        height: mobileOpen ? '100dvh' : 'calc(100dvh - 40px)',
+        top: mobileOpen ? 0 : 0,
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
       }}

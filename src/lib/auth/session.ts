@@ -174,8 +174,15 @@ export async function verifyBridgeToken(token: string): Promise<SessionVerificat
 
 /**
  * Extract and verify session from request (cookie or bearer)
+ * Works in both API routes (using next/headers cookies) and middleware (using request headers)
  */
-export async function verifyRequestSession(request: NextRequest): Promise<SessionVerificationResult> {
+export async function verifyRequestSession(request: NextRequest, useMiddlewareCookie = false): Promise<SessionVerificationResult> {
+  console.log('[DEBUG] Auth header:', request.headers.get('authorization'));
+  const cookieHeader = request.headers.get('cookie');
+  console.log('[DEBUG] Cookie header:', cookieHeader);
+  if (cookieHeader) {
+     console.log('[DEBUG] Searching for:', `${SESSION_COOKIE_NAME}=`);
+  }
   // Priority 1: Authorization header (Bearer token)
   const authHeader = request.headers.get('authorization');
   if (authHeader?.startsWith('Bearer ')) {
@@ -184,8 +191,21 @@ export async function verifyRequestSession(request: NextRequest): Promise<Sessio
   }
 
   // Priority 2: Cookie
-  const cookieStore = await cookies();
-  const cookieToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  let cookieToken: string | undefined;
+  
+  if (useMiddlewareCookie) {
+    // In middleware: extract from Cookie header directly
+    const cookieHeader = request.headers.get('cookie');
+    if (cookieHeader) {
+      const match = cookieHeader.match(new RegExp(`${SESSION_COOKIE_NAME}=([^;]+)`));
+      cookieToken = match?.[1];
+    }
+  } else {
+    // In API routes: use next/headers cookies()
+    const cookieStore = await cookies();
+    cookieToken = cookieStore.get(SESSION_COOKIE_NAME)?.value;
+  }
+  
   if (cookieToken) {
     return verifySessionToken(cookieToken);
   }

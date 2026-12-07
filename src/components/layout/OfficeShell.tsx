@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { TopBar } from "@/components/layout/TopBar";
 import { ContextBar } from "@/components/layout/ContextBar";
 import { NavBar } from "@/components/layout/NavBar";
@@ -24,10 +25,16 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
   const [agents, setAgents] = useState<ChatAgent[]>([]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const pathname = usePathname();
+  const isLoginPage = pathname === '/login';
 
-  const loadAgents = useCallback(async () => {
+  const loadAgents = useCallback(async (signal?: AbortSignal) => {
+    if (isLoginPage) return;
     try {
-      const response = await fetch("/api/agents", { cache: "no-store" });
+      const response = await fetch("/api/agents", {
+        cache: "no-store",
+        signal,
+      });
       if (!response.ok) return;
 
       const data = (await response.json()) as { agents?: AgentApiRecord[] };
@@ -44,15 +51,25 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
 
       setAgents(nextAgents);
     } catch (error) {
+      if (error instanceof DOMException && error.name === 'AbortError') {
+        return; // Expected cleanup, not an error
+      }
       console.error("[office-shell] Failed to load agent directory:", error);
     }
-  }, []);
+  }, [isLoginPage]);
 
   useEffect(() => {
-    void loadAgents();
-    const interval = window.setInterval(() => void loadAgents(), 30000);
-    return () => window.clearInterval(interval);
-  }, [loadAgents]);
+    if (isLoginPage) return;
+    const controller = new AbortController();
+    void loadAgents(controller.signal);
+
+    const interval = window.setInterval(() => void loadAgents(controller.signal), 30000);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [loadAgents, isLoginPage]);
 
   const sidebarAgents = agents.map((agent) => ({
     id: agent.id,
@@ -61,6 +78,11 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
     status: agent.status,
     color: agent.color,
   }));
+
+  // Early return for login page - no shell, no polling, no agents loading
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
 
   return (
     <>
