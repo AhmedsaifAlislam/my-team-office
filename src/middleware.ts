@@ -78,6 +78,7 @@ export async function middleware(request: NextRequest) {
       role: session.role,
       issuedAt: session.issuedAt,
       expiresAt: session.expiresAt,
+      permissions: session.permissions,
     }),
     'x-session-permissions': JSON.stringify(session.permissions),
   });

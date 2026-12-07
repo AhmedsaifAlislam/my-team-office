@@ -177,12 +177,6 @@ export async function verifyBridgeToken(token: string): Promise<SessionVerificat
  * Works in both API routes (using next/headers cookies) and middleware (using request headers)
  */
 export async function verifyRequestSession(request: NextRequest, useMiddlewareCookie = false): Promise<SessionVerificationResult> {
-  console.log('[DEBUG] Auth header:', request.headers.get('authorization'));
-  const cookieHeader = request.headers.get('cookie');
-  console.log('[DEBUG] Cookie header:', cookieHeader);
-  if (cookieHeader) {
-     console.log('[DEBUG] Searching for:', `${SESSION_COOKIE_NAME}=`);
-  }
   // Priority 1: Authorization header (Bearer token)
   const authHeader = request.headers.get('authorization');
   if (authHeader?.startsWith('Bearer ')) {
