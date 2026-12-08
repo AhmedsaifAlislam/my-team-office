@@ -169,6 +169,11 @@ async function run() {
     assert.equal(arrivedAgent.zone, 'boardroom');
     assert.equal(arrivedAgent.status, 'discussing');
     assert.equal(arrivedDesk.isOccupied, false);
+    const arrivedSceneResponse = await getOfficeScene(new Request('http://localhost/api/office/scene', { headers: authHeaders }) as any);
+    const arrivedSceneBody = await arrivedSceneResponse.json() as any;
+    const recentArrivedMovement = arrivedSceneBody.movements.find((item: any) => item.id === movementId);
+    assert.equal(recentArrivedMovement?.status, 'arrived');
+    assert.equal(recentArrivedMovement?.destinationX, arrivedMovement.destinationX);
 
     const secondReconcile = await reconcileDueOfficeMovements(50);
     assert.equal(secondReconcile.some((item) => item.movementId === movementId), false);
