@@ -63,15 +63,16 @@ export function interpolateOfficeMovement(
     : 0;
   const lengths = points.slice(1).map((point, index) => distance(points[index], point));
   const total = lengths.reduce((sum, length) => sum + length, 0);
-  if (progress <= 0 || total <= 0) {
-    return { ...points[0], progress, complete: progress >= 1 };
-  }
   if (progress >= 1) {
     return { ...points[points.length - 1], progress: 1, complete: true };
+  }
+  if (progress <= 0 || total <= 0) {
+    return { ...points[0], progress, complete: false };
   }
   let remaining = total * progress;
   for (let index = 0; index < lengths.length; index += 1) {
     const segmentLength = lengths[index];
+    if (segmentLength <= 0) continue;
     if (remaining <= segmentLength || index === lengths.length - 1) {
       const ratio = segmentLength <= 0 ? 1 : Math.max(0, Math.min(1, remaining / segmentLength));
       return {
