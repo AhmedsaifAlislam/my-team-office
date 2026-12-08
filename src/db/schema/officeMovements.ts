@@ -1,4 +1,5 @@
 import { sqliteTable, text, integer, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
+import { sql } from 'drizzle-orm';
 import { agents } from './agents';
 
 export const officeMovementsV2 = sqliteTable('office_movements_v2', {
@@ -30,6 +31,7 @@ export const officeMovementsV2 = sqliteTable('office_movements_v2', {
   createdIdx: index('idx_office_movements_created').on(table.createdAt),
   correlationIdx: index('idx_office_movements_correlation').on(table.correlationId),
   idempotencyIdx: uniqueIndex('uq_office_movements_idempotency').on(table.idempotencyKey),
+  activeAgentIdx: uniqueIndex('uq_office_movements_active_agent').on(table.agentId).where(sql\`\${table.status} IN ('queued', 'moving')\`),
 }));
 
 export type OfficeMovementV2 = typeof officeMovementsV2.$inferSelect;
