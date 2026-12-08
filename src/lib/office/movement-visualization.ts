@@ -34,13 +34,13 @@ export function parseOfficeWaypoints(
     if (!Array.isArray(parsed)) return [origin, destination];
     const points = parsed.filter(validPoint);
     if (points.length === 0) return [origin, destination];
-    if (points.length === 1) {
-      const only = points[0];
-      return only.x === destination.x && only.y === destination.y
-        ? [origin, destination]
-        : [only, destination];
-    }
-    return points;
+    if (points.length === 0) return [origin, destination];
+    const normalized = [...points];
+    const first = normalized[0];
+    const last = normalized[normalized.length - 1];
+    if (first.x !== origin.x || first.y !== origin.y) normalized.unshift(origin);
+    if (last.x !== destination.x || last.y !== destination.y) normalized.push(destination);
+    return normalized;
   } catch {
     return [origin, destination];
   }
