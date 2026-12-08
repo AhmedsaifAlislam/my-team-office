@@ -138,9 +138,9 @@ async function run() {
     const secondReconcile = await reconcileDueOfficeMovements(50);
     assert.equal(secondReconcile.some((item) => item.movementId === movementId), false);
 
+    const correlatedEvents = await db.select().from(activityEvents).where(eq(activityEvents.agentId, agentId));
     const startEvents = correlatedEvents.filter((event) => event.eventType === 'office_movement_started');
     assert.equal(startEvents.length, 1);
-    const correlatedEvents = await db.select().from(activityEvents).where(eq(activityEvents.agentId, agentId));
     assert.equal(correlatedEvents.filter((event) => event.eventType === 'office_movement_arrived').length, 1);
 
     // A later movement can be cancelled without changing canonical location.
