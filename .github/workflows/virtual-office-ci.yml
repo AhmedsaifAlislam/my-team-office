@@ -50,6 +50,8 @@ jobs:
         run: mkdir -p data
       - name: Apply schema migrations to disposable CI database
         run: npm run db:migrate
+      - name: Movement domain tests
+        run: npm run test:office-movement
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
