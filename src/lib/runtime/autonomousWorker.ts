@@ -471,10 +471,15 @@ async function pollRuntimeQueue(): Promise<number> {
   runtimeQueueBusy = true;
   let claimedCount = 0;
   try {
-    const arrived = await reconcileDueOfficeMovements(50);
-    if (arrived.length > 0) {
-      console.log('[AutonomousWorker] Office movements arrived:', arrived.length);
+    try {
+      const arrived = await reconcileDueOfficeMovements(50);
+      if (arrived.length > 0) {
+        console.log('[AutonomousWorker] Office movements arrived:', arrived.length);
+      }
+    } catch (error) {
+      console.error('[AutonomousWorker] Office movement reconciliation failed:', error);
     }
+
     const events = await claimRuntimeEvents(5);
     claimedCount = events.length;
     await Promise.all(events.map(processRuntimeEvent));
