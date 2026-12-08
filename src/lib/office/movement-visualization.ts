@@ -34,7 +34,6 @@ export function parseOfficeWaypoints(
     if (!Array.isArray(parsed)) return [origin, destination];
     const points = parsed.filter(validPoint);
     if (points.length === 0) return [origin, destination];
-    if (points.length === 0) return [origin, destination];
     const normalized = [...points];
     const first = normalized[0];
     const last = normalized[normalized.length - 1];
