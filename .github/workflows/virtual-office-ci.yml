@@ -1,5 +1,8 @@
 name: Virtual Office CI
 on:
+  push:
+    branches:
+      - feature/virtual-office-rebuild-20261208
   pull_request:
     branches:
       - fix/header-sidebar-scroll-20261207
