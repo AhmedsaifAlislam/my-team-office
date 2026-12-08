@@ -31,21 +31,21 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  const {openChat}=useChatDock(),selected=agents.find(a=>a.id===selectedId)||agents[0]||null;
  const hasActiveMovement=movements.some(m=>m.status==='queued'||m.status==='moving');
  useEffect(()=>{
-  if(!hasActiveMovement)return;
+  if(!hasActiveMovement||(webglReady&&!webglFailed))return;
   const media=window.matchMedia('(prefers-reduced-motion: reduce)');
   if(media.matches)return;
   let frame=0,stopped=false;
   const tick=()=>{if(stopped)return;setFrameTime(Date.now());frame=window.requestAnimationFrame(tick)};
   frame=window.requestAnimationFrame(tick);
   return()=>{stopped=true;window.cancelAnimationFrame(frame)};
- },[hasActiveMovement]);
- const visible=useMemo(()=>agents.filter(a=>filter==='all'||a.zone===filter),[agents,filter]);
+ },[hasActiveMovement,webglReady,webglFailed]);
+ const visible=useMemo(()=>agents.filter(a=>filter==='all'||a.zone===filter||movements.some(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving')&&m.targetZone===filter)),[agents,filter,movements]);
  const active=agents.filter(a=>!['offline','idle'].includes(a.status.toLowerCase())).length;
  const offset=(i:number)=>({x:((i%3)-1)*18,y:((Math.floor(i/3)%3)-1)*12});
  const toScene=(point:{x:number;y:number},i:number)=>{const o=offset(i);return{x:20+point.x*1.04+o.x,y:20+point.y*.69+o.y}};
  const pos=(a:VirtualOfficeAgent,i:number)=>toScene(isOfficeZone(a.zone)?getZoneAnchor(a.zone):getZoneAnchor('desk'),i);
  const move=async(id:string,z:Z)=>{if(!onMoveAgent)return;setBusy(id);setError(null);try{await onMoveAgent(id,z)}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف')}finally{setBusy(null);setDragId(null)}};
- const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);setSelectedId(id);setDragId(id)};
+ const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();setSelectedId(id);setDragId(id)};
  const drop=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragId)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/zoom+550,y=(e.clientY-r.top-r.height/2)/zoom+365,z=zones.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h);if(z)void move(dragId,z.id);else setDragId(null)};
  return <section className={s.shell} dir="rtl">
  <header className={s.header}><div className={s.brand}><i/><div><h1>المكتب الافتراضي</h1><small>MY TEAM · LIVE WORKSPACE</small></div></div><div className={s.metrics}><div><b>{agents.length}</b><small>إجمالي الفريق</small></div><div><b>{active}</b><small>نشط الآن</small></div><div><b>{desks.length}</b><small>محطات العمل</small></div></div><div className={s.actions}><span className={s.live}><i/>LIVE</span><button onClick={()=>setZoom(.82)}>إعادة ضبط</button></div></header>
