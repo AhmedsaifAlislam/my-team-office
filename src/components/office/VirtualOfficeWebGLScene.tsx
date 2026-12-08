@@ -122,10 +122,10 @@ function buildEnvironment(scene, desks = []) {
   });
 
   // Eight reusable workstations.
-  const workstationCount = Math.min(8, desks.length || 8);
+  const workstationCount = Math.min(8, desks.length);
   for (let i = 0; i < workstationCount; i += 1) {
     const x = pxToWorldX(80 + 25 + (i % 2) * 195 + 61);
-    const z = pxToWorldZ(90 + 72 + Math.floor(i / 2) * 105 + 26);
+    const z = pxToWorldZ(90 + 45 + Math.floor(i / 2) * 58 + 26);
     box(scene, x, 0.82, z, 2.25, 0.12, 1.05, materials.wood);
     box(scene, x - 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
     box(scene, x + 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
