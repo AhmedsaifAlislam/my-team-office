@@ -61,11 +61,12 @@
 - The office page now posts movement commands with a cryptographically random idempotency key instead of mutating `/api/zones`.
 - Periodic autonomous presence updates use a SQL `NOT EXISTS` guard so they cannot overwrite an active queued/moving command.
 - Malformed non-object JSON bodies are rejected with HTTP 400.
-- CI run `48077975565` passed: disposable migrations, movement planner/lifecycle tests, TypeScript validation, and production build.
+- CI run `48077975565` passed the initial API integration suite, TypeScript validation, and production build.
+- CI run `48079866769` passed the expanded suite including unauthorized principal rejection and forced transaction rollback verification; migrations, planner/lifecycle tests, API/SQLite integration tests, TypeScript, and production build all passed.
 
 ## 7. Remaining validation gaps
 
-- The existing focused test script still tests planner/lifecycle rules only; no dedicated route-level tests yet prove authorization, idempotency replay, concurrent commands, or rollback.
+- Route-level integration coverage now proves unauthenticated and unauthorized rejection, payload validation, idempotency replay/conflicting reuse, active-movement conflict, history reads, ETA gating, transaction rollback, canonical arrival updates, single-arrival idempotency, and cancellation. A true concurrent multi-request stress test remains open.
 - No browser test yet proves that the UI creates a command and that the runtime worker moves canonical state after ETA.
 - Characters are not yet interpolated along persisted waypoints; current UI wiring creates the durable command but the in-transit visual is still pending.
 - No task-driven autonomous movement is implemented.
