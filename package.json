@@ -11,7 +11,8 @@
     "start": "next start -p 3000",
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
-    "test:auth": "tsx scripts/test-auth.ts"
+    "test:auth": "tsx scripts/test-auth.ts",
+    "test:office-movement": "tsx scripts/test-office-movement.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.6.0",
