@@ -77,6 +77,7 @@ export async function POST(req: Request) {
       if (active) return { error: 'لدى الموظف أمر حركة نشط بالفعل', status: 409 as const, activeMovementId: active.id };
 
       const [desk] = await tx.select().from(desks).where(eq(desks.agentId, agent.id)).limit(1);
+      if (targetZone === 'desk' && !desk) return { error: 'لا توجد محطة عمل مخصصة لهذا الموظف', status: 409 as const };
       const origin = agent.zone === 'desk' && desk
         ? { x: Math.max(0, Math.min(1000, Math.round((desk.x - 50) / 142 * 1000))), y: Math.max(0, Math.min(1000, Math.round((desk.y - 160) / 196 * 1000))) }
         : undefined;
