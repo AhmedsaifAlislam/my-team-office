@@ -29,6 +29,7 @@ jobs:
     env:
       CI: "true"
       DATABASE_URL: "file:./data/ci-office.db"
+      DATABASE_PATH: "./data/ci-office-legacy.db"
       SESSION_SECRET: "ci-session-secret-32-characters-minimum"
       OWNER_PASSWORD: "ci-only-password-not-for-deployment"
       BRIDGE_TOKEN: "ci-bridge-token-not-for-deployment"
@@ -45,6 +46,10 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Prepare disposable SQLite paths
+        run: mkdir -p data
+      - name: Apply schema migrations to disposable CI database
+        run: npm run db:migrate
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
