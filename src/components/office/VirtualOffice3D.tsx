@@ -1,0 +1,52 @@
+'use client';
+import React,{useMemo,useState} from 'react';
+import Link from 'next/link';
+import {useChatDock} from '@/context/ChatDockContext';
+import s from './VirtualOffice3D.module.css';
+export interface VirtualOfficeAgent{id:string;name:string;roleTitle:string;roleCode:string;modelId:string;zone:string;status:string;energy:number;morale:number;color:string}
+export interface VirtualOfficeDesk{id:string;label:string;agentId:string;x:number;y:number;isOccupied:boolean}
+type Z='desk'|'boardroom'|'cafeteria'|'lazy_room';
+const zones:Array<{id:Z;label:string;x:number;y:number;w:number;h:number;en:string}>=[
+{id:'desk',label:'منطقة العمل',x:80,y:90,w:450,h:315,en:'FOCUS AREA'},
+{id:'boardroom',label:'غرفة الاجتماعات',x:625,y:75,w:310,h:220,en:'MEETING ROOM'},
+{id:'cafeteria',label:'الكافيتريا',x:665,y:390,w:270,h:195,en:'CAFETERIA'},
+{id:'lazy_room',label:'مساحة الاستراحة',x:255,y:485,w:310,h:145,en:'LOUNGE'}];
+const zn:Record<string,string>={desk:'منطقة العمل',boardroom:'الاجتماعات',cafeteria:'الكافيتريا',lazy_room:'الاستراحة'};
+const st:Record<string,string>={working:'يعمل الآن',discussing:'في اجتماع',chilling:'استراحة',idle:'متاح',offline:'غير متصل',waiting:'بانتظار مهمة',planning:'يخطط',executing:'ينفذ مهمة'};
+const colors:Record<string,string>={ops_lead:'#f5b84b',elaraby_sys:'#51b9ed',idea_scout:'#b68af5',app_auditor:'#62d6a0'};
+function Staff({a,selected,moving,select,down}:{a:VirtualOfficeAgent;selected:boolean;moving:boolean;select:()=>void;down:(e:React.PointerEvent<HTMLButtonElement>)=>void}){
+ const color=colors[a.roleCode]||a.color||'#65bce5',status=a.status.toLowerCase();
+ return <button className={[s.agent,selected?s.selected:'',moving?s.moving:''].join(' ')} style={{'--accent':color} as React.CSSProperties} onClick={select} onPointerDown={down} title={a.name+' — '+(st[status]||a.status)} aria-label={a.name}>
+ <i className={s.shadow}/><span className={s.person}><i className={s.head}><b/><em/><em/></i><i className={s.torso}><b/><em/><em/></i><i className={s.legs}><b/><b/></i></span><strong className={s.name}>{a.name}</strong><small className={s.state}><i/>{st[status]||a.status}</small></button>
+}
+function Desk({x,y,label,occupied}:{x:number;y:number;label:string;occupied:boolean}){
+ return <div className={s.desk} style={{left:x,top:y}}><div className={s.surface}><div className={s.screen}><i/><i/><i/></div><i className={s.keyboard}/><i className={s.lamp}/></div><div className={s.deskFace}/><div className={s.feet}><i/><i/><i/><i/></div><div className={[s.chair,occupied?s.occupied:''].join('')}/><small>{label}</small></div>
+}
+export function VirtualOffice3D({agents,desks,onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];onMoveAgent?:(id:string,zone:string)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
+ const [selectedId,setSelectedId]=useState<string|null>(agents[0]?.id||null),[filter,setFilter]=useState('all'),[manual,setManual]=useState(false),[zoom,setZoom]=useState(.82),[dragId,setDragId]=useState<string|null>(null),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null);
+ const {openChat}=useChatDock(),selected=agents.find(a=>a.id===selectedId)||agents[0]||null;
+ const visible=useMemo(()=>agents.filter(a=>filter==='all'||a.zone===filter),[agents,filter]);
+ const active=agents.filter(a=>!['offline','idle'].includes(a.status.toLowerCase())).length;
+ const pos=(a:VirtualOfficeAgent,i:number)=>{const z=zones.find(v=>v.id===a.zone)||zones[0];return a.zone==='desk'?{x:145+(i%2)*180,y:195+Math.floor(i/2)*100}:{x:z.x+z.w/2-24+(i%3)*30,y:z.y+z.h/2+(i%2)*25}};
+ const move=async(id:string,z:Z)=>{if(!onMoveAgent)return;setBusy(id);setError(null);try{await onMoveAgent(id,z)}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف')}finally{setBusy(null);setDragId(null)}};
+ const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);setSelectedId(id);setDragId(id)};
+ const drop=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragId)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/zoom+550,y=(e.clientY-r.top-r.height/2)/zoom+365,z=zones.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h);if(z)void move(dragId,z.id);else setDragId(null)};
+ return <section className={s.shell} dir="rtl">
+ <header className={s.header}><div className={s.brand}><i/><div><h1>المكتب الافتراضي</h1><small>MY TEAM · LIVE WORKSPACE</small></div></div><div className={s.metrics}><div><b>{agents.length}</b><small>إجمالي الفريق</small></div><div><b>{active}</b><small>نشط الآن</small></div><div><b>{desks.length}</b><small>محطات العمل</small></div></div><div className={s.actions}><span className={s.live}><i/>LIVE</span><button onClick={()=>setZoom(.82)}>إعادة ضبط</button></div></header>
+ <div className={s.layout}><div className={s.viewport} onPointerUp={drop} onWheel={e=>{e.preventDefault();setZoom(v=>Math.max(.55,Math.min(1.2,v+(e.deltaY<0?.06:-.06))))}}>
+ <div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
+ {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><i className={s.sideWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
+ {z.id==='desk'&&desks.slice(0,8).map((d,i)=><Desk key={d.id} x={25+(i%2)*195} y={72+Math.floor(i/2)*105} label={d.label} occupied={d.isOccupied}/>)}
+ {z.id==='boardroom'&&<div className={s.meeting}><i/><i/><i/><i/><i/><i/></div>}
+ {z.id==='cafeteria'&&<><div className={s.counter}><i/><i/><i/></div><div className={s.cafeTable}/></>}
+ {z.id==='lazy_room'&&<><div className={s.sofa}><i/><i/><i/></div><div className={s.plant}><i/><i/><i/></div></>}
+ </div>)}
+ <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),p=pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y}}><Staff a={a} selected={selected?.id===a.id} moving={busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
+ </div></div><div className={s.hint}>فعّل التحكم اليدوي لسحب الموظفين · عجلة الفأرة للتكبير</div><div className={s.zoom}><button onClick={()=>setZoom(v=>Math.min(1.2,v+.08))}>+</button><button onClick={()=>setZoom(v=>Math.max(.55,v-.08))}>−</button></div></div>
+ <aside className={s.inspector}><div className={s.inspectorTitle}><small>TEAM CONTROL</small><b>إدارة الفريق</b></div><div className={s.mode}><span>التحكم اليدوي</span><button className={manual?s.on:''} onClick={()=>setManual(v=>!v)} aria-pressed={manual}><i/></button></div>
+ <div className={s.filters}>{['all','desk','boardroom','cafeteria','lazy_room'].map(z=><button key={z} className={filter===z?s.activeFilter:''} onClick={()=>setFilter(z)}>{z==='all'?'الكل':zn[z]}</button>)}</div>
+ <div className={s.rosterTitle}>الموظفون <b>{agents.length}</b></div><div className={s.roster}>{agents.map(a=><button key={a.id} className={[s.rosterItem,selected?.id===a.id?s.rosterSelected:''].join(' ')} onClick={()=>setSelectedId(a.id)}><i style={{'--accent':colors[a.roleCode]||a.color} as React.CSSProperties}>{a.name.slice(0,1)}</i><span><b>{a.name}</b><small>{zn[a.zone]||a.zone} · {st[a.status.toLowerCase()]||a.status}</small></span><em/></button>)}</div>
+ {selected&&<div className={s.profile}><div className={s.profileHead}><div><small>EMPLOYEE PROFILE</small><b>{selected.name}</b></div><span>{selected.roleCode}</span></div><p>{selected.roleTitle}</p><div><span>الموقع</span><b>{zn[selected.zone]||selected.zone}</b></div><div><span>الحالة</span><b>{st[selected.status.toLowerCase()]||selected.status}</b></div><div><span>النموذج</span><b>{selected.modelId}</b></div><div className={s.profileActions}><Link href={'/agent/'+selected.id}>ملف الموظف</Link><button onClick={()=>onOpenChat?onOpenChat(selected.id):openChat(selected.id)}>مراسلة</button></div>
+ {manual&&<div className={s.moveControls}><small>نقل إلى</small>{zones.map(z=><button key={z.id} disabled={busy===selected.id||selected.zone===z.id} onClick={()=>void move(selected.id,z.id)}>{z.label}</button>)}</div>}</div>}{error&&<p className={s.error} role="alert">{error}</p>}</aside></div>
+ <footer className={s.footer}><span>3D WORKSPACE</span><span>الحالة مستمدة من بيانات الفريق الحالية</span><span>MY TEAM OFFICE</span></footer></section>;
+}
