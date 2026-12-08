@@ -287,6 +287,7 @@ export default function VirtualOfficeWebGLScene({
     controls.target.set(0, 0.3, 0);
     controls.enableDamping = false;
     controls.enablePan = true;
+    controls.enableZoom = false;
     controls.minDistance = 11;
     controls.maxDistance = 45;
     controls.minPolarAngle = 0.55;
