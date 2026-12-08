@@ -14,7 +14,8 @@
     "test:auth": "tsx scripts/test-auth.ts",
     "test:office-movement": "tsx scripts/test-office-movement.ts",
     "test:office-movement-integration": "tsx scripts/test-office-movement-integration.ts",
-    "test:office-movement-visualization": "tsx scripts/test-office-movement-visualization.ts"
+    "test:office-movement-visualization": "tsx scripts/test-office-movement-visualization.ts",
+    "test:office-scene-coordinates": "tsx scripts/test-office-scene-coordinates.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.6.0",
