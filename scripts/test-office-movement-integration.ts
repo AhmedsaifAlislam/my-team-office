@@ -12,21 +12,24 @@ if (process.env.CI !== 'true' || !/ci-office\.db(?:\?.*)?$/.test(process.env.DAT
 }
 
 async function run() {
-  const [{ db }, schema, { POST, GET }, { DELETE }, { reconcileDueOfficeMovements }, { GET: getOfficeScene }] = await Promise.all([
+  const [{ db }, schema, { POST, GET }, { DELETE }, { reconcileDueOfficeMovements }, { GET: getOfficeScene }, { reconcileTaskDrivenOfficeMovements }] = await Promise.all([
     import('../src/db'),
     import('../src/db/schema'),
     import('../src/app/api/office/movements/route'),
     import('../src/app/api/office/movements/[id]/route'),
     import('../src/lib/office/movement-reconciler'),
     import('../src/app/api/office/scene/route'),
+    import('../src/lib/office/task-movement-reconciler'),
   ]);
-  const { agents, desks, officeMovementsV2, activityEvents } = schema;
+  const { agents, desks, officeMovementsV2, activityEvents, tasksV2 } = schema;
   const now = new Date().toISOString();
   const suffix = randomUUID();
   const agentId = `ci-movement-${suffix}`;
   const deskId = `ci-desk-${suffix}`;
   const firstKey = `ci-move-${suffix}`;
   const secondKey = `ci-cancel-${suffix}`;
+  const thirdKey = `ci-manual-override-${suffix}`;
+  const taskId = `ci-task-${suffix}`;
 
   const session = {
     userId: 'owner',
@@ -197,10 +200,69 @@ async function run() {
     assert.equal(cancelledMovement.status, 'cancelled');
     assert.equal(agentAfterCancel.zone, 'boardroom');
 
-    console.log('PASS: movement API authentication/authorization, payload validation, create, idempotency, conflicts, history, ETA guard, transaction rollback, arrival consistency, single-arrival idempotency, and cancellation.');
+    // Task-driven movement follows canonical workflow state and remains idempotent.
+    const taskCreatedAt = new Date().toISOString();
+    await db.insert(tasksV2).values({
+      id: taskId,
+      title: 'CI autonomous movement task',
+      description: null,
+      project: 'CI',
+      assigneeId: agentId,
+      status: 'IN_PROGRESS',
+      priority: 'urgent',
+      dueAt: null,
+      createdBy: 'owner',
+      evidence: null,
+      nextAction: null,
+      createdAt: taskCreatedAt,
+      updatedAt: taskCreatedAt,
+      completedAt: null,
+    });
+    const taskMoves = await reconcileTaskDrivenOfficeMovements(25);
+    assert.equal(taskMoves.length, 1);
+    const taskMovementId = taskMoves[0].movementId;
+    const [taskMovement] = await db.select().from(officeMovementsV2).where(eq(officeMovementsV2.id, taskMovementId));
+    assert.equal(taskMovement.source, 'task');
+    assert.equal(taskMovement.taskId, taskId);
+    assert.equal(taskMovement.targetZone, 'desk');
+    assert.equal((await reconcileTaskDrivenOfficeMovements(25)).length, 0);
+
+    await db.update(officeMovementsV2).set({
+      estimatedArrivalAt: new Date(Date.now() - 1000).toISOString(),
+    }).where(eq(officeMovementsV2.id, taskMovementId));
+    const taskArrival = await reconcileDueOfficeMovements(50);
+    assert.ok(taskArrival.some((item) => item.movementId === taskMovementId));
+    const [agentAtDesk] = await db.select().from(agents).where(eq(agents.id, agentId));
+    assert.equal(agentAtDesk.zone, 'desk');
+
+    // A later manual move takes precedence until the task itself changes again.
+    const manualOverrideResponse = await POST(request({ agentId, targetZone: 'cafeteria', idempotencyKey: thirdKey }) as any);
+    assert.equal(manualOverrideResponse.status, 201);
+    const manualOverrideBody = await manualOverrideResponse.json() as any;
+    await db.update(officeMovementsV2).set({
+      estimatedArrivalAt: new Date(Date.now() - 1000).toISOString(),
+    }).where(eq(officeMovementsV2.id, manualOverrideBody.movement.id));
+    const manualArrival = await reconcileDueOfficeMovements(50);
+    assert.ok(manualArrival.some((item) => item.movementId === manualOverrideBody.movement.id));
+    const [agentAtCafe] = await db.select().from(agents).where(eq(agents.id, agentId));
+    assert.equal(agentAtCafe.zone, 'cafeteria');
+    assert.equal((await reconcileTaskDrivenOfficeMovements(25)).length, 0);
+
+    const resumedTaskUpdatedAt = new Date(Date.parse(manualOverrideBody.movement.createdAt) + 1000).toISOString();
+    await db.update(tasksV2).set({ status: 'BLOCKED', updatedAt: resumedTaskUpdatedAt }).where(eq(tasksV2.id, taskId));
+    const resumedTaskMoves = await reconcileTaskDrivenOfficeMovements(25);
+    assert.equal(resumedTaskMoves.length, 1);
+    assert.equal(resumedTaskMoves[0].targetZone, 'boardroom');
+    const [resumedMovement] = await db.select().from(officeMovementsV2).where(eq(officeMovementsV2.id, resumedTaskMoves[0].movementId));
+    assert.equal(resumedMovement.source, 'task');
+    assert.equal(resumedMovement.taskId, taskId);
+
+    console.log('PASS: movement API, waypoint snapshots, transactional arrival, cancellation, task-driven routing, idempotency, and manual override/resumption.');
+
   } finally {
     const { eq } = await import('drizzle-orm');
     await db.delete(activityEvents).where(eq(activityEvents.agentId, agentId));
+    await db.delete(tasksV2).where(eq(tasksV2.id, taskId));
     await db.delete(officeMovementsV2).where(eq(officeMovementsV2.agentId, agentId));
     await db.delete(desks).where(eq(desks.agentId, agentId));
     await db.delete(agents).where(eq(agents.id, agentId));
