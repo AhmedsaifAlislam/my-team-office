@@ -22,8 +22,8 @@ assert.deepEqual(
 );
 assert.deepEqual(parseOfficeWaypoints('{bad json', route[0], route[2]), [route[0], route[2]]);
 assert.deepEqual(parseOfficeWaypoints('null', route[0], route[2]), [route[0], route[2]]);
-assert.deepEqual(parseOfficeWaypoints('[{"x":50,"y":50}]', route[0], route[2]), [{ x: 50, y: 50 }, route[2]]);
-assert.deepEqual(parseOfficeWaypoints('[{"x":-1,"y":5},{"x":100,"y":100}]', route[0], route[2]), [{ x: 100, y: 100 }, route[2]]);
+assert.deepEqual(parseOfficeWaypoints('[{"x":50,"y":50}]', route[0], route[2]), [route[0], { x: 50, y: 50 }, route[2]]);
+assert.deepEqual(parseOfficeWaypoints('[{"x":-1,"y":5},{"x":100,"y":100}]', route[0], route[2]), [route[0], { x: 100, y: 100 }, route[2]]);
 const visual = officeMovementPosition({
   id: 'm1', agentId: 'a1', status: 'arrived', sourceZone: 'desk', targetZone: 'boardroom',
   originX: 0, originY: 0, destinationX: 100, destinationY: 200,
