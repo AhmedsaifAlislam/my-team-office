@@ -420,7 +420,7 @@ export default function VirtualOfficeWebGLScene({
       frame = 0;
       latestRef.current.onFallback?.(new Error('WebGL context lost'));
     }
-    canvas.addEventListener('pointerdown', onPointerDown);
+    canvas.addEventListener('pointerdown', onPointerDown, true);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
 
@@ -438,7 +438,7 @@ export default function VirtualOfficeWebGLScene({
       if (frame) window.cancelAnimationFrame(frame);
       observer?.disconnect();
       window.removeEventListener('resize', resize);
-      canvas.removeEventListener('pointerdown', onPointerDown);
+      canvas.removeEventListener('pointerdown', onPointerDown, true);
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       controls?.removeEventListener('change', renderOnce);
@@ -453,7 +453,7 @@ export default function VirtualOfficeWebGLScene({
           object.geometry !== shared.armGeometry && object.geometry !== shared.legGeometry &&
           object.geometry !== shared.selectionGeometry) object.geometry.dispose();
         if (object.material && !Array.isArray(object.material) && object.material !== shared.selectionMaterial &&
-          object.material !== shared.skin && object.material !== shared.dark) object.material.dispose();
+          object.material !== shared.skin && object.material !== shared.dark) { object.material.map?.dispose?.(); object.material.dispose(); }
       });
       Object.values(shared).forEach((value) => value?.dispose?.());
       Object.values(materials).forEach((value) => {
