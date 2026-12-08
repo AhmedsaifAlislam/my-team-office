@@ -2,7 +2,7 @@
 
 **Branch:** `feature/virtual-office-rebuild-20261208`  
 **PR:** #40 (Draft)  
-**Status:** Implementation committed; CI validation pending  
+**Status:** Implemented and validated in CI run `48082226710` (all steps passed)  
 **Boundary:** Interim CSS-perspective renderer only. This is not WebGL/Three.js.
 
 ## 1. Implemented
