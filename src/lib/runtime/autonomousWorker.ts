@@ -11,6 +11,7 @@ import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 import { generateId } from '@/lib/utils';
+import { reconcileDueOfficeMovements } from '@/lib/office/movement-reconciler';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -460,6 +461,10 @@ async function pollRuntimeQueue(): Promise<number> {
   runtimeQueueBusy = true;
   let claimedCount = 0;
   try {
+    const arrived = await reconcileDueOfficeMovements(50);
+    if (arrived.length > 0) {
+      console.log('[AutonomousWorker] Office movements arrived:', arrived.length);
+    }
     const events = await claimRuntimeEvents(5);
     claimedCount = events.length;
     await Promise.all(events.map(processRuntimeEvent));
