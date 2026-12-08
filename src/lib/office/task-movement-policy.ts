@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { normalizeTaskPriority, normalizeTaskStatus, type TaskStatus, type TaskPriority } from '@/lib/tasks/workflow';
 
 export type TaskMovementCandidate = {
@@ -69,5 +70,6 @@ export function isManualMovementOverride(
 }
 
 export function taskMovementIdempotencyKey(task: Pick<TaskMovementCandidate, 'id' | 'status' | 'updatedAt'>): string {
-  return `task-office:${task.id}:${normalizeTaskStatus(task.status) ?? task.status}:${task.updatedAt}`;
+  const fingerprint = `${task.id}|${normalizeTaskStatus(task.status) ?? task.status}|${task.updatedAt}`;
+  return `task-office:${createHash('sha256').update(fingerprint).digest('hex').slice(0, 48)}`;
 }
