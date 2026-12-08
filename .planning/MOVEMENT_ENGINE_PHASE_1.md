@@ -2,7 +2,7 @@
 
 **Branch:** `feature/virtual-office-rebuild-20261208`  
 **Parent PR:** #40  
-**Status:** Planned; implementation not yet started  
+**Status:** Implemented; movement domain CI passed on PR #40. UI/worker integration is tracked separately in Phase 2  
 **Boundary:** Never modify `main`; never run migrations against local or production databases during this phase.
 
 ## 1. Findings
@@ -59,7 +59,7 @@ Add indexes for agent lifecycle history and active movement lookup. Do not dupli
 4. Implement authenticated API routes and read projection.
 5. Add focused tests for idempotency, invalid zones, concurrent active commands, lifecycle transition rules, authorization, and rollback behavior.
 6. Update the office snapshot to expose movement state without fabricating positions.
-7. Run CI disposable migrations, typecheck, build, and API tests; inspect changed files and PR diff.
+7. Run CI disposable migrations, focused planner/lifecycle tests, typecheck, and production build; inspect changed files and PR diff. The current CI suite does not yet include full API/database integration tests; those remain an explicit follow-up.
 
 ## 6. Explicitly deferred
 
@@ -78,6 +78,7 @@ These are separate phases and will not be claimed complete by Phase 1.
 - Invalid destination or malformed payload creates no database writes.
 - Only authenticated, authorized actors can request manual movement.
 - Movement state survives refresh/restart and is visible from the read API.
+- CI currently validates planner/lifecycle behavior, migration, typecheck, and build; it does not yet prove every API authorization/concurrency/rollback criterion.
 - Lifecycle transitions are server-owned and terminal states remain terminal.
 - Every accepted transition is auditable and correlated.
 - Disposable migration rehearsal, typecheck, production build, and focused tests pass.
