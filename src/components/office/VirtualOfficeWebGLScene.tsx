@@ -229,13 +229,13 @@ function createAgent(agent, shared) {
 }
 
 export default function VirtualOfficeWebGLScene({
-  agents, movements, selectedAgentId, manual, onSelectAgent, onMoveAgent, onReady, onFallback,
+  agents, movements, selectedAgentId, manual, zoom, onSelectAgent, onMoveAgent, onReady, onFallback,
 }) {
   const canvasRef = useRef(null);
   const runtimeRef = useRef(null);
   const latestRef = useRef({ agents, movements, selectedAgentId, manual, onSelectAgent, onMoveAgent, onReady, onFallback });
 
-  latestRef.current = { agents, movements, selectedAgentId, manual, onSelectAgent, onMoveAgent, onReady, onFallback };
+  latestRef.current = { agents, movements, selectedAgentId, manual, zoom, onSelectAgent, onMoveAgent, onReady, onFallback };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -302,7 +302,7 @@ export default function VirtualOfficeWebGLScene({
     controls.enableDamping = false;
     controls.enablePan = true;
     controls.minDistance = 11;
-    controls.maxDistance = 30;
+    controls.maxDistance = 45;
     controls.minPolarAngle = 0.55;
     controls.maxPolarAngle = 1.28;
     controls.maxAzimuthAngle = Math.PI * 0.85;
@@ -432,7 +432,7 @@ export default function VirtualOfficeWebGLScene({
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
 
-    runtimeRef.current = { syncFromProps };
+    runtimeRef.current = { syncFromProps, setZoom(value) { const direction = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(controls.target).addScaledVector(direction, 23.5 / Math.max(0.4, value)); controls.update(); renderOnce(); } };
     updateAgents(Date.now());
     renderOnce();
     latestRef.current.onReady?.();
@@ -476,7 +476,8 @@ export default function VirtualOfficeWebGLScene({
 
   useEffect(() => {
     runtimeRef.current?.syncFromProps?.();
-  }, [agents, movements, selectedAgentId]);
+    runtimeRef.current?.setZoom?.(zoom);
+  }, [agents, movements, selectedAgentId, zoom]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none outline-none" aria-label="مشهد المكتب ثلاثي الأبعاد" role="img" />;
 }
