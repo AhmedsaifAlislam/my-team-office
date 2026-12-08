@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementPosition } from '@/lib/office/movement-visualization';
+import { officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 
 const WORLD_WIDTH = 22;
 const WORLD_DEPTH = 14.6;
@@ -24,28 +25,13 @@ const ROLE_COLORS = {
 
 function pxToWorldX(px) { return (px - 550) / 50; }
 function pxToWorldZ(px) { return (px - 365) / 50; }
-function normalizedToWorld(point, index) {
-  const offsetX = ((index % 3) - 1) * 18;
-  const offsetZ = ((Math.floor(index / 3) % 3) - 1) * 12;
-  return {
-    x: pxToWorldX(20 + point.x * 1.04 + offsetX),
-    z: pxToWorldZ(20 + point.y * 0.69 + offsetZ),
-  };
-}
-function zoneAtWorld(x, z) {
-  const px = x * 50 + 550;
-  const py = z * 50 + 365;
-  const sceneX = (px - 20) / 1.04;
-  const sceneY = (py - 20) / 0.69;
-  return ZONES.find((zone) => sceneX >= zone.x && sceneX <= zone.x + zone.w && sceneY >= zone.y && sceneY <= zone.y + zone.h)?.id ?? null;
-}
 function normalizedForAgent(agent, index, movements, now) {
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
   const point = movement
     ? officeMovementPosition(movement, now)
     : getZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk');
-  return normalizedToWorld(point, index);
+  return officePointToWorld(point, index);
 }
 function box(parent, x, y, z, width, height, depth, material, castShadow = true) {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -229,13 +215,13 @@ function createAgent(agent, shared) {
 }
 
 export default function VirtualOfficeWebGLScene({
-  agents, movements, selectedAgentId, manual, zoom, onSelectAgent, onMoveAgent, onReady, onFallback,
+  agents, desks = [], movements, selectedAgentId, manual, filter = 'all', zoom, onSelectAgent, onMoveAgent, onReady, onFallback,
 }) {
   const canvasRef = useRef(null);
   const runtimeRef = useRef(null);
   const latestRef = useRef({ agents, movements, selectedAgentId, manual, onSelectAgent, onMoveAgent, onReady, onFallback });
 
-  latestRef.current = { agents, movements, selectedAgentId, manual, zoom, onSelectAgent, onMoveAgent, onReady, onFallback };
+  latestRef.current = { agents, desks, movements, selectedAgentId, manual, filter, zoom, onSelectAgent, onMoveAgent, onReady, onFallback };
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -337,6 +323,8 @@ export default function VirtualOfficeWebGLScene({
         }
         const position = normalizedForAgent(agent, index, current.movements, now);
         group.position.set(position.x, 0, position.z);
+        const currentMovement = active.find((item) => item.agentId === agent.id);
+        group.visible = current.filter === 'all' || agent.zone === current.filter || currentMovement?.targetZone === current.filter;
         group.userData.parts.ring.visible = current.selectedAgentId === agent.id;
         const movement = active.find((item) => item.agentId === agent.id);
         const started = movement?.startedAt ? Date.parse(movement.startedAt) : Number.NaN;
@@ -413,7 +401,7 @@ export default function VirtualOfficeWebGLScene({
         raycaster.setFromCamera(pointer, camera);
         const hit = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(floorPlane, hit)) {
-          const target = zoneAtWorld(hit.x, hit.z);
+          const target = officeWorldPointToZone(hit.x, hit.z);
           if (target) Promise.resolve(latestRef.current.onMoveAgent?.(dragAgentId, target)).catch(() => {});
         }
         dragAgentId = null;
@@ -426,6 +414,8 @@ export default function VirtualOfficeWebGLScene({
     }
     function onContextLost(event) {
       event.preventDefault();
+      if (frame) window.cancelAnimationFrame(frame);
+      frame = 0;
       latestRef.current.onFallback?.(new Error('WebGL context lost'));
     }
     canvas.addEventListener('pointerdown', onPointerDown);
@@ -477,7 +467,7 @@ export default function VirtualOfficeWebGLScene({
   useEffect(() => {
     runtimeRef.current?.syncFromProps?.();
     runtimeRef.current?.setZoom?.(zoom);
-  }, [agents, movements, selectedAgentId, zoom]);
+  }, [agents, desks, movements, selectedAgentId, filter, zoom]);
 
   return <canvas ref={canvasRef} className="absolute inset-0 h-full w-full touch-none outline-none" aria-label="مشهد المكتب ثلاثي الأبعاد" role="img" />;
 }
