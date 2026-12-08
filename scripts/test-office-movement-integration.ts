@@ -78,6 +78,18 @@ async function run() {
 
     // Authentication and request-shape guards.
     assert.equal((await POST(request({ agentId, targetZone: 'boardroom', idempotencyKey: firstKey }, false) as any)).status, 401);
+    const deniedSession = { ...session, userType: 'bridge', role: 'bridge', permissions: [] };
+    const deniedResponse = await POST(new Request('http://localhost/api/office/movements', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-session-user': JSON.stringify(deniedSession),
+        'x-session-permissions': JSON.stringify(deniedSession.permissions),
+      },
+      body: JSON.stringify({ agentId, targetZone: 'boardroom', idempotencyKey: firstKey }),
+    }) as any);
+    assert.equal(deniedResponse.status, 403);
+
     const malformed = new Request('http://localhost/api/office/movements', {
       method: 'POST', headers: authHeaders, body: '{',
     });
@@ -124,6 +136,20 @@ async function run() {
       estimatedArrivalAt: new Date(Date.now() - 1000).toISOString(),
     }).where(eq(officeMovementsV2.id, movementId));
 
+    const { sql } = await import('drizzle-orm');
+    await db.run(sql.raw(`CREATE TRIGGER ci_abort_office_arrival
+      BEFORE INSERT ON activity_events_v2
+      WHEN NEW.event_type = 'office_movement_arrived'
+      BEGIN SELECT RAISE(ABORT, 'CI forced arrival rollback'); END;`));
+    await assert.rejects(() => reconcileDueOfficeMovements(50));
+    const [afterRollbackMovement] = await db.select().from(officeMovementsV2).where(eq(officeMovementsV2.id, movementId));
+    const [afterRollbackAgent] = await db.select().from(agents).where(eq(agents.id, agentId));
+    const [afterRollbackDesk] = await db.select().from(desks).where(eq(desks.id, deskId));
+    assert.equal(afterRollbackMovement.status, 'moving');
+    assert.equal(afterRollbackAgent.zone, 'desk');
+    assert.equal(afterRollbackDesk.isOccupied, true);
+    await db.run(sql.raw('DROP TRIGGER IF EXISTS ci_abort_office_arrival'));
+
     const arrived = await reconcileDueOfficeMovements(50);
     assert.ok(arrived.some((item) => item.movementId === movementId));
 
@@ -157,7 +183,7 @@ async function run() {
     assert.equal(cancelledMovement.status, 'cancelled');
     assert.equal(agentAfterCancel.zone, 'boardroom');
 
-    console.log('PASS: movement API auth, payload validation, create, idempotency, conflicts, history, ETA guard, arrival transaction, single-arrival idempotency, and cancellation.');
+    console.log('PASS: movement API authentication/authorization, payload validation, create, idempotency, conflicts, history, ETA guard, transaction rollback, arrival consistency, single-arrival idempotency, and cancellation.');
   } finally {
     const { eq } = await import('drizzle-orm');
     await db.delete(activityEvents).where(eq(activityEvents.agentId, agentId));
