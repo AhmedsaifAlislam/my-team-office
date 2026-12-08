@@ -5,6 +5,7 @@ import {useChatDock} from '@/context/ChatDockContext';
 import s from './VirtualOffice3D.module.css';
 import {getZoneAnchor,isOfficeZone} from '@/lib/office/movement-planner';
 import {officeMovementPosition,type OfficeMovementVisual} from '@/lib/office/movement-visualization';
+import VirtualOfficeWebGLScene from './VirtualOfficeWebGLScene';
 export interface VirtualOfficeAgent{id:string;name:string;roleTitle:string;roleCode:string;modelId:string;zone:string;status:string;energy:number;morale:number;color:string}
 export interface VirtualOfficeDesk{id:string;label:string;agentId:string;x:number;y:number;isOccupied:boolean}
 type Z='desk'|'boardroom'|'cafeteria'|'lazy_room';
@@ -25,7 +26,7 @@ function Desk({x,y,label,occupied}:{x:number;y:number;label:string;occupied:bool
  return <div className={s.desk} style={{left:x,top:y}}><div className={s.surface}><div className={s.screen}><i/><i/><i/></div><i className={s.keyboard}/><i className={s.lamp}/></div><div className={s.deskFace}/><div className={s.feet}><i/><i/><i/><i/></div><div className={[s.chair,occupied?s.occupied:''].join('')}/><small>{label}</small></div>
 }
 export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];movements?:OfficeMovementVisual[];onMoveAgent?:(id:string,zone:string)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
- const [selectedId,setSelectedId]=useState<string|null>(agents[0]?.id||null),[filter,setFilter]=useState('all'),[manual,setManual]=useState(false),[zoom,setZoom]=useState(.82),[dragId,setDragId]=useState<string|null>(null),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null),[frameTime,setFrameTime]=useState(()=>Date.now());
+ const [selectedId,setSelectedId]=useState<string|null>(agents[0]?.id||null),[filter,setFilter]=useState('all'),[manual,setManual]=useState(false),[zoom,setZoom]=useState(.82),[dragId,setDragId]=useState<string|null>(null),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null),[frameTime,setFrameTime]=useState(()=>Date.now()),[webglReady,setWebglReady]=useState(false),[webglFailed,setWebglFailed]=useState(false);
  const {openChat}=useChatDock(),selected=agents.find(a=>a.id===selectedId)||agents[0]||null;
  const hasActiveMovement=movements.some(m=>m.status==='queued'||m.status==='moving');
  useEffect(()=>{
@@ -48,7 +49,8 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  return <section className={s.shell} dir="rtl">
  <header className={s.header}><div className={s.brand}><i/><div><h1>المكتب الافتراضي</h1><small>MY TEAM · LIVE WORKSPACE</small></div></div><div className={s.metrics}><div><b>{agents.length}</b><small>إجمالي الفريق</small></div><div><b>{active}</b><small>نشط الآن</small></div><div><b>{desks.length}</b><small>محطات العمل</small></div></div><div className={s.actions}><span className={s.live}><i/>LIVE</span><button onClick={()=>setZoom(.82)}>إعادة ضبط</button></div></header>
  <div className={s.layout}><div className={s.viewport} onPointerUp={drop} onWheel={e=>{e.preventDefault();setZoom(v=>Math.max(.55,Math.min(1.2,v+(e.deltaY<0?.06:-.06))))}}>
- <div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
+ <VirtualOfficeWebGLScene agents={agents} movements={movements} selectedAgentId={selected?.id||null} manual={manual} zoom={zoom} onSelectAgent={setSelectedId} onMoveAgent={move} onReady={()=>setWebglReady(true)} onFallback={()=>{setWebglFailed(true);setWebglReady(false)}}/>
+ {(!webglReady||webglFailed)&&<div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
  {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><i className={s.sideWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
  {z.id==='desk'&&desks.slice(0,8).map((d,i)=><Desk key={d.id} x={25+(i%2)*195} y={72+Math.floor(i/2)*105} label={d.label} occupied={d.isOccupied}/>)}
  {z.id==='boardroom'&&<div className={s.meeting}><i/><i/><i/><i/><i/><i/></div>}
@@ -56,7 +58,8 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  {z.id==='lazy_room'&&<><div className={s.sofa}><i/><i/><i/></div><div className={s.plant}><i/><i/><i/></div></>}
  </div>)}
  <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),movement=movements.find(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving'||m.status==='arrived')),activeMovement=movement&&(movement.status==='queued'||movement.status==='moving'),point=movement?officeMovementPosition(movement,frameTime):null,p=point?toScene(point,i):pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y,transition:activeMovement?'none':undefined}}><Staff a={a} selected={selected?.id===a.id} moving={Boolean(activeMovement)||busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
- </div></div><div className={s.hint}>فعّل التحكم اليدوي لسحب الموظفين · عجلة الفأرة للتكبير</div><div className={s.zoom}><button onClick={()=>setZoom(v=>Math.min(1.2,v+.08))}>+</button><button onClick={()=>setZoom(v=>Math.max(.55,v-.08))}>−</button></div></div>
+ </div></div>}
+ <div className={s.hint}>فعّل التحكم اليدوي لسحب الموظفين · عجلة الفأرة للتكبير</div><div className={s.zoom}><button onClick={()=>setZoom(v=>Math.min(1.2,v+.08))}>+</button><button onClick={()=>setZoom(v=>Math.max(.55,v-.08))}>−</button></div></div>
  <aside className={s.inspector}><div className={s.inspectorTitle}><small>TEAM CONTROL</small><b>إدارة الفريق</b></div><div className={s.mode}><span>التحكم اليدوي</span><button className={manual?s.on:''} onClick={()=>setManual(v=>!v)} aria-pressed={manual}><i/></button></div>
  <div className={s.filters}>{['all','desk','boardroom','cafeteria','lazy_room'].map(z=><button key={z} className={filter===z?s.activeFilter:''} onClick={()=>setFilter(z)}>{z==='all'?'الكل':zn[z]}</button>)}</div>
  <div className={s.rosterTitle}>الموظفون <b>{agents.length}</b></div><div className={s.roster}>{agents.map(a=><button key={a.id} className={[s.rosterItem,selected?.id===a.id?s.rosterSelected:''].join(' ')} onClick={()=>setSelectedId(a.id)}><i style={{'--accent':colors[a.roleCode]||a.color} as React.CSSProperties}>{a.name.slice(0,1)}</i><span><b>{a.name}</b><small>{zn[a.zone]||a.zone} · {st[a.status.toLowerCase()]||a.status}</small></span><em/></button>)}</div>
