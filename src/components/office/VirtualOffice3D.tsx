@@ -1,8 +1,8 @@
 'use client';
-import React,{useMemo,useState} from 'react';
+import React,{useEffect,useMemo,useState} from 'react';
 import Link from 'next/link';
 import {useChatDock} from '@/context/ChatDockContext';
-import s from './VirtualOffice3D.module.css';
+import s from './VirtualOffice3D.module.css';\nimport {getZoneAnchor,isOfficeZone} from '@/lib/office/movement-planner';\nimport {officeMovementPosition,type OfficeMovementVisual} from '@/lib/office/movement-visualization';
 export interface VirtualOfficeAgent{id:string;name:string;roleTitle:string;roleCode:string;modelId:string;zone:string;status:string;energy:number;morale:number;color:string}
 export interface VirtualOfficeDesk{id:string;label:string;agentId:string;x:number;y:number;isOccupied:boolean}
 type Z='desk'|'boardroom'|'cafeteria'|'lazy_room';
@@ -22,12 +22,12 @@ function Staff({a,selected,moving,select,down}:{a:VirtualOfficeAgent;selected:bo
 function Desk({x,y,label,occupied}:{x:number;y:number;label:string;occupied:boolean}){
  return <div className={s.desk} style={{left:x,top:y}}><div className={s.surface}><div className={s.screen}><i/><i/><i/></div><i className={s.keyboard}/><i className={s.lamp}/></div><div className={s.deskFace}/><div className={s.feet}><i/><i/><i/><i/></div><div className={[s.chair,occupied?s.occupied:''].join('')}/><small>{label}</small></div>
 }
-export function VirtualOffice3D({agents,desks,onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];onMoveAgent?:(id:string,zone:string)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
+export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];movements?:OfficeMovementVisual[];onMoveAgent?:(id:string,zone:string)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
  const [selectedId,setSelectedId]=useState<string|null>(agents[0]?.id||null),[filter,setFilter]=useState('all'),[manual,setManual]=useState(false),[zoom,setZoom]=useState(.82),[dragId,setDragId]=useState<string|null>(null),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null);
  const {openChat}=useChatDock(),selected=agents.find(a=>a.id===selectedId)||agents[0]||null;
  const visible=useMemo(()=>agents.filter(a=>filter==='all'||a.zone===filter),[agents,filter]);
  const active=agents.filter(a=>!['offline','idle'].includes(a.status.toLowerCase())).length;
- const pos=(a:VirtualOfficeAgent,i:number)=>{const z=zones.find(v=>v.id===a.zone)||zones[0];return a.zone==='desk'?{x:145+(i%2)*180,y:195+Math.floor(i/2)*100}:{x:z.x+z.w/2-24+(i%3)*30,y:z.y+z.h/2+(i%2)*25}};
+ const offset=(i:number)=>({x:((i%3)-1)*18,y:((Math.floor(i/3)%3)-1)*12});\n const toScene=(point:{x:number;y:number},i:number)=>{const o=offset(i);return{x:20+point.x*1.04+o.x,y:20+point.y*.69+o.y}};\n const pos=(a:VirtualOfficeAgent,i:number)=>toScene(isOfficeZone(a.zone)?getZoneAnchor(a.zone):getZoneAnchor('desk'),i);
  const move=async(id:string,z:Z)=>{if(!onMoveAgent)return;setBusy(id);setError(null);try{await onMoveAgent(id,z)}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف')}finally{setBusy(null);setDragId(null)}};
  const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture(e.pointerId);setSelectedId(id);setDragId(id)};
  const drop=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragId)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/zoom+550,y=(e.clientY-r.top-r.height/2)/zoom+365,z=zones.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h);if(z)void move(dragId,z.id);else setDragId(null)};
@@ -41,7 +41,7 @@ export function VirtualOffice3D({agents,desks,onMoveAgent,onOpenChat}:{agents:Vi
  {z.id==='cafeteria'&&<><div className={s.counter}><i/><i/><i/></div><div className={s.cafeTable}/></>}
  {z.id==='lazy_room'&&<><div className={s.sofa}><i/><i/><i/></div><div className={s.plant}><i/><i/><i/></div></>}
  </div>)}
- <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),p=pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y}}><Staff a={a} selected={selected?.id===a.id} moving={busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
+ <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),movement=movements.find(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving'||m.status==='arrived')),activeMovement=movement&&(movement.status==='queued'||movement.status==='moving'),point=movement?officeMovementPosition(movement,frameTime):null,p=point?toScene(point,i):pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y,transition:activeMovement?'none':undefined}}><Staff a={a} selected={selected?.id===a.id} moving={Boolean(activeMovement)||busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
  </div></div><div className={s.hint}>فعّل التحكم اليدوي لسحب الموظفين · عجلة الفأرة للتكبير</div><div className={s.zoom}><button onClick={()=>setZoom(v=>Math.min(1.2,v+.08))}>+</button><button onClick={()=>setZoom(v=>Math.max(.55,v-.08))}>−</button></div></div>
  <aside className={s.inspector}><div className={s.inspectorTitle}><small>TEAM CONTROL</small><b>إدارة الفريق</b></div><div className={s.mode}><span>التحكم اليدوي</span><button className={manual?s.on:''} onClick={()=>setManual(v=>!v)} aria-pressed={manual}><i/></button></div>
  <div className={s.filters}>{['all','desk','boardroom','cafeteria','lazy_room'].map(z=><button key={z} className={filter===z?s.activeFilter:''} onClick={()=>setFilter(z)}>{z==='all'?'الكل':zn[z]}</button>)}</div>
