@@ -212,7 +212,7 @@ function createAgent(agent, shared) {
 }
 
 export default function VirtualOfficeWebGLScene({
-  agents, desks = [], movements, selectedAgentId, manual, filter = 'all', zoom, onSelectAgent, onMoveAgent, onReady, onFallback,
+  agents, desks, movements, selectedAgentId, manual, filter = 'all', zoom, onSelectAgent, onMoveAgent, onReady, onFallback,
 }) {
   const canvasRef = useRef(null);
   const runtimeRef = useRef(null);
