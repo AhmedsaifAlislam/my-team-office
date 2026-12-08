@@ -12,12 +12,13 @@ if (process.env.CI !== 'true' || !/ci-office\.db(?:\?.*)?$/.test(process.env.DAT
 }
 
 async function run() {
-  const [{ db }, schema, { POST, GET }, { DELETE }, { reconcileDueOfficeMovements }] = await Promise.all([
+  const [{ db }, schema, { POST, GET }, { DELETE }, { reconcileDueOfficeMovements }, { GET: getOfficeScene }] = await Promise.all([
     import('../src/db'),
     import('../src/db/schema'),
     import('../src/app/api/office/movements/route'),
     import('../src/app/api/office/movements/[id]/route'),
     import('../src/lib/office/movement-reconciler'),
+    import('../src/app/api/office/scene/route'),
   ]);
   const { agents, desks, officeMovementsV2, activityEvents } = schema;
   const now = new Date().toISOString();
@@ -123,6 +124,14 @@ async function run() {
     assert.equal(historyResponse.status, 200);
     const historyBody = await historyResponse.json() as any;
     assert.ok(historyBody.movements.some((item: any) => item.id === movementId));
+    const sceneResponse = await getOfficeScene(new Request('http://localhost/api/office/scene', { headers: authHeaders }) as any);
+    assert.equal(sceneResponse.status, 200);
+    const sceneBody = await sceneResponse.json() as any;
+    const sceneMovement = sceneBody.movements.find((item: any) => item.id === movementId);
+    assert.ok(sceneMovement);
+    assert.equal(sceneMovement.waypointsJson.length > 0, true);
+    assert.equal('idempotencyKey' in sceneMovement, false);
+    assert.equal('actorId' in sceneMovement, false);
 
     // Arrival must not happen before ETA.
     const early = await reconcileDueOfficeMovements(50);
