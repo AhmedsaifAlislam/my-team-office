@@ -126,7 +126,7 @@ function buildEnvironment(scene, desks = []) {
   });
 
   // Eight reusable workstations.
-  const workstationCount = Math.max(4, Math.min(8, desks.length || 8));
+  const workstationCount = Math.min(8, desks.length || 8);
   for (let i = 0; i < workstationCount; i += 1) {
     const x = pxToWorldX(80 + 25 + (i % 2) * 195 + 61);
     const z = pxToWorldZ(90 + 72 + Math.floor(i / 2) * 105 + 26);
