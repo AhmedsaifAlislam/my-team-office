@@ -15,6 +15,10 @@ assert.deepEqual(
   interpolateOfficeMovement(route, null, 4000, Date.parse(start) + 2000),
   { x: 0, y: 0, progress: 0, complete: false },
 );
+assert.deepEqual(
+  interpolateOfficeMovement([{ x: 10, y: 10 }, { x: 10, y: 10 }], start, 2500, Date.parse(start) + 2500),
+  { x: 10, y: 10, progress: 1, complete: true },
+);
 const midpoint = interpolateOfficeMovement(route, start, 4000, Date.parse(start) + 2000);
 assert.equal(midpoint.x, 100);
 assert.equal(midpoint.y, 100);
