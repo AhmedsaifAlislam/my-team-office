@@ -5,6 +5,7 @@ import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
+import { canTransitionMovement } from '@/lib/office/movement-planner';
 
 export const dynamic = 'force-dynamic';
 
@@ -33,6 +34,7 @@ export async function POST(req: Request) {
 
       const results: Array<{ movementId: string; agentId: string; status: string }> = [];
       for (const candidate of due) {
+        if (!canTransitionMovement(candidate.status, 'arrived')) continue;
         const [movement] = await tx.update(officeMovementsV2)
           .set({ status: 'arrived', arrivedAt: now })
           .where(and(
