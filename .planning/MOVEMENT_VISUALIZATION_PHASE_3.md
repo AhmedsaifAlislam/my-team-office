@@ -10,7 +10,7 @@
 - `GET /api/office/scene` now includes active `queued/moving` movement snapshots and recently arrived movements (two-minute continuity window).
 - The scene API projects only presentation-safe movement fields. It does not expose actor IDs, task IDs, correlation IDs, or idempotency keys.
 - Added a typed, client-safe movement snapshot contract and pure helpers in `src/lib/office/movement-visualization.ts`.
-- Waypoints are parsed defensively. Malformed JSON, invalid points, and missing route endpoints fall back to / are normalized against persisted origin and destination.
+- Waypoints are parsed defensively. Malformed JSON, invalid points, and missing route endpoints fall back to, or are normalized against, persisted origin and destination.
 - Agent positions are interpolated by cumulative route distance using persisted `startedAt`, `durationMs`, and waypoint order.
 - Normalized 0..1000 coordinates are mapped into the current 1100x730 CSS scene. Static zone positions use the same anchors and deterministic agent offsets, preventing a snap after the arrival continuity window expires.
 - The browser animation clock uses `requestAnimationFrame` only while active movements exist, and cancels the frame on cleanup.
