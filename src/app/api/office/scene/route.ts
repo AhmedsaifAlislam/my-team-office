@@ -17,7 +17,12 @@ async function getOfficeScene(req:Request){
    db.select().from(officeMovementsV2).where(inArray(officeMovementsV2.status,['queued','moving'])).orderBy(asc(officeMovementsV2.createdAt)),
    db.select().from(officeMovementsV2).where(gte(officeMovementsV2.arrivedAt,recentArrivalCutoff)).orderBy(desc(officeMovementsV2.arrivedAt)).limit(50),
   ]);
-  const movements=[...activeMovements,...recentArrivals.filter(item=>item.status==='arrived')];
+  const movements=[...activeMovements,...recentArrivals.filter(item=>item.status==='arrived')].map(item=>({
+   id:item.id,agentId:item.agentId,status:item.status,sourceZone:item.sourceZone,targetZone:item.targetZone,
+   originX:item.originX,originY:item.originY,destinationX:item.destinationX,destinationY:item.destinationY,
+   waypointsJson:item.waypointsJson,durationMs:item.durationMs,startedAt:item.startedAt,
+   estimatedArrivalAt:item.estimatedArrivalAt,arrivedAt:item.arrivedAt,
+  }));
   return NextResponse.json({version:2,snapshotAt:new Date().toISOString(),cursor:events[0]?.createdAt??null,agents:staff,desks:workstations,events,movements,transport:'bounded-polling'},{headers:{'Cache-Control':'no-store, max-age=0'}});
  }catch(error){
   console.error('Office scene snapshot failed:',error);
