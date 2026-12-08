@@ -138,8 +138,8 @@ async function run() {
     const secondReconcile = await reconcileDueOfficeMovements(50);
     assert.equal(secondReconcile.some((item) => item.movementId === movementId), false);
 
-    const [arrivalEvent] = await db.select().from(activityEvents).where(eq(activityEvents.correlationId, arrivedMovement.correlationId));
-    assert.equal(arrivalEvent.eventType, 'office_movement_started'); // first correlated event remains the start event
+    const startEvents = correlatedEvents.filter((event) => event.eventType === 'office_movement_started');
+    assert.equal(startEvents.length, 1);
     const correlatedEvents = await db.select().from(activityEvents).where(eq(activityEvents.agentId, agentId));
     assert.equal(correlatedEvents.filter((event) => event.eventType === 'office_movement_arrived').length, 1);
 
