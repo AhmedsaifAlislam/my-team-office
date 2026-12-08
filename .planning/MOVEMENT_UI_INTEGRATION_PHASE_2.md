@@ -2,7 +2,7 @@
 
 **Branch:** `feature/virtual-office-rebuild-20261208`  
 **PR:** #40 (Draft)  
-**Status:** Planned after Phase 1 CI passed; implementation not yet started  
+**Status:** Implemented on the branch; CI run #48077975565 passed. Browser and API/database integration acceptance remain open  
 **Boundary:** Do not modify `main`. Do not run migrations against local or production databases.
 
 ## 1. Review findings
@@ -53,7 +53,24 @@
 - Disposable migration rehearsal, focused tests, typecheck, production build, and PR checks pass.
 - PR #40 remains Draft; no merge and no change to `main`.
 
-## 6. Explicitly deferred
+## 6. Implementation record
+
+- Extracted the transactional arrival logic into `src/lib/office/movement-reconciler.ts`.
+- The protected advance route now delegates to the shared service.
+- The existing runtime queue cycle invokes the reconciler; this works with the internal worker poller and the authenticated external `POST /api/runtime/worker` path.
+- The office page now posts movement commands with a cryptographically random idempotency key instead of mutating `/api/zones`.
+- Periodic autonomous presence updates use a SQL `NOT EXISTS` guard so they cannot overwrite an active queued/moving command.
+- Malformed non-object JSON bodies are rejected with HTTP 400.
+- CI run `48077975565` passed: disposable migrations, movement planner/lifecycle tests, TypeScript validation, and production build.
+
+## 7. Remaining validation gaps
+
+- The existing focused test script still tests planner/lifecycle rules only; no dedicated route-level tests yet prove authorization, idempotency replay, concurrent commands, or rollback.
+- No browser test yet proves that the UI creates a command and that the runtime worker moves canonical state after ETA.
+- Characters are not yet interpolated along persisted waypoints; current UI wiring creates the durable command but the in-transit visual is still pending.
+- No task-driven autonomous movement is implemented.
+
+## 8. Explicitly deferred
 
 - Task-driven autonomous movement policy and agent decision-making.
 - Collision-aware pathfinding and spatial reservations.
