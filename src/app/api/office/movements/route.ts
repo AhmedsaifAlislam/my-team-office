@@ -61,7 +61,12 @@ export async function POST(req: Request) {
     const outcome = await db.transaction(async (tx) => {
       const [replayed] = await tx.select().from(officeMovementsV2)
         .where(eq(officeMovementsV2.idempotencyKey, idempotencyKey)).limit(1);
-      if (replayed) return { movement: replayed, replayed: true as const };
+      if (replayed) {
+        if (replayed.agentId !== agentId || replayed.targetZone !== targetZone || replayed.actorId !== auth.session!.userId) {
+          return { error: 'مفتاح Idempotency مستخدم مسبقًا لطلب مختلف', status: 409 as const, code: 'IDEMPOTENCY_KEY_REUSED' };
+        }
+        return { movement: replayed, replayed: true as const };
+      }
 
       const [agent] = await tx.select().from(agents).where(eq(agents.id, agentId)).limit(1);
       if (!agent || agent.id === 'saif-user') return { error: 'الموظف غير موجود', status: 404 as const };
@@ -134,7 +139,10 @@ export async function POST(req: Request) {
     if (/uq_office_movements_active_agent|uq_office_movements_idempotency|UNIQUE constraint failed/i.test(message)) {
       const [existing] = await db.select().from(officeMovementsV2)
         .where(eq(officeMovementsV2.idempotencyKey, idempotencyKey)).limit(1);
-      if (existing) return NextResponse.json({ ok: true, replayed: true, movement: existing }, { status: 200 });
+      if (existing && existing.agentId === agentId && existing.targetZone === targetZone && existing.actorId === auth.session!.userId) {
+        return NextResponse.json({ ok: true, replayed: true, movement: existing }, { status: 200 });
+      }
+      if (existing) return NextResponse.json({ error: 'مفتاح Idempotency مستخدم مسبقًا لطلب مختلف', code: 'IDEMPOTENCY_KEY_REUSED' }, { status: 409 });
       return NextResponse.json({ error: 'لدى الموظف أمر حركة متزامن؛ أعد تحميل الحالة قبل المحاولة', code: 'MOVEMENT_CONFLICT' }, { status: 409 });
     }
     console.error('Office movement command failed:', error);
