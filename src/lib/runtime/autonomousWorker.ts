@@ -5,7 +5,7 @@
 
 import { db } from '@/db';
 import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, runtimeEventsV2, officeMovementsV2 } from '@/db/schema';
-import { eq, desc, asc, sql, and, inArray, lte, or } from 'drizzle-orm';
+import { eq, desc, asc, sql, and, inArray, lte, or, notExists } from 'drizzle-orm';
 import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
 import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
@@ -201,26 +201,26 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
     createdAt: nowIso,
   }).onConflictDoNothing();
 
-  // Do not let periodic presence ticks overwrite a server-owned active move.
+  // Atomically avoid overwriting a server-owned active movement.
   try {
-    const [activeMovement] = await db.select({ id: officeMovementsV2.id })
-      .from(officeMovementsV2)
+    await db
+      .update(agents)
+      .set({
+        zone: snap.zone,
+        status: snap.statusLabel,
+        updatedAt: nowIso,
+      })
       .where(and(
-        eq(officeMovementsV2.agentId, agentId),
-        inArray(officeMovementsV2.status, ['queued', 'moving']),
-      ))
-      .limit(1);
-
-    if (!activeMovement) {
-      await db
-        .update(agents)
-        .set({
-          zone: snap.zone,
-          status: snap.statusLabel,
-          updatedAt: nowIso,
-        })
-        .where(eq(agents.id, agentId));
-    }
+        eq(agents.id, agentId),
+        notExists(
+          db.select({ id: officeMovementsV2.id })
+            .from(officeMovementsV2)
+            .where(and(
+              eq(officeMovementsV2.agentId, agentId),
+              inArray(officeMovementsV2.status, ['queued', 'moving']),
+            )),
+        ),
+      ));
   } catch (error) {
     console.warn('[AutonomousWorker] Presence update skipped safely:', { agentId, error });
   }
