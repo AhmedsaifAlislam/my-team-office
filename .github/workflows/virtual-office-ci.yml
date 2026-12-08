@@ -52,6 +52,8 @@ jobs:
         run: npm run db:migrate
       - name: Movement domain tests
         run: npm run test:office-movement
+      - name: Movement API and SQLite integration tests
+        run: npm run test:office-movement-integration
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
