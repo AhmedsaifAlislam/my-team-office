@@ -37,7 +37,11 @@ export async function POST(req: Request) {
 
   let body: { agentId?: unknown; targetZone?: unknown; idempotencyKey?: unknown };
   try {
-    body = await req.json();
+    const parsed: unknown = await req.json();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return NextResponse.json({ error: 'جسم الطلب يجب أن يكون كائن JSON' }, { status: 400 });
+    }
+    body = parsed as { agentId?: unknown; targetZone?: unknown; idempotencyKey?: unknown };
   } catch {
     return NextResponse.json({ error: 'صيغة JSON غير صالحة' }, { status: 400 });
   }
