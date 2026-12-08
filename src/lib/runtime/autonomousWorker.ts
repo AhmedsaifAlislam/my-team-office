@@ -12,6 +12,7 @@ import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } fr
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 import { generateId } from '@/lib/utils';
 import { reconcileDueOfficeMovements } from '@/lib/office/movement-reconciler';
+import { reconcileTaskDrivenOfficeMovements } from '@/lib/office/task-movement-reconciler';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -218,6 +219,14 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
             .where(and(
               eq(officeMovementsV2.agentId, agentId),
               inArray(officeMovementsV2.status, ['queued', 'moving']),
+            )),
+        ),
+        notExists(
+          db.select({ id: tasksV2.id })
+            .from(tasksV2)
+            .where(and(
+              eq(tasksV2.assigneeId, agentId),
+              inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'REVIEW']),
             )),
         ),
       ));
@@ -478,6 +487,15 @@ async function pollRuntimeQueue(): Promise<number> {
       }
     } catch (error) {
       console.error('[AutonomousWorker] Office movement reconciliation failed:', error);
+    }
+
+    try {
+      const taskMoves = await reconcileTaskDrivenOfficeMovements(25);
+      if (taskMoves.length > 0) {
+        console.log('[AutonomousWorker] Task-driven office movements started:', taskMoves.length);
+      }
+    } catch (error) {
+      console.error('[AutonomousWorker] Task-driven office movement reconciliation failed:', error);
     }
 
     const events = await claimRuntimeEvents(5);
