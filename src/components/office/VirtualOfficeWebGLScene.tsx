@@ -6,16 +6,12 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementPosition } from '@/lib/office/movement-visualization';
-import { officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
+import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 
 const WORLD_WIDTH = 22;
 const WORLD_DEPTH = 14.6;
-const ZONES = [
-  { id: 'desk', x: 80, y: 90, w: 450, h: 315, color: 0x29445b },
-  { id: 'boardroom', x: 625, y: 75, w: 310, h: 220, color: 0x344b62 },
-  { id: 'cafeteria', x: 665, y: 390, w: 270, h: 195, color: 0x354a45 },
-  { id: 'lazy_room', x: 255, y: 485, w: 310, h: 145, color: 0x354b48 },
-];
+const ZONE_COLORS = { desk: 0x29445b, boardroom: 0x344b62, cafeteria: 0x354a45, lazy_room: 0x354b48 };
+const ZONES = OFFICE_ZONE_BOUNDS.map((zone) => ({ ...zone, color: ZONE_COLORS[zone.id] }));
 const ROLE_COLORS = {
   ops_lead: 0xf5b84b,
   elaraby_sys: 0x51b9ed,
