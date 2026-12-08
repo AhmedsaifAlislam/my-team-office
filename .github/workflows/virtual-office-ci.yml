@@ -54,6 +54,8 @@ jobs:
         run: npm run test:office-movement
       - name: Movement API and SQLite integration tests
         run: npm run test:office-movement-integration
+      - name: Movement visualization tests
+        run: npm run test:office-movement-visualization
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
