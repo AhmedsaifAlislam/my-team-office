@@ -1,0 +1,48 @@
+name: Virtual Office CI
+on:
+  pull_request:
+    branches:
+      - fix/header-sidebar-scroll-20261207
+    paths:
+      - "src/app/page.tsx"
+      - "src/app/api/office/**"
+      - "src/components/office/VirtualOffice3D*"
+      - "src/db/**"
+      - "drizzle/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/virtual-office-ci.yml"
+permissions:
+  contents: read
+concurrency:
+  group: virtual-office-ci-\${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  validate:
+    name: Typecheck and production build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      CI: "true"
+      DATABASE_URL: "file:./data/ci-office.db"
+      SESSION_SECRET: "ci-session-secret-32-characters-minimum"
+      OWNER_PASSWORD: "ci-only-password-not-for-deployment"
+      BRIDGE_TOKEN: "ci-bridge-token-not-for-deployment"
+      TRUSTED_PROXY_SHARED_SECRET: "ci-proxy-secret-not-for-deployment"
+      RUNTIME_WORKER_TOKEN: "ci-runtime-token-not-for-deployment"
+      LLM_MOCK: "true"
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: TypeScript validation
+        run: npm run typecheck
+      - name: Production build
+        run: npm run build
