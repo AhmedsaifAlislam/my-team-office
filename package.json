@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "db:migrate": "tsx scripts/migrate.ts",
     "test:auth": "tsx scripts/test-auth.ts",
-    "test:office-movement": "tsx scripts/test-office-movement.ts"
+    "test:office-movement": "tsx scripts/test-office-movement.ts",
+    "test:office-movement-integration": "tsx scripts/test-office-movement-integration.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.6.0",
