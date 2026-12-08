@@ -31,3 +31,5 @@ CREATE INDEX IF NOT EXISTS `idx_office_movements_agent_status` ON `office_moveme
 CREATE INDEX IF NOT EXISTS `idx_office_movements_created` ON `office_movements_v2` (`created_at`);
 --> statement-breakpoint
 CREATE INDEX IF NOT EXISTS `idx_office_movements_correlation` ON `office_movements_v2` (`correlation_id`);
+--> statement-breakpoint
+CREATE UNIQUE INDEX IF NOT EXISTS `uq_office_movements_active_agent` ON `office_movements_v2` (`agent_id`) WHERE `status` IN ('queued', 'moving');
