@@ -1,6 +1,7 @@
 'use client';
 import React,{useEffect,useState} from 'react';
-import {VirtualOffice3D,type VirtualOfficeAgent,type VirtualOfficeDesk} from '@/components/office/VirtualOffice3D';\nimport type {OfficeMovementVisual} from '@/lib/office/movement-visualization';
+import {VirtualOffice3D,type VirtualOfficeAgent,type VirtualOfficeDesk} from '@/components/office/VirtualOffice3D';
+import type {OfficeMovementVisual} from '@/lib/office/movement-visualization';
 export default function HomePage(){
  const [agents,setAgents]=useState<VirtualOfficeAgent[]>([]),[desks,setDesks]=useState<VirtualOfficeDesk[]>([]),[movements,setMovements]=useState<OfficeMovementVisual[]>([]),[loading,setLoading]=useState(true);
  const [newName,setNewName]=useState(''),[newRole,setNewRole]=useState(''),[newModel,setNewModel]=useState('auto'),[adding,setAdding]=useState(false),[error,setError]=useState<string|null>(null);
