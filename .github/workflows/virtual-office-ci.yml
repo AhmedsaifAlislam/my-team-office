@@ -56,6 +56,8 @@ jobs:
         run: npm run test:office-movement-integration
       - name: Movement visualization tests
         run: npm run test:office-movement-visualization
+      - name: WebGL scene coordinate tests
+        run: npm run test:office-scene-coordinates
       - name: TypeScript validation
         run: npm run typecheck
       - name: Production build
