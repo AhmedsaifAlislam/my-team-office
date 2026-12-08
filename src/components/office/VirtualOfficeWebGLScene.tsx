@@ -75,7 +75,7 @@ function addPlant(scene, x, z, materials) {
     scene.add(leaf);
   }
 }
-function buildEnvironment(scene) {
+function buildEnvironment(scene, desks = []) {
   const materials = {
     floor: new THREE.MeshStandardMaterial({ color: 0x1a2d40, roughness: 0.92 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x52728c, roughness: 0.78 }),
@@ -126,7 +126,8 @@ function buildEnvironment(scene) {
   });
 
   // Eight reusable workstations.
-  for (let i = 0; i < 8; i += 1) {
+  const workstationCount = Math.max(4, Math.min(8, desks.length || 8));
+  for (let i = 0; i < workstationCount; i += 1) {
     const x = pxToWorldX(80 + 25 + (i % 2) * 195 + 61);
     const z = pxToWorldZ(90 + 72 + Math.floor(i / 2) * 105 + 26);
     box(scene, x, 0.82, z, 2.25, 0.12, 1.05, materials.wood);
@@ -268,7 +269,7 @@ export default function VirtualOfficeWebGLScene({
     scene.add(keyLight);
     scene.add(keyLight.target);
 
-    const materials = buildEnvironment(scene);
+    const materials = buildEnvironment(scene, latestRef.current.desks);
     const shared = {
       bodyGeometry: new THREE.CapsuleGeometry(0.22, 0.48, 4, 8),
       headGeometry: new THREE.SphereGeometry(0.19, 12, 10),
