@@ -26,7 +26,7 @@ function Staff({a,selected,moving,select,down}:{a:VirtualOfficeAgent;selected:bo
 function Desk({x,y,label,occupied}:{x:number;y:number;label:string;occupied:boolean}){
  return <div className={s.desk} style={{left:x,top:y}}><div className={s.surface}><div className={s.screen}><i/><i/><i/></div><i className={s.keyboard}/><i className={s.lamp}/></div><div className={s.deskFace}/><div className={s.feet}><i/><i/><i/><i/></div><div className={[s.chair,occupied?s.occupied:''].join('')}/><small>{label}</small></div>
 }
-export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];movements?:OfficeMovementVisual[];onMoveAgent?:(id:string,zone:string)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
+export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenChat}:{agents:VirtualOfficeAgent[];desks:VirtualOfficeDesk[];movements?:OfficeMovementVisual[];onMoveAgent?:(id:string,zone:Z)=>Promise<void>|void;onOpenChat?:(id:string)=>void}){
  const [selectedId,setSelectedId]=useState<string|null>(agents[0]?.id||null),[filter,setFilter]=useState('all'),[manual,setManual]=useState(false),[zoom,setZoom]=useState(.82),[dragId,setDragId]=useState<string|null>(null),[busy,setBusy]=useState<string|null>(null),[error,setError]=useState<string|null>(null),[frameTime,setFrameTime]=useState(()=>Date.now()),[webglReady,setWebglReady]=useState(false),[webglFailed,setWebglFailed]=useState(false);
  const {openChat}=useChatDock(),selected=agents.find(a=>a.id===selectedId)||agents[0]||null;
  const hasActiveMovement=movements.some(m=>m.status==='queued'||m.status==='moving');
