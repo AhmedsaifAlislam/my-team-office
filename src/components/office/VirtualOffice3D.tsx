@@ -41,6 +41,12 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  },[hasActiveMovement,webglReady,webglFailed]);
  const visible=useMemo(()=>agents.filter(a=>filter==='all'||a.zone===filter||movements.some(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving')&&m.targetZone===filter)),[agents,filter,movements]);
  const active=agents.filter(a=>!['offline','idle'].includes(a.status.toLowerCase())).length;
+ const movingCount=movements.filter(m=>m.status==='queued'||m.status==='moving').length;
+ const zoneStats=zones.map(zone=>({...zone,occupied:agents.filter(agent=>agent.zone===zone.id).length,incoming:movements.filter(m=>(m.status==='queued'||m.status==='moving')&&m.targetZone===zone.id).length}));
+ const recentMovements=[...movements].filter(m=>['queued','moving','arrived','cancelled','failed'].includes(m.status)).sort((a,b)=>Date.parse(b.arrivedAt||b.startedAt||'')-Date.parse(a.arrivedAt||a.startedAt||'')).slice(0,5);
+ const agentName=(id:string)=>agents.find(agent=>agent.id===id)?.name||'وكيل غير متاح';
+ const movementStatus=(status:string)=>({queued:'في قائمة الانتظار',moving:'يتحرك الآن',arrived:'وصل',cancelled:'أُلغيت الحركة',failed:'تعذرت الحركة'}[status]||status);
+ const movementTime=(value:string|null)=>value?new Date(value).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'بانتظار البدء';
  const offset=(i:number)=>({x:((i%3)-1)*18,y:((Math.floor(i/3)%3)-1)*12});
  const toScene=(point:{x:number;y:number},i:number)=>{const o=offset(i);return{x:20+point.x*1.04+o.x,y:20+point.y*.69+o.y}};
  const pos=(a:VirtualOfficeAgent,i:number)=>toScene(isOfficeZone(a.zone)?getZoneAnchor(a.zone):getZoneAnchor('desk'),i);
@@ -66,5 +72,23 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  <div className={s.rosterTitle}>الموظفون <b>{agents.length}</b></div><div className={s.roster}>{agents.map(a=><button key={a.id} className={[s.rosterItem,selected?.id===a.id?s.rosterSelected:''].join(' ')} onClick={()=>setSelectedId(a.id)}><i style={{'--accent':colors[a.roleCode]||a.color} as React.CSSProperties}>{a.name.slice(0,1)}</i><span><b>{a.name}</b><small>{zn[a.zone]||a.zone} · {st[a.status.toLowerCase()]||a.status}</small></span><em/></button>)}</div>
  {selected&&<div className={s.profile}><div className={s.profileHead}><div><small>EMPLOYEE PROFILE</small><b>{selected.name}</b></div><span>{selected.roleCode}</span></div><p>{selected.roleTitle}</p><div><span>الموقع</span><b>{zn[selected.zone]||selected.zone}</b></div><div><span>الحالة</span><b>{st[selected.status.toLowerCase()]||selected.status}</b></div><div><span>النموذج</span><b>{selected.modelId}</b></div><div className={s.profileActions}><Link href={'/agent/'+selected.id}>ملف الموظف</Link><button onClick={()=>onOpenChat?onOpenChat(selected.id):openChat(selected.id)}>مراسلة</button></div>
  {manual&&<div className={s.moveControls}><small>نقل إلى</small>{zones.map(z=><button key={z.id} disabled={busy===selected.id||selected.zone===z.id} onClick={()=>void move(selected.id,z.id)}>{z.label}</button>)}</div>}</div>}{error&&<p className={s.error} role="alert">{error}</p>}</aside></div>
+ <div className={s.operations}>
+  <section className={s.utilization} aria-labelledby="office-utilization-title">
+   <div className={s.sectionHeading}><div><small>SPACE INTELLIGENCE</small><h2 id="office-utilization-title">إشغال مساحات المكتب</h2><p>الأعداد حسب الموقع الحالي المسجل لكل وكيل؛ الوجهات القادمة معروضة بصورة منفصلة.</p></div><span>{agents.length} وكيل مسجل</span></div>
+   <div className={s.zoneCards}>{zoneStats.map(zone=><article key={zone.id} className={s.zoneCard}>
+    <div className={s.zoneCardTop}><span className={s.zoneIcon}>{zone.id==='desk'?'⌘':zone.id==='boardroom'?'◫':zone.id==='cafeteria'?'☕':'☾'}</span><span className={s.zoneEnglish}>{zone.en}</span></div>
+    <b className={s.zoneCount}>{zone.occupied.toString().padStart(2,'0')}</b><strong>{zone.label}</strong>
+    <div className={s.zoneFoot}><span>موجودون حاليًا</span>{zone.incoming>0&&<em>+{zone.incoming} في الطريق</em>}</div>
+   </article>)}</div>
+  </section>
+  <section className={s.activity} aria-labelledby="office-activity-title">
+   <div className={s.sectionHeading}><div><small>LIVE MOVEMENT LOG</small><h2 id="office-activity-title">حركة الفريق</h2><p>آخر أوامر الحركة المسجلة في نظام المكتب.</p></div><span>{movingCount} حركة نشطة</span></div>
+   {recentMovements.length===0?<div className={s.emptyActivity}>لا توجد حركات مسجلة حتى الآن.</div>:<div className={s.activityList}>{recentMovements.map(m=><article key={m.id} className={s.activityItem}>
+    <i className={[s.activityDot,m.status==='failed'?s.activityFailed:m.status==='arrived'?s.activityArrived:''].join(' ')}/>
+    <div><b>{agentName(m.agentId)}</b><p>{zn[m.sourceZone]||m.sourceZone} <span>←</span> {zn[m.targetZone]||m.targetZone}</p></div>
+    <div className={s.activityMeta}><strong>{movementStatus(m.status)}</strong><small>{movementTime(m.arrivedAt||m.startedAt)}</small></div>
+   </article>)}</div>}
+  </section>
+ </div>
  <footer className={s.footer}><span>{webglReady?'WEBGL 3D':webglFailed?'CSS FALLBACK':'3D SCENE'}</span><span>الحالة مستمدة من بيانات الفريق الحالية</span><span>MY TEAM OFFICE</span></footer></section>;
 }
