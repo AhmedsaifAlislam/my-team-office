@@ -465,7 +465,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
         const hit = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(floorPlane, hit)) {
           const target = officeWorldPointToZone(hit.x, hit.z);
-          if (target) Promise.resolve(latestRef.current.onMoveAgent?.(dragAgentId, target)).catch(() => {});
+          if (target && isOfficeZone(target)) Promise.resolve(latestRef.current.onMoveAgent?.(dragAgentId, target)).catch(() => {});
         }
         dragAgentId = null;
         controls.enabled = wasControlsEnabled;
