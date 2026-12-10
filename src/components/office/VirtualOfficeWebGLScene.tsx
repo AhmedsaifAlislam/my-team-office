@@ -474,6 +474,12 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       pointerStart = null;
       syncFromProps();
     }
+    function onPointerCancel() {
+      if (dragAgentId) controls.enabled = wasControlsEnabled;
+      dragAgentId = null;
+      pointerStart = null;
+      syncFromProps();
+    }
     function onContextLost(event: Event) {
       event.preventDefault();
       if (frame) window.cancelAnimationFrame(frame);
@@ -482,6 +488,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
     }
     canvas.addEventListener('pointerdown', onPointerDown, true);
     canvas.addEventListener('pointerup', onPointerUp);
+    canvas.addEventListener('pointercancel', onPointerCancel);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
 
     runtimeRef.current = { syncFromProps, setZoom(value) { const direction = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(controls.target).addScaledVector(direction, 23.5 / Math.max(0.4, value)); controls.update(); renderOnce(); } };
@@ -500,6 +507,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('pointerdown', onPointerDown, true);
       canvas.removeEventListener('pointerup', onPointerUp);
+      canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
       controls?.removeEventListener('change', renderOnce);
       controls?.dispose();
