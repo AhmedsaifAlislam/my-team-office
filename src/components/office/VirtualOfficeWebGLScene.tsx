@@ -208,6 +208,30 @@ function createAgent(agent, shared) {
   head.position.y = 1.43;
   head.castShadow = true;
   group.add(head);
+
+  // Stylized but readable character details: hair, face, collar, ID badge and shoes.
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.195, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.48), shared.dark);
+  hair.position.set(0, 1.52, -0.025);
+  group.add(hair);
+  const eyeMaterial = new THREE.MeshBasicMaterial({ color: 0x263746 });
+  for (const side of [-1, 1]) {
+    const eye = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 6), eyeMaterial);
+    eye.position.set(side * 0.065, 1.445, 0.17);
+    group.add(eye);
+  }
+  const collar = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.13, 4), shared.skin);
+  collar.position.set(0, 1.16, 0.015);
+  collar.rotation.y = Math.PI / 4;
+  group.add(collar);
+  const badge = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.095, 0.025), shared.selectionMaterial);
+  badge.position.set(0.105, 0.98, 0.205);
+  group.add(badge);
+  const shoeMaterial = new THREE.MeshStandardMaterial({ color: 0x172635, roughness: 0.86 });
+  for (const side of [-1, 1]) {
+    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.09, 0.24), shoeMaterial);
+    shoe.position.set(side * 0.13, 0.12, 0.055);
+    group.add(shoe);
+  }
   const leftArm = new THREE.Mesh(shared.armGeometry, uniform);
   leftArm.position.set(-0.29, 0.88, 0);
   leftArm.rotation.z = -0.2;
