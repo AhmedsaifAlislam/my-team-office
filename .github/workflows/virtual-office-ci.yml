@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - feature/virtual-office-rebuild-20261208
+      - feature/office-webgl-type-safety-on-motion-20261210
   pull_request:
     branches:
       - fix/header-sidebar-scroll-20261207
