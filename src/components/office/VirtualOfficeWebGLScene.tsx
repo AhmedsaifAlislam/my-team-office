@@ -495,10 +495,22 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       frame = 0;
       latestRef.current.onFallback?.(new Error('WebGL context lost'));
     }
+    function onContextRestored() {
+      if (disposed) return;
+      // Three.js rebuilds its internal WebGL state after the browser restores
+      // the context. Re-sync the latest domain snapshot before returning to 3D.
+      syncFromProps();
+      latestRef.current.onReady?.();
+      if (hasAnimatingMovement(Date.now()) && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        if (frame) window.cancelAnimationFrame(frame);
+        frame = window.requestAnimationFrame(animate);
+      }
+    }
     canvas.addEventListener('pointerdown', onPointerDown, true);
     canvas.addEventListener('pointerup', onPointerUp);
     canvas.addEventListener('pointercancel', onPointerCancel);
     canvas.addEventListener('webglcontextlost', onContextLost, false);
+    canvas.addEventListener('webglcontextrestored', onContextRestored, false);
 
     runtimeRef.current = { syncFromProps, setZoom(value) { const direction = camera.position.clone().sub(controls.target).normalize(); camera.position.copy(controls.target).addScaledVector(direction, 23.5 / Math.max(0.4, value)); controls.update(); renderOnce(); } };
     updateAgents(Date.now());
@@ -518,6 +530,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       canvas.removeEventListener('pointerup', onPointerUp);
       canvas.removeEventListener('pointercancel', onPointerCancel);
       canvas.removeEventListener('webglcontextlost', onContextLost, false);
+      canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       controls?.removeEventListener('change', renderOnce);
       controls?.dispose();
       for (const group of agentGroups.values()) {
