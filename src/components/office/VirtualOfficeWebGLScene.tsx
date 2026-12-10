@@ -525,7 +525,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
         group.userData.parts.label.material.map?.dispose();
         group.userData.parts.label.material.dispose();
       }
-      scene.traverse((object) => {
+      scene.traverse((object: any) => {
         if (object.geometry && object.geometry !== shared.bodyGeometry && object.geometry !== shared.headGeometry &&
           object.geometry !== shared.armGeometry && object.geometry !== shared.legGeometry &&
           object.geometry !== shared.selectionGeometry) object.geometry.dispose();
