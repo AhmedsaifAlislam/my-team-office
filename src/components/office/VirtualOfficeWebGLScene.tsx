@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useRef } from 'react';
-import type { OfficeMovementVisual, OfficeScenePoint } from '@/lib/office/movement-visualization';
+import type { OfficeMovementVisual } from '@/lib/office/movement-visualization';
+import type { OfficeWorldPoint } from '@/lib/office/scene-coordinates';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
@@ -17,10 +18,8 @@ type SceneProps = {
   onReady?: () => void; onFallback?: (error: Error) => void;
 };
 type SharedAgentAssets = {
-  bodyGeometry: THREE.CapsuleGeometry; headGeometry: THREE.SphereGeometry;
-  armGeometry: THREE.CapsuleGeometry; legGeometry: THREE.CapsuleGeometry;
-  selectionGeometry: THREE.TorusGeometry; selectionMaterial: THREE.MeshBasicMaterial;
-  skin: THREE.MeshStandardMaterial; dark: THREE.MeshStandardMaterial;
+  bodyGeometry: any; headGeometry: any; armGeometry: any; legGeometry: any;
+  selectionGeometry: any; selectionMaterial: any; skin: any; dark: any;
 };
 type RuntimeApi = { syncFromProps: () => void; setZoom: (value: number) => void };
 type PointerStart = { x: number; y: number; id: string | null };
@@ -38,7 +37,7 @@ const ROLE_COLORS: Record<string, number> = {
 
 function pxToWorldX(px: number) { return (px - 550) / 50; }
 function pxToWorldZ(px: number) { return (px - 365) / 50; }
-function normalizedForAgent(agent: SceneAgent, index: number, movements: OfficeMovementVisual[], now: number): OfficeScenePoint {
+function normalizedForAgent(agent: SceneAgent, index: number, movements: OfficeMovementVisual[], now: number): OfficeWorldPoint {
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
   const point = movement
@@ -46,7 +45,7 @@ function normalizedForAgent(agent: SceneAgent, index: number, movements: OfficeM
     : getZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk');
   return officePointToWorld(point, index);
 }
-function box(parent: THREE.Object3D, x: number, y: number, z: number, width: number, height: number, depth: number, material: THREE.Material, castShadow = true): THREE.Mesh {
+function box(parent: any, x: number, y: number, z: number, width: number, height: number, depth: number, material: any, castShadow = true): any {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
   mesh.position.set(x, y, z);
   mesh.castShadow = castShadow;
@@ -54,7 +53,7 @@ function box(parent: THREE.Object3D, x: number, y: number, z: number, width: num
   parent.add(mesh);
   return mesh;
 }
-function makeTextSprite(text: string): THREE.Sprite {
+function makeTextSprite(text: string): any {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 128;
@@ -76,7 +75,7 @@ function makeTextSprite(text: string): THREE.Sprite {
   sprite.position.y = 1.95;
   return sprite;
 }
-function addPlant(scene: THREE.Scene, x: number, z: number, materials: ReturnType<typeof buildEnvironment>) {
+function addPlant(scene: any, x: number, z: number, materials: ReturnType<typeof buildEnvironment>) {
   const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.2, 0.28, 8), materials.wood);
   pot.position.set(x, 0.14, z);
   pot.castShadow = true;
@@ -89,7 +88,7 @@ function addPlant(scene: THREE.Scene, x: number, z: number, materials: ReturnTyp
     scene.add(leaf);
   }
 }
-function buildEnvironment(scene: THREE.Scene, desks: SceneDesk[] = []) {
+function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
   const materials = {
     floor: new THREE.MeshStandardMaterial({ color: 0x1a2d40, roughness: 0.92 }),
     wall: new THREE.MeshStandardMaterial({ color: 0x52728c, roughness: 0.78 }),
@@ -211,7 +210,7 @@ function buildEnvironment(scene: THREE.Scene, desks: SceneDesk[] = []) {
   return materials;
 }
 
-function createAgent(agent: SceneAgent, shared: SharedAgentAssets): THREE.Group {
+function createAgent(agent: SceneAgent, shared: SharedAgentAssets): any {
   const group = new THREE.Group();
   group.userData.agentId = agent.id;
   const roleColor = ROLE_COLORS[agent.roleCode] ?? new THREE.Color(agent.color || '#65bce5').getHex();
@@ -272,7 +271,7 @@ function createAgent(agent: SceneAgent, shared: SharedAgentAssets): THREE.Group 
   const label = makeTextSprite(agent.name);
   group.add(label);
   group.userData.parts = { leftLeg, rightLeg, ring, uniform, label };
-  group.traverse((item) => { const mesh = item as THREE.Mesh; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; } });
+  group.traverse((item: any) => { const mesh = item as any; if (mesh.isMesh) { mesh.castShadow = true; mesh.receiveShadow = true; } });
   return group;
 }
 
@@ -285,10 +284,11 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
   latestRef.current = { agents, desks, movements, selectedAgentId, manual, filter, zoom, onSelectAgent, onMoveAgent, onReady, onFallback };
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return undefined;
-    let renderer: THREE.WebGLRenderer;
-    let controls: OrbitControls;
+    const canvasElement = canvasRef.current;
+    if (!canvasElement) return undefined;
+    const canvas: HTMLCanvasElement = canvasElement;
+    let renderer: any;
+    let controls: any;
     let observer: ResizeObserver | null = null;
     let frame = 0;
     let disposed = false;
@@ -410,14 +410,14 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
         }
       }
     }
-    function hasAnimatingMovement(now) {
+    function hasAnimatingMovement(now: number) {
       return latestRef.current.movements.some((movement) => {
         if (movement.status !== 'moving' || !movement.startedAt) return false;
         const start = Date.parse(movement.startedAt);
         return Number.isFinite(start) && now < start + Math.max(1, movement.durationMs);
       });
     }
-    function animate(now) {
+    function animate(now: number) {
       if (disposed) return;
       updateAgents(now);
       renderer.render(scene, camera);
@@ -516,16 +516,16 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
         group.userData.parts.label.material.map?.dispose();
         group.userData.parts.label.material.dispose();
       }
-      scene.traverse((object) => {
-        const mesh = object as THREE.Mesh;
+      scene.traverse((object: any) => {
+        const mesh = object as any;
         if (!mesh.isMesh) return;
         if (mesh.geometry && mesh.geometry !== shared.bodyGeometry && mesh.geometry !== shared.headGeometry &&
           mesh.geometry !== shared.armGeometry && mesh.geometry !== shared.legGeometry &&
           mesh.geometry !== shared.selectionGeometry) mesh.geometry.dispose();
         const materialsToDispose = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
-        materialsToDispose.forEach((material) => {
+        materialsToDispose.forEach((material: any) => {
           if (material !== shared.selectionMaterial && material !== shared.skin && material !== shared.dark) {
-            const mapped = material as THREE.Material & { map?: THREE.Texture | null };
+            const mapped = material as any;
             mapped.map?.dispose();
             material.dispose();
           }
