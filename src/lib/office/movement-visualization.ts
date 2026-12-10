@@ -87,6 +87,26 @@ export function interpolateOfficeMovement(
   return { ...points[points.length - 1], progress: 1, complete: true };
 }
 
+/** Direction of travel along the persisted route at the requested time. */
+export function officeMovementDirection(
+  movement: OfficeMovementVisual,
+  nowMs: number,
+): OfficeScenePoint {
+  const current = officeMovementPosition(movement, nowMs);
+  const sampleWindow = Math.max(16, Math.min(120, movement.durationMs * 0.02));
+  const next = officeMovementPosition(movement, nowMs + sampleWindow);
+  let dx = next.x - current.x;
+  let dy = next.y - current.y;
+
+  if (Math.hypot(dx, dy) < 0.000001) {
+    dx = movement.destinationX - current.x;
+    dy = movement.destinationY - current.y;
+  }
+
+  const length = Math.hypot(dx, dy);
+  return length > 0.000001 ? { x: dx / length, y: dy / length } : { x: 0, y: 0 };
+}
+
 export function officeMovementPosition(
   movement: OfficeMovementVisual,
   nowMs: number,
