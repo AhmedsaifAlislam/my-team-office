@@ -1,4 +1,4 @@
-name: Deploy Virtual Office Preview to GitHub Pages
+name: Deploy PR42 Virtual Office Preview
 on:
   push:
     branches:
@@ -21,13 +21,13 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
+      - name: Checkout reference-aligned preview
         uses: actions/checkout@v4
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
         with:
           enablement: true
-      - name: Prepare static preview
+      - name: Prepare reference-aligned preview
         run: |
           mkdir -p _site
           cp -R preview/virtual-office/. _site/
@@ -36,6 +36,6 @@ jobs:
         uses: actions/upload-pages-artifact@v3
         with:
           path: _site
-      - name: Deploy to GitHub Pages
+      - name: Deploy preview
         id: deployment
         uses: actions/deploy-pages@v4
