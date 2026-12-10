@@ -7,6 +7,7 @@ on:
     branches:
       - fix/header-sidebar-scroll-20261207
       - feature/office-reference-redesign-20261210
+      - feature/office-agent-motion-polish-final-20261210
     paths:
       - "src/app/page.tsx"
       - "src/app/api/office/**"
