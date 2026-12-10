@@ -99,8 +99,16 @@ export function officeMovementDirection(
   let dy = next.y - current.y;
 
   if (Math.hypot(dx, dy) < 0.000001) {
-    dx = movement.destinationX - current.x;
-    dy = movement.destinationY - current.y;
+    const origin = { x: movement.originX, y: movement.originY };
+    const destination = { x: movement.destinationX, y: movement.destinationY };
+    const route = parseOfficeWaypoints(movement.waypointsJson, origin, destination);
+    const nextWaypoint = route.find((point) =>
+      Math.hypot(point.x - current.x, point.y - current.y) > 0.000001
+    );
+    if (nextWaypoint) {
+      dx = nextWaypoint.x - current.x;
+      dy = nextWaypoint.y - current.y;
+    }
   }
 
   const length = Math.hypot(dx, dy);
