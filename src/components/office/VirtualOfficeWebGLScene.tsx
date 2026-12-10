@@ -80,6 +80,8 @@ function buildEnvironment(scene, desks = []) {
     metal: new THREE.MeshStandardMaterial({ color: 0x536779, metalness: 0.42, roughness: 0.5 }),
     screen: new THREE.MeshStandardMaterial({ color: 0x142431, emissive: 0x1c6070, emissiveIntensity: 0.5, roughness: 0.35 }),
     seat: new THREE.MeshStandardMaterial({ color: 0x34566a, roughness: 0.82 }),
+    glass: new THREE.MeshPhysicalMaterial({ color: 0x8bd9e4, roughness: 0.18, metalness: 0.12, transparent: true, opacity: 0.2, transmission: 0.12 }),
+    accent: new THREE.MeshStandardMaterial({ color: 0x4ac9a7, emissive: 0x1c806d, emissiveIntensity: 0.65, roughness: 0.38 }),
     leaf: new THREE.MeshStandardMaterial({ color: 0x4f9d70, roughness: 0.8 }),
     zone: ZONES.map((zone) => new THREE.MeshStandardMaterial({ color: zone.color, roughness: 0.9 })),
   };
@@ -119,6 +121,27 @@ function buildEnvironment(scene, desks = []) {
     label.position.set(x, 1.02, z - depth / 2 + 0.45);
     label.scale.set(1.5, 0.34, 1);
     scene.add(label);
+  });
+
+  // Architectural glass dividers and illuminated zone thresholds.
+  ZONES.forEach((zone) => {
+    const x = pxToWorldX(zone.x + zone.w / 2);
+    const z = pxToWorldZ(zone.y + zone.h / 2);
+    const width = zone.w / 50;
+    const depth = zone.h / 50;
+    const dividerX = x + width / 2 - 0.04;
+    box(scene, dividerX, 0.78, z - depth * 0.08, 0.055, 1.45, depth * 0.72, materials.glass, false);
+    box(scene, dividerX, 1.53, z - depth * 0.08, 0.11, 0.055, depth * 0.72, materials.accent, false);
+    const threshold = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.025, 0.055), materials.accent);
+    threshold.position.set(x - width * 0.08, 0.075, z + depth / 2 - 0.06);
+    threshold.material = materials.accent;
+    scene.add(threshold);
+    for (const side of [-1, 1]) {
+      const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.75, 8), materials.metal);
+      post.position.set(x + side * (width / 2 - 0.04), 0.88, z - depth / 2 + 0.08);
+      post.castShadow = true;
+      scene.add(post);
+    }
   });
 
   // Eight reusable workstations.
