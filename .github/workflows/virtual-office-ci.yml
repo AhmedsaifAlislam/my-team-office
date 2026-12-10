@@ -3,9 +3,11 @@ on:
   push:
     branches:
       - feature/virtual-office-rebuild-20261208
+      - feature/office-webgl-type-safety-20261210
   pull_request:
     branches:
       - fix/header-sidebar-scroll-20261207
+      - feature/office-reference-redesign-20261210
     paths:
       - "src/app/page.tsx"
       - "src/app/api/office/**"
