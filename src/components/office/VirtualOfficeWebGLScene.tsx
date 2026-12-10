@@ -5,7 +5,7 @@ import { useEffect, useRef } from 'react';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
-import { officeMovementPosition } from '@/lib/office/movement-visualization';
+import { officeMovementDirection, officeMovementPosition } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 
 const WORLD_WIDTH = 22;
@@ -253,7 +253,7 @@ function createAgent(agent, shared) {
   group.add(ring);
   const label = makeTextSprite(agent.name);
   group.add(label);
-  group.userData.parts = { leftLeg, rightLeg, ring, uniform, label };
+  group.userData.parts = { leftLeg, rightLeg, leftArm, rightArm, ring, uniform, label };
   group.traverse((item) => { if (item.isMesh) { item.castShadow = true; item.receiveShadow = true; } });
   return group;
 }
@@ -375,12 +375,23 @@ export default function VirtualOfficeWebGLScene({
         const started = movement?.startedAt ? Date.parse(movement.startedAt) : Number.NaN;
         const movingNow = movement && Number.isFinite(started) && now < started + Math.max(1, movement.durationMs);
         if (movingNow && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+          const direction = officeMovementDirection(movement, now);
+          // Convert normalized route direction to the scene's non-uniform X/Z scale.
+          const worldX = direction.x * 1.04;
+          const worldZ = direction.y * 0.69;
+          if (Math.hypot(worldX, worldZ) > 0.0001) {
+            group.rotation.y = Math.atan2(worldX, worldZ);
+          }
           const gait = Math.sin(now * 0.014) * 0.62;
           group.userData.parts.leftLeg.rotation.x = gait;
           group.userData.parts.rightLeg.rotation.x = -gait;
+          group.userData.parts.leftArm.rotation.x = -gait * 0.42;
+          group.userData.parts.rightArm.rotation.x = gait * 0.42;
         } else {
           group.userData.parts.leftLeg.rotation.x = 0;
           group.userData.parts.rightLeg.rotation.x = 0;
+          group.userData.parts.leftArm.rotation.x = 0;
+          group.userData.parts.rightArm.rotation.x = 0;
         }
       });
       for (const [id, group] of agentGroups) {
