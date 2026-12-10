@@ -9,12 +9,13 @@ import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementPosition } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 
+type OfficeZone = 'desk' | 'boardroom' | 'cafeteria' | 'lazy_room';
 type SceneAgent = { id: string; name: string; roleCode: string; color: string; zone: string };
 type SceneDesk = { id: string; label: string; agentId: string; x: number; y: number; isOccupied: boolean };
 type SceneProps = {
   agents: SceneAgent[]; desks: SceneDesk[]; movements: OfficeMovementVisual[];
   selectedAgentId: string | null; manual: boolean; filter?: string; zoom: number;
-  onSelectAgent?: (id: string) => void; onMoveAgent?: (id: string, zone: string) => Promise<void> | void;
+  onSelectAgent?: (id: string) => void; onMoveAgent?: (id: string, zone: OfficeZone) => Promise<void> | void;
   onReady?: () => void; onFallback?: (error: Error) => void;
 };
 type SharedAgentAssets = {
@@ -373,7 +374,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
     function renderOnce() {
       if (!disposed) renderer.render(scene, camera);
     }
-    function updateAgents(now) {
+    function updateAgents(now: number) {
       const current = latestRef.current;
       const active = current.movements.filter((item) => item.status === 'queued' || item.status === 'moving');
       current.agents.forEach((agent, index) => {
