@@ -100,6 +100,34 @@ async function run() {
     assert.equal((await POST(malformed as any)).status, 400);
     assert.equal((await POST(request([]) as any)).status, 400);
 
+    // Concurrent commands for one agent must preserve the one-active-movement invariant.
+    // Distinct idempotency keys deliberately race; exactly one request may create a movement.
+    const concurrentKeys = Array.from({ length: 8 }, (_, index) => `ci-race-${suffix}-${index}`);
+    const concurrentResponses = await Promise.all(concurrentKeys.map((idempotencyKey) =>
+      POST(request({ agentId, targetZone: 'boardroom', idempotencyKey }) as any)
+    ));
+    const concurrentStatuses = concurrentResponses.map((response) => response.status);
+    assert.equal(concurrentStatuses.filter((status) => status === 201).length, 1,
+      `expected exactly one concurrent movement creator, received: ${concurrentStatuses.join(',')}`);
+    assert.equal(concurrentStatuses.filter((status) => status === 409).length, concurrentKeys.length - 1,
+      `expected all competing movement commands to conflict, received: ${concurrentStatuses.join(',')}`);
+    const concurrentBodies = await Promise.all(concurrentResponses.map((response) => response.json() as Promise<any>));
+    const concurrentWinnerIndex = concurrentStatuses.indexOf(201);
+    const concurrentMovementId = concurrentBodies[concurrentWinnerIndex].movement.id;
+    assert.ok(concurrentMovementId);
+    assert.ok(concurrentBodies.every((body, index) => index === concurrentWinnerIndex || body.code === 'MOVEMENT_CONFLICT' || body.activeMovementId),
+      'all losing concurrent requests must report an active-movement conflict');
+
+    // Remove the winning race movement so the sequential lifecycle assertions below start cleanly.
+    const concurrentCancel = await DELETE(
+      new Request(`http://localhost/api/office/movements/${concurrentMovementId}`, { method: 'DELETE', headers: authHeaders }) as any,
+      { params: Promise.resolve({ id: concurrentMovementId }) },
+    );
+    assert.equal(concurrentCancel.status, 200);
+    const [concurrentCancelled] = await db.select().from(officeMovementsV2)
+      .where((await import('drizzle-orm')).eq(officeMovementsV2.id, concurrentMovementId));
+    assert.equal(concurrentCancelled.status, 'cancelled');
+
     // Creation, replay, conflicting key reuse, and one-active-move invariant.
     const createdResponse = await POST(request({ agentId, targetZone: 'boardroom', idempotencyKey: firstKey }) as any);
     assert.equal(createdResponse.status, 201);
