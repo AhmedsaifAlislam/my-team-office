@@ -48,7 +48,7 @@ export async function GET(req: Request) {
   }
 }
 
-export async function POST(req: Request) {
+async function handleMovementPost(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_MANAGE_AGENTS);
   if (!auth.authorized) return auth.response!;
   if (!(await hasSessionCapability(auth.session!, 'agents.manage', 'agents/movements'))) {
@@ -82,7 +82,7 @@ export async function POST(req: Request) {
   const correlationId = generateId('corr');
 
   try {
-    const outcome = await withMovementWriteLock(() => db.transaction(async (tx) => {
+    const outcome = await db.transaction(async (tx) => {
       const [replayed] = await tx.select().from(officeMovementsV2)
         .where(eq(officeMovementsV2.idempotencyKey, idempotencyKey)).limit(1);
       if (replayed) {
@@ -149,7 +149,7 @@ export async function POST(req: Request) {
         createdAt: nowIso,
       });
       return { movement: created, replayed: false as const };
-    }));
+    });
 
     if ('error' in outcome) {
       return NextResponse.json(outcome, { status: outcome.status });
@@ -172,4 +172,10 @@ export async function POST(req: Request) {
     console.error('Office movement command failed:', error);
     return NextResponse.json({ error: 'تعذر إنشاء أمر الحركة' }, { status: 500 });
   }
+}
+
+
+/** Serialize the full command path, including fresh permission/capability reads. */
+export async function POST(req: Request) {
+  return withMovementWriteLock(() => handleMovementPost(req));
 }
