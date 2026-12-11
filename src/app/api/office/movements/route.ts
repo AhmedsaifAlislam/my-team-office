@@ -9,6 +9,26 @@ import { isOfficeZone, planOfficeMovement, type OfficeZone } from '@/lib/office/
 
 export const dynamic = 'force-dynamic';
 
+/**
+ * Serialize movement command transactions within this Node.js process.
+ * SQLite remains the cross-process authority through the unique active-agent
+ * and idempotency indexes; this queue prevents same-process connection-level
+ * SQLITE_BUSY failures when several HTTP requests arrive together.
+ */
+let movementWriteTail: Promise<void> = Promise.resolve();
+
+async function withMovementWriteLock<T>(operation: () => Promise<T>): Promise<T> {
+  const previous = movementWriteTail;
+  let release!: () => void;
+  movementWriteTail = new Promise<void>((resolve) => { release = resolve; });
+  await previous;
+  try {
+    return await operation();
+  } finally {
+    release();
+  }
+}
+
 export async function GET(req: Request) {
   const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
@@ -62,7 +82,7 @@ export async function POST(req: Request) {
   const correlationId = generateId('corr');
 
   try {
-    const outcome = await db.transaction(async (tx) => {
+    const outcome = await withMovementWriteLock(() => db.transaction(async (tx) => {
       const [replayed] = await tx.select().from(officeMovementsV2)
         .where(eq(officeMovementsV2.idempotencyKey, idempotencyKey)).limit(1);
       if (replayed) {
@@ -129,7 +149,7 @@ export async function POST(req: Request) {
         createdAt: nowIso,
       });
       return { movement: created, replayed: false as const };
-    });
+    }));
 
     if ('error' in outcome) {
       return NextResponse.json(outcome, { status: outcome.status });
