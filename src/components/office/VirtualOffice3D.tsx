@@ -48,7 +48,6 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  const agentName=(id:string)=>agents.find(agent=>agent.id===id)?.name||'وكيل غير متاح';
  const movementStatus=(status:string)=>(({queued:'في قائمة الانتظار',moving:'يتحرك الآن',arrived:'وصل',cancelled:'أُلغيت الحركة',failed:'تعذرت الحركة'} as Record<string,string>)[status]||status);
  const movementTime=(value:string|null)=>value?new Date(value).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'بانتظار البدء';
- const offset=(i:number)=>({x:((i%3)-1)*18,y:((Math.floor(i/3)%3)-1)*12});
  const toScene=(point:{x:number;y:number})=>({x:20+point.x*1.04,y:20+point.y*.69});
  const pos=(a:VirtualOfficeAgent,i:number)=>{if(a.zone==='desk'){const deskIndex=desks.findIndex(d=>d.agentId===a.id),layout=getWorkstationLayout(deskIndex);if(layout)return toScene(layout.seatPoint)}return toScene(getAgentZoneAnchor(isOfficeZone(a.zone)?a.zone:'desk',i))};
  const move=async(id:string,z:Z)=>{if(!onMoveAgent)return;setBusy(id);setError(null);try{await onMoveAgent(id,z)}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف')}finally{setBusy(null);setDragId(null)}};
@@ -59,7 +58,7 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  <div className={s.layout}><div className={s.viewport} onPointerUp={drop} onWheel={e=>{e.preventDefault();setZoom(v=>Math.max(.55,Math.min(1.2,v+(e.deltaY<0?.06:-.06))))}}>
  <VirtualOfficeWebGLScene agents={agents} desks={desks} movements={movements} selectedAgentId={selected?.id||null} manual={manual} filter={filter} zoom={zoom} onSelectAgent={setSelectedId} onMoveAgent={move} onReady={()=>{setWebglReady(true);setWebglFailed(false);setError(null)}} onFallback={(cause)=>{setWebglFailed(true);setWebglReady(false);setError('تعذر تشغيل مشهد WebGL: '+cause.message)}}/>
  {(!webglReady||webglFailed)&&<div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
- {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><i className={s.sideWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
+ {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
  {z.id==='desk'&&desks.slice(0,8).map((d,i)=>{const layout=getWorkstationLayout(i);return layout?<Desk key={d.id} x={layout.deskPixelX-z.x-63.5} y={layout.deskPixelY+34-z.y-70.5} label={d.label} occupied={d.isOccupied}/>:null})}
  {z.id==='boardroom'&&<div className={s.meeting}><i/><i/><i/><i/><i/><i/></div>}
  {z.id==='cafeteria'&&<><div className={s.counter}><i/><i/><i/></div><div className={s.cafeTable}/></>}
