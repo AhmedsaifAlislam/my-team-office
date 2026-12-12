@@ -21,14 +21,14 @@ function fromScenePixels(id: string, left: number, top: number, width: number, h
 /** Inflated collision volumes mirrored from the current Three.js environment. */
 export const OFFICE_COLLISION_OBSTACLES: OfficeObstacle[] = [
   ...Array.from({ length: 8 }, (_, index) => {
-    const x = 80 + 25 + (index % 2) * 195 + 61;
-    const y = 90 + 45 + Math.floor(index / 2) * 58 + 26;
-    return fromScenePixels(`workstation-${index + 1}`, x - 57, y - 27, 114, 54);
+    const x = index % 2 === 0 ? 190 : 420;
+    const y = 112 + Math.floor(index / 2) * 78;
+    return fromScenePixels(`workstation-${index + 1}`, x - 46, y - 15, 92, 30);
   }),
   ...Array.from({ length: 8 }, (_, index) => {
-    const x = 80 + 25 + (index % 2) * 195 + 61;
-    const y = 90 + 45 + Math.floor(index / 2) * 58 + 26;
-    return fromScenePixels(`workstation-chair-${index + 1}`, x - 22, y + 30, 44, 60);
+    const x = index % 2 === 0 ? 190 : 420;
+    const y = 112 + Math.floor(index / 2) * 78;
+    return fromScenePixels(`workstation-chair-${index + 1}`, x - 20, y + 18, 40, 27);
   }),
   fromScenePixels('boardroom-table', 780 - 88, 185 - 88, 176, 176),
   ...Array.from({ length: 6 }, (_, index) => {
