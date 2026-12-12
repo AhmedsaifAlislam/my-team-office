@@ -26,7 +26,7 @@ Acceptance:
 
 Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests now assert physical separation, walkability, and explicit capacity exhaustion.
 
-Remaining: persistent cross-instance slot reservations and browser visual acceptance are still required; the allocator is deterministic in-process and does not yet constitute a database-backed reservation system.
+A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. Remaining: browser visual acceptance, reservation expiry/recovery policy, and corridor/doorway reservations beyond the destination slot.
 
 1. Treat multi-select drag-to-zone as one batch allocation request, not N independent commands targeting the same anchor.
 2. Allocate a distinct valid parking/workstation/meeting slot for every selected agent before dispatch.
