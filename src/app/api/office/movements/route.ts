@@ -5,7 +5,8 @@ import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
-import { isOfficeZone, planOfficeMovement, type OfficeZone } from '@/lib/office/movement-planner';
+import { isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
+import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 
 export const dynamic = 'force-dynamic';
 
@@ -110,7 +111,12 @@ async function handleMovementPost(req: Request) {
       const origin = agent.zone === 'desk' && desk
         ? { x: Math.max(0, Math.min(1000, Math.round((desk.x - 50) / 142 * 1000))), y: Math.max(0, Math.min(1000, Math.round((desk.y - 160) / 196 * 1000))) }
         : undefined;
-      const route = planOfficeMovement(agent.zone as OfficeZone, targetZone, origin);
+      const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
+        .from(officeMovementsV2)
+        .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
+      const route = planOfficeMovementWithTraffic(
+        agent.zone as OfficeZone, targetZone, origin, parseReservedMovementRoutes(activeRoutes),
+      );
       const eta = new Date(now.getTime() + route.durationMs).toISOString();
       const movement = {
         id: movementId,
