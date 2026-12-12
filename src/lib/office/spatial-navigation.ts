@@ -128,27 +128,37 @@ function key(point: Point): string {
   return `${point.x},${point.y}`;
 }
 
-function lineIntersectsRect(a: Point, b: Point, rect: OfficeObstacle): boolean {
-  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 8));
+type NavigationOptions = {
+  obstacles: OfficeObstacle[];
+  agents: OfficeAgentOccupancy[];
+  ignoreAgentId?: string;
+  reservedRoutes: Point[][];
+  ignoreObstacleIds?: string[];
+};
+
+/** Sample the complete swept character centre-line, not just A* grid nodes. */
+function segmentIsClear(a: Point, b: Point, options: NavigationOptions): boolean {
+  const length = Math.hypot(b.x - a.x, b.y - a.y);
+  const steps = Math.max(1, Math.ceil(length / 5));
   for (let step = 0; step <= steps; step += 1) {
     const t = step / steps;
     const x = a.x + (b.x - a.x) * t;
     const y = a.y + (b.y - a.y) * t;
-    if (x >= rect.minX && x <= rect.maxX && y >= rect.minY && y <= rect.maxY) return true;
+    if (blocked(x, y, options.obstacles, options.agents, options.ignoreAgentId,
+      options.reservedRoutes, options.ignoreObstacleIds)) return false;
   }
-  return false;
+  return true;
 }
 
-function simplify(path: Point[], obstacles: OfficeObstacle[]): Point[] {
+/** Shortcut only when the entire swept segment remains collision-free. */
+function simplify(path: Point[], options: NavigationOptions): Point[] {
   if (path.length <= 2) return path;
   const result = [path[0]];
   let anchor = 0;
   while (anchor < path.length - 1) {
     let next = path.length - 1;
-    while (next > anchor + 1) {
-      if (!obstacles.some((obstacle) => lineIntersectsRect(path[anchor], path[next], obstacle))) break;
-      next -= 1;
-    }
+    while (next > anchor + 1 && !segmentIsClear(path[anchor], path[next], options)) next -= 1;
+    if (!segmentIsClear(path[anchor], path[next], options)) return path;
     result.push(path[next]);
     anchor = next;
   }
@@ -203,7 +213,7 @@ export function findOfficePath(
         cursor = previous;
       }
       if (key(source) !== key(path[0])) path.unshift(source);
-      return reservedRoutes.length ? path : simplify(path, obstacles);
+      return simplify(path, { obstacles, agents, ignoreAgentId: options.ignoreAgentId, reservedRoutes, ignoreObstacleIds: options.ignoreObstacleIds });
     }
 
     open.delete(currentKey);
