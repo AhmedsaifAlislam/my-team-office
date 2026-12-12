@@ -53,13 +53,9 @@ export const OFFICE_COLLISION_OBSTACLES: OfficeObstacle[] = [
   fromScenePixels('boardroom-plant', 900 - 18, 270 - 18, 36, 36),
   // Low architectural back and right walls from the rendered room geometry.
   fromScenePixels('desk-back-wall', 80, 90 - 4, 450, 8),
-  fromScenePixels('desk-right-wall', 530 - 4, 90, 8, 315),
   fromScenePixels('boardroom-back-wall', 625, 75 - 4, 310, 8),
-  fromScenePixels('boardroom-right-wall', 935 - 4, 75, 8, 220),
   fromScenePixels('cafeteria-back-wall', 665, 390 - 4, 270, 8),
-  fromScenePixels('cafeteria-right-wall', 935 - 4, 390, 8, 195),
   fromScenePixels('lounge-back-wall', 255, 485 - 4, 310, 8),
-  fromScenePixels('lounge-right-wall', 565 - 4, 485, 8, 145),
   // Glass partitions keep their real doorway gaps at either end.
   fromScenePixels('desk-glass-divider', 530 - 3, 247 - 114, 6, 228),
   fromScenePixels('boardroom-glass-divider', 935 - 3, 185 - 80, 6, 160),
