@@ -56,11 +56,13 @@ export const OFFICE_COLLISION_OBSTACLES: OfficeObstacle[] = [
   fromScenePixels('boardroom-back-wall', 625, 75 - 4, 310, 8),
   fromScenePixels('cafeteria-back-wall', 665, 390 - 4, 270, 8),
   fromScenePixels('lounge-back-wall', 255, 485 - 4, 310, 8),
-  // Glass partitions keep their real doorway gaps at either end.
-  fromScenePixels('desk-glass-divider', 530 - 3, 247 - 114, 6, 228),
-  fromScenePixels('boardroom-glass-divider', 935 - 3, 185 - 80, 6, 160),
-  fromScenePixels('cafeteria-glass-divider', 935 - 3, 488 - 71, 6, 142),
-  fromScenePixels('lounge-glass-divider', 565 - 3, 558 - 53, 6, 106),
+  // Match the rendered divider's actual center and 72% depth. The former
+  // hand-entered rectangles were shifted down by 16–25px, leaving a false
+  // doorway in the collider while the visible glass remained in the route.
+  fromScenePixels('desk-glass-divider', 530 - 3, 222 - 113, 6, 227),
+  fromScenePixels('boardroom-glass-divider', 935 - 3, 167 - 79, 6, 158),
+  fromScenePixels('cafeteria-glass-divider', 935 - 3, 472 - 70, 6, 140),
+  fromScenePixels('lounge-glass-divider', 565 - 3, 546 - 52, 6, 104),
 ];
 
 function reservedAt(x: number, y: number, routes: Point[][]): boolean {
