@@ -145,7 +145,7 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
     scene.add(slab);
     const trim = new THREE.MeshStandardMaterial({ color: 0x7c9bb0, roughness: 0.7 });
     box(scene, x, 0.42, z - depth / 2, width, 0.84, 0.08, trim, false);
-    box(scene, x + width / 2, 0.42, z, 0.08, 0.84, depth, trim, false);
+    // The glass divider below is the only partition; its end gaps are walkable doorways.
     const label = makeTextSprite(zone.id === 'desk' ? 'FOCUS AREA' : zone.id === 'boardroom' ? 'MEETING ROOM' : zone.id === 'cafeteria' ? 'CAFETERIA' : 'LOUNGE');
     label.position.set(x, 1.02, z - depth / 2 + 0.45);
     label.scale.set(1.5, 0.34, 1);
@@ -434,7 +434,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           movementVisuals.set(movement.id, visual);
         }
         const point = officeMovementPosition(movement, now);
-        const world = officePointToWorld(point, agentIndex);
+        const world = officePointToWorld(point, 0);
         visual.marker.position.set(world.x, 0.16, world.z);
         const pulse = 1 + Math.sin(now * 0.006) * 0.12;
         visual.target.scale.setScalar(pulse);
