@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { getWorkstationLayout, getWorkstationSeat } from '../src/lib/office/workstations';
 import { getAgentZoneAnchor, OFFICE_ZONES } from '../src/lib/office/movement-planner';
-import { isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
+import { findOfficePath, isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
 
 const seats = new Set<string>();
 for (let index = 0; index < 8; index += 1) {
@@ -17,6 +17,8 @@ for (let index = 0; index < 8; index += 1) {
     'an agent may enter only its own assigned chair volume');
   assert.equal(isOfficePointWalkable(layout.seatPoint), false,
     'another agent must not enter this employee chair volume');
+  const routeToSeat = findOfficePath(layout.approachPoint, layout.seatPoint, { ignoreObstacleIds: [layout.collisionId] });
+  assert.ok(routeToSeat, `workstation ${index} must have a collision-free approach into its own chair`);
 }
 for (const zone of OFFICE_ZONES) {
   const parking = Array.from({ length: 4 }, (_, index) => getAgentZoneAnchor(zone, index));
