@@ -96,13 +96,14 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
         const destination = intent.targetZone === 'desk'
           ? workstation?.seatPoint
           : getAgentZoneAnchor(intent.targetZone, Math.max(0, agentIndex));
-        const occupiedAgents = staff
-          .filter((item) => item.id !== agentId && isOfficeZone(item.zone) && item.zone !== 'desk')
-          .map((item) => {
-            const index = staff.findIndex((candidate) => candidate.id === item.id);
-            const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
-            return { id: item.id, x: point.x, y: point.y, radius: 28 };
-          });
+        if (!origin || !destination) return null;
+        const occupiedAgents = [];
+        for (const item of staff.filter((candidate) => candidate.id !== agentId && isOfficeZone(candidate.zone) && candidate.zone !== 'desk')) {
+          const index = staff.findIndex((candidate) => candidate.id === item.id);
+          const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
+          if (!point) return null;
+          occupiedAgents.push({ id: item.id, x: point.x, y: point.y, radius: 30 });
+        }
         const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
           .from(officeMovementsV2)
           .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
