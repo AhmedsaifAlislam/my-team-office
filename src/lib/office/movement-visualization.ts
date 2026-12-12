@@ -31,17 +31,23 @@ export function parseOfficeWaypoints(
 ): OfficeScenePoint[] {
   try {
     const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [origin, destination];
-    const points = parsed.filter(validPoint);
-    if (points.length === 0) return [origin, destination];
-    const normalized = [...points];
-    const first = normalized[0];
-    const last = normalized[normalized.length - 1];
-    if (first.x !== origin.x || first.y !== origin.y) normalized.unshift(origin);
-    if (last.x !== destination.x || last.y !== destination.y) normalized.push(destination);
-    return normalized;
+    // Never invent a straight-line route when persisted waypoints are missing,
+    // malformed, or disconnected from the command's canonical endpoints.
+    // A direct segment can cross walls/furniture, so hold at origin until a
+    // valid server-authored route exists.
+    if (!Array.isArray(parsed) || parsed.length < 2 || !parsed.every(validPoint)) {
+      return [origin, origin];
+    }
+    const points = parsed as OfficeScenePoint[];
+    const first = points[0];
+    const last = points[points.length - 1];
+    if (first.x !== origin.x || first.y !== origin.y ||
+        last.x !== destination.x || last.y !== destination.y) {
+      return [origin, origin];
+    }
+    return points;
   } catch {
-    return [origin, destination];
+    return [origin, origin];
   }
 }
 
