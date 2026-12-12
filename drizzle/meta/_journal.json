@@ -120,6 +120,13 @@
       "when": 1796720000000,
       "tag": "0016_office_movement_domain",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "6",
+      "when": 1796720100000,
+      "tag": "0017_office_active_destination_reservations",
+      "breakpoints": true
     }
   ]
 }
