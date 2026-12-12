@@ -10,6 +10,11 @@ export type WorkstationLayout = {
   collisionId: string;
 };
 
+/** Resolve a workstation by its persisted desk assignment, never by query-array position. */
+export function getWorkstationLayoutForDesk(desk: { workstationSlot: number } | null | undefined): WorkstationLayout | null {
+  return desk ? getWorkstationLayout(desk.workstationSlot) : null;
+}
+
 /** Compact 2x4 layout sized to fit the real work area without overlapping rows. */
 export function getWorkstationLayout(index: number): WorkstationLayout | null {
   if (!Number.isInteger(index) || index < 0 || index >= 8) return null;
