@@ -464,32 +464,53 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           agentGroups.set(agent.id, group);
           scene.add(group);
         }
-        const position = normalizedForAgent(agent, index, current.movements, now);
+        const position = normalizedForAgent(agent, index, current.movements, current.desks, now);
         group.position.set(position.x, 0, position.z);
+        const assignedDeskIndex = current.desks.findIndex((desk) => desk.agentId === agent.id);
+        const latestMovement = current.movements.find((item) => item.agentId === agent.id &&
+          ['queued', 'moving', 'arrived'].includes(item.status));
+        const seatedAtAssignedDesk = agent.zone === 'desk' && assignedDeskIndex >= 0 &&
+          (!latestMovement || (latestMovement.status === 'arrived' && latestMovement.targetZone === 'desk'));
         const currentMovement = active.find((item) => item.agentId === agent.id);
         group.visible = current.filter === 'all' || agent.zone === current.filter || currentMovement?.targetZone === current.filter;
         group.userData.parts.ring.visible = current.selectedAgentId === agent.id;
         const movement = active.find((item) => item.agentId === agent.id);
         const started = movement?.startedAt ? Date.parse(movement.startedAt) : Number.NaN;
         const movingNow = movement && Number.isFinite(started) && now < started + Math.max(1, movement.durationMs);
+        if (seatedAtAssignedDesk && !movingNow) {
+          group.rotation.y = Math.PI;
+          group.userData.parts.body.position.y = 0.68;
+          group.userData.parts.head.position.y = 1.25;
+          group.userData.parts.leftLeg.position.set(-0.13, 0.36, -0.22);
+          group.userData.parts.rightLeg.position.set(0.13, 0.36, -0.22);
+          group.userData.parts.leftLeg.rotation.x = -1.18;
+          group.userData.parts.rightLeg.rotation.x = -1.18;
+          group.userData.parts.leftArm.position.set(-0.27, 0.78, -0.08);
+          group.userData.parts.rightArm.position.set(0.27, 0.78, -0.08);
+          group.userData.parts.leftArm.rotation.set(-0.82, 0, -0.12);
+          group.userData.parts.rightArm.rotation.set(-0.82, 0, 0.12);
+        } else {
+          group.userData.parts.body.position.y = 0.82;
+          group.userData.parts.head.position.y = 1.43;
+          group.userData.parts.leftLeg.position.set(-0.13, 0.34, 0);
+          group.userData.parts.rightLeg.position.set(0.13, 0.34, 0);
+          group.userData.parts.leftLeg.rotation.x = 0;
+          group.userData.parts.rightLeg.rotation.x = 0;
+          group.userData.parts.leftArm.position.set(-0.29, 0.88, 0);
+          group.userData.parts.rightArm.position.set(0.29, 0.88, 0);
+          group.userData.parts.leftArm.rotation.set(0, 0, -0.2);
+          group.userData.parts.rightArm.rotation.set(0, 0, 0.2);
+        }
         if (movingNow && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
           const direction = officeMovementDirection(movement, now);
-          // Convert normalized route direction to the scene's non-uniform X/Z scale.
           const worldX = direction.x * 1.04;
           const worldZ = direction.y * 0.69;
-          if (Math.hypot(worldX, worldZ) > 0.0001) {
-            group.rotation.y = Math.atan2(worldX, worldZ);
-          }
+          if (Math.hypot(worldX, worldZ) > 0.0001) group.rotation.y = Math.atan2(worldX, worldZ);
           const gait = Math.sin(now * 0.014) * 0.62;
           group.userData.parts.leftLeg.rotation.x = gait;
           group.userData.parts.rightLeg.rotation.x = -gait;
           group.userData.parts.leftArm.rotation.x = -gait * 0.42;
           group.userData.parts.rightArm.rotation.x = gait * 0.42;
-        } else {
-          group.userData.parts.leftLeg.rotation.x = 0;
-          group.userData.parts.rightLeg.rotation.x = 0;
-          group.userData.parts.leftArm.rotation.x = 0;
-          group.userData.parts.rightArm.rotation.x = 0;
         }
       });
       updateMovementVisuals(now);
