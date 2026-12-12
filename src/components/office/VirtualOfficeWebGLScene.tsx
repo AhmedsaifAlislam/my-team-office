@@ -6,7 +6,7 @@ import type { OfficeWorldPoint } from '@/lib/office/scene-coordinates';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
-import { officeMovementDirection, officeMovementPosition } from '@/lib/office/movement-visualization';
+import { officeMovementDirection, officeMovementPosition, parseOfficeWaypoints } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 
 type OfficeZone = 'desk' | 'boardroom' | 'cafeteria' | 'lazy_room';
@@ -21,6 +21,7 @@ type SceneProps = {
 type SharedAgentAssets = { bodyGeometry: any; headGeometry: any; armGeometry: any; legGeometry: any; selectionGeometry: any; selectionMaterial: any; skin: any; dark: any };
 type RuntimeApi = { syncFromProps: () => void; setZoom: (value: number) => void };
 type PointerStart = { x: number; y: number; id: string | null };
+type MovementVisualGroup = { group: any; marker: any; target: any };
 
 const WORLD_WIDTH = 22;
 const WORLD_DEPTH = 14.6;
@@ -339,6 +340,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       dark: new THREE.MeshStandardMaterial({ color: 0x263746, roughness: 0.8 }),
     };
     const agentGroups = new Map();
+    const movementVisuals = new Map<string, MovementVisualGroup>();
     const raycaster = new THREE.Raycaster();
     const pointer = new THREE.Vector2();
     const floorPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -371,6 +373,72 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
     function renderOnce() {
       if (!disposed) renderer.render(scene, camera);
     }
+    function updateMovementVisuals(now: number) {
+      const current = latestRef.current;
+      const activeIds = new Set<string>();
+      for (const movement of current.movements) {
+        if (movement.status !== 'queued' && movement.status !== 'moving') continue;
+        activeIds.add(movement.id);
+        const agentIndex = current.agents.findIndex((agent) => agent.id === movement.agentId);
+        const agent = current.agents[agentIndex];
+        if (agentIndex < 0 || !agent) continue;
+        let visual = movementVisuals.get(movement.id);
+        if (!visual) {
+          const origin = { x: movement.originX, y: movement.originY };
+          const destination = { x: movement.destinationX, y: movement.destinationY };
+          const waypoints = parseOfficeWaypoints(movement.waypointsJson, origin, destination);
+          const routePoints = waypoints.map((point) => {
+            const world = officePointToWorld(point, agentIndex);
+            return new THREE.Vector3(world.x, 0.075, world.z);
+          });
+          const routeGeometry = new THREE.BufferGeometry().setFromPoints(routePoints);
+          const roleColor = ROLE_COLORS[agent.roleCode] ?? new THREE.Color(agent.color || '#65bce5').getHex();
+          const routeMaterial = new THREE.LineDashedMaterial({
+            color: roleColor, dashSize: 0.22, gapSize: 0.12, transparent: true, opacity: 0.72,
+          });
+          const route = new THREE.Line(routeGeometry, routeMaterial);
+          route.computeLineDistances();
+          const group = new THREE.Group();
+          group.add(route);
+          const targetWorld = officePointToWorld(destination, agentIndex);
+          const target = new THREE.Mesh(
+            new THREE.TorusGeometry(0.34, 0.035, 8, 32),
+            new THREE.MeshBasicMaterial({ color: roleColor, transparent: true, opacity: 0.88 }),
+          );
+          target.rotation.x = -Math.PI / 2;
+          target.position.set(targetWorld.x, 0.095, targetWorld.z);
+          group.add(target);
+          const marker = new THREE.Mesh(
+            new THREE.SphereGeometry(0.105, 12, 10),
+            new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96 }),
+          );
+          marker.position.y = 0.16;
+          group.add(marker);
+          scene.add(group);
+          visual = { group, marker, target };
+          movementVisuals.set(movement.id, visual);
+        }
+        const point = officeMovementPosition(movement, now);
+        const world = officePointToWorld(point, agentIndex);
+        visual.marker.position.set(world.x, 0.16, world.z);
+        const pulse = 1 + Math.sin(now * 0.006) * 0.12;
+        visual.target.scale.setScalar(pulse);
+        visual.group.visible = current.filter === 'all' || movement.sourceZone === current.filter || movement.targetZone === current.filter;
+      }
+      for (const [id, visual] of movementVisuals) {
+        if (activeIds.has(id)) continue;
+        scene.remove(visual.group);
+        visual.group.traverse((object: any) => {
+          object.geometry?.dispose?.();
+          if (object.material) {
+            if (Array.isArray(object.material)) object.material.forEach((material: any) => material.dispose());
+            else object.material.dispose();
+          }
+        });
+        movementVisuals.delete(id);
+      }
+    }
+
     function updateAgents(now: number) {
       const current = latestRef.current;
       const active = current.movements.filter((item) => item.status === 'queued' || item.status === 'moving');
@@ -409,6 +477,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           group.userData.parts.rightArm.rotation.x = 0;
         }
       });
+      updateMovementVisuals(now);
       for (const [id, group] of agentGroups) {
         if (!current.agents.some((agent) => agent.id === id)) {
           scene.remove(group);
@@ -533,6 +602,10 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       canvas.removeEventListener('webglcontextrestored', onContextRestored, false);
       controls?.removeEventListener('change', renderOnce);
       controls?.dispose();
+      for (const visual of movementVisuals.values()) {
+        scene.remove(visual.group);
+      }
+      movementVisuals.clear();
       for (const group of agentGroups.values()) {
         group.userData.parts.uniform.dispose();
         group.userData.parts.label.material.map?.dispose();
