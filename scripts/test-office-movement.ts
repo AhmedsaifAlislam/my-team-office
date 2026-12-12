@@ -5,7 +5,7 @@ import {
   isOfficeZone,
   planOfficeMovement,
 } from '../src/lib/office/movement-planner';
-import { isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
+import { findOfficePath, isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
 
 assert.deepEqual(OFFICE_ZONES, ['desk', 'boardroom', 'cafeteria', 'lazy_room']);
 assert.equal(isOfficeZone('desk'), true);
@@ -39,6 +39,26 @@ for (const source of OFFICE_ZONES) {
       point.x >= 0 && point.x <= 1000 && point.y >= 0 && point.y <= 1000
     ));
     assertClearPath(route.waypoints);
+  }
+}
+
+
+const occupiedAgent = { id: 'stationary-teammate', x: 200, y: 200, radius: 30 };
+const routeAroundTeammate = findOfficePath(
+  { x: 100, y: 200 },
+  { x: 300, y: 200 },
+  { obstacles: [], agents: [occupiedAgent] },
+);
+assert.ok(routeAroundTeammate, 'a route should be found around a stationary teammate');
+for (let index = 1; index < routeAroundTeammate.length; index += 1) {
+  const a = routeAroundTeammate[index - 1], b = routeAroundTeammate[index];
+  const steps = Math.max(1, Math.ceil(Math.hypot(b.x - a.x, b.y - a.y) / 5));
+  for (let step = 0; step <= steps; step += 1) {
+    const t = step / steps;
+    const x = a.x + (b.x - a.x) * t;
+    const y = a.y + (b.y - a.y) * t;
+    assert.ok(Math.hypot(x - occupiedAgent.x, y - occupiedAgent.y) >= 48,
+      'simplified route segments must not cut through stationary teammates');
   }
 }
 
