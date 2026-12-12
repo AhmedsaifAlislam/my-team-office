@@ -46,7 +46,8 @@ function buildRoute(
     agents,
     ignoreAgentId,
   });
-  if (!path || path.length < 2) throw new OfficeRouteUnavailableError();
+  if (!path || path.length === 0) throw new OfficeRouteUnavailableError();
+  if (path.length === 1) path.push({ ...path[0] });
   const start = path[0];
   const destination = path[path.length - 1];
   const length = path.slice(1).reduce((total, point, index) => total + distance(path[index], point), 0);
