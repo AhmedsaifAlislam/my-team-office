@@ -2,7 +2,8 @@ import { and, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, desks, officeMovementsV2, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { isOfficeZone, planOfficeMovement, type OfficeZone } from '@/lib/office/movement-planner';
+import { isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
+import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 import {
   isManualMovementOverride,
   selectTaskMovementIntent,
@@ -90,7 +91,12 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
               y: Math.max(0, Math.min(1000, Math.round(((desk.y - 160) / 196) * 1000))),
             }
           : undefined;
-        const route = planOfficeMovement(agent.zone as OfficeZone, intent.targetZone, origin);
+        const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
+          .from(officeMovementsV2)
+          .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
+        const route = planOfficeMovementWithTraffic(
+          agent.zone as OfficeZone, intent.targetZone, origin, parseReservedMovementRoutes(activeRoutes),
+        );
         const now = new Date();
         const nowIso = now.toISOString();
         const eta = new Date(now.getTime() + route.durationMs).toISOString();
