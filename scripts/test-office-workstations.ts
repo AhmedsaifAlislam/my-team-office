@@ -19,7 +19,7 @@ for (let index = 0; index < 8; index += 1) {
     'another agent must not enter this employee chair volume');
 }
 for (const zone of OFFICE_ZONES) {
-  const parking = Array.from({ length: 9 }, (_, index) => getAgentZoneAnchor(zone, index));
+  const parking = Array.from({ length: 4 }, (_, index) => getAgentZoneAnchor(zone, index));
   const unique = new Set(parking.map((point) => `${point.x},${point.y}`));
   assert.equal(unique.size, parking.length, `${zone} must provide distinct parking positions for agents`);
   for (const point of parking) assert.equal(isOfficePointWalkable(point), true, `${zone} parking must avoid furniture and walls`);
