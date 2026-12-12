@@ -70,7 +70,7 @@ export const OFFICE_COLLISION_OBSTACLES: OfficeObstacle[] = [
   fromScenePixels('lounge-glass-divider', 565 - 3, 558 - 53, 6, 106),
 ];
 
-function blocked(x: number, y: number, obstacles: OfficeObstacle[], occupancies: OfficeAgentOccupancy[], ignoreAgentId?: string): boolean {
+function reservedAt(x: number, y: number, routes: Point[][]): boolean {\n  return routes.some((route) => route.some((point, index) => {\n    if (index === 0) return Math.hypot(x - point.x, y - point.y) < 38;\n    const previous = route[index - 1];\n    const dx = point.x - previous.x, dy = point.y - previous.y;\n    const lengthSquared = dx * dx + dy * dy;\n    const projection = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1, ((x - previous.x) * dx + (y - previous.y) * dy) / lengthSquared));\n    return Math.hypot(x - (previous.x + projection * dx), y - (previous.y + projection * dy)) < 38;\n  }));\n}\n\nfunction blocked(x: number, y: number, obstacles: OfficeObstacle[], occupancies: OfficeAgentOccupancy[], ignoreAgentId?: string, reservedRoutes: Point[][] = []): boolean {
   if (x < 12 || y < 12 || x > 988 || y > 988) return true;
   if (obstacles.some((item) => x >= item.minX && x <= item.maxX && y >= item.minY && y <= item.maxY)) return true;
   return occupancies.some((agent) => {
@@ -80,7 +80,7 @@ function blocked(x: number, y: number, obstacles: OfficeObstacle[], occupancies:
   });
 }
 
-function nearestFree(point: Point, obstacles: OfficeObstacle[], occupancies: OfficeAgentOccupancy[], ignoreAgentId?: string): Point | null {
+function nearestFree(point: Point, obstacles: OfficeObstacle[], occupancies: OfficeAgentOccupancy[], ignoreAgentId?: string, reservedRoutes: Point[][] = []): Point | null {
   const baseX = Math.round(point.x / GRID) * GRID;
   const baseY = Math.round(point.y / GRID) * GRID;
   for (let ring = 0; ring <= 12; ring += 1) {
@@ -92,7 +92,7 @@ function nearestFree(point: Point, obstacles: OfficeObstacle[], occupancies: Off
       }
     }
     candidates.sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y));
-    const found = candidates.find((candidate) => !blocked(candidate.x, candidate.y, obstacles, occupancies, ignoreAgentId));
+    const found = candidates.find((candidate) => !blocked(candidate.x, candidate.y, obstacles, occupancies, ignoreAgentId, reservedRoutes));
     if (found) return found;
   }
   return null;
@@ -133,7 +133,7 @@ function simplify(path: Point[], obstacles: OfficeObstacle[]): Point[] {
 
 /**
  * A* over a fixed 20-unit navigation grid. Diagonal corner cutting is forbidden;
- * occupied agents and reserved routes add costs or block unsafe cells.
+ * occupied agents and active route reservations are hard collision volumes.
  * Returns null rather than inventing a straight line through an obstacle.
  */
 export function findOfficePath(
@@ -182,14 +182,14 @@ export function findOfficePath(
         cursor = previous;
       }
       if (key(source) !== key(path[0])) path.unshift(source);
-      return simplify(path, obstacles);
+      return options.reservedRoutes?.length ? path : simplify(path, obstacles);
     }
 
     open.delete(currentKey);
     visited += 1;
     for (const [dx, dy] of directions) {
       const neighbor = { x: current.x + dx, y: current.y + dy };
-      if (blocked(neighbor.x, neighbor.y, obstacles, agents, options.ignoreAgentId)) continue;
+      if (blocked(neighbor.x, neighbor.y, obstacles, agents, options.ignoreAgentId, options.reservedRoutes)) continue;
       if (dx !== 0 && dy !== 0) {
         if (blocked(current.x + dx, current.y, obstacles, agents, options.ignoreAgentId) ||
             blocked(current.x, current.y + dy, obstacles, agents, options.ignoreAgentId)) continue;
