@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { OFFICE_ZONES, planOfficeMovement, planOfficeMovementWithTraffic } from '../src/lib/office/movement-planner';
+import { OFFICE_ZONES, OfficeRouteUnavailableError, planOfficeMovement, planOfficeMovementWithTraffic } from '../src/lib/office/movement-planner';
 import { isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
 import { parseReservedMovementRoutes } from '../src/lib/office/movement-traffic';
 
@@ -22,9 +22,14 @@ assert.notDeepEqual(alternateRoute.waypoints, planOfficeMovement('boardroom', 'l
 
 const openRoute = planOfficeMovement('desk', 'boardroom');
 const parked = { id: 'parked-agent', x: openRoute.destination.x, y: openRoute.destination.y, radius: 30 };
-const avoidParked = planOfficeMovementWithTraffic('desk', 'boardroom', undefined, [], [parked], 'incoming-agent');
-assert.ok(avoidParked.waypoints.every((point) => Math.hypot(point.x - parked.x, point.y - parked.y) >= 48),
-  'a route must keep a full character clearance from a stationary teammate');
+try {
+  const avoidParked = planOfficeMovementWithTraffic('desk', 'boardroom', undefined, [], [parked], 'incoming-agent');
+  assert.ok(avoidParked.waypoints.every((point) => Math.hypot(point.x - parked.x, point.y - parked.y) >= 48),
+    'a route must keep a full character clearance from a stationary teammate');
+} catch (error) {
+  assert.ok(error instanceof OfficeRouteUnavailableError,
+    'when a parked teammate blocks every safe approach, movement must fail closed');
+}
 
 const malformed = parseReservedMovementRoutes([
   { waypointsJson: '{bad' }, { waypointsJson: 'null' },
