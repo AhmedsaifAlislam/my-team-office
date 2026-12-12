@@ -9,7 +9,7 @@ import {getWorkstationLayout} from '@/lib/office/workstations';
 import {officeMovementPosition,type OfficeMovementVisual} from '@/lib/office/movement-visualization';
 const VirtualOfficeWebGLScene=dynamic(()=>import('./VirtualOfficeWebGLScene'),{ssr:false});
 export interface VirtualOfficeAgent{id:string;name:string;roleTitle:string;roleCode:string;modelId:string;zone:string;status:string;energy:number;morale:number;color:string}
-export interface VirtualOfficeDesk{id:string;label:string;agentId:string;x:number;y:number;isOccupied:boolean}
+export interface VirtualOfficeDesk{id:string;label:string;agentId:string;x:number;y:number;workstationSlot:number;isOccupied:boolean}
 type Z='desk'|'boardroom'|'cafeteria'|'lazy_room';
 const zones:Array<{id:Z;label:string;x:number;y:number;w:number;h:number;en:string}>=[
 {id:'desk',label:'منطقة العمل',x:80,y:90,w:450,h:315,en:'FOCUS AREA'},
@@ -49,7 +49,7 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  const movementStatus=(status:string)=>(({queued:'في قائمة الانتظار',moving:'يتحرك الآن',arrived:'وصل',cancelled:'أُلغيت الحركة',failed:'تعذرت الحركة'} as Record<string,string>)[status]||status);
  const movementTime=(value:string|null)=>value?new Date(value).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'بانتظار البدء';
  const toScene=(point:{x:number;y:number})=>({x:20+point.x*1.04,y:20+point.y*.69});
- const pos=(a:VirtualOfficeAgent,i:number)=>{if(a.zone==='desk'){const deskIndex=desks.findIndex(d=>d.agentId===a.id),layout=getWorkstationLayout(deskIndex);if(layout)return toScene(layout.seatPoint)}const zoneIndex=Math.max(0,agents.filter(v=>v.zone===a.zone).findIndex(v=>v.id===a.id));const point=getAgentZoneAnchor(isOfficeZone(a.zone)?a.zone:'desk',zoneIndex);return point?toScene(point):null};
+ const pos=(a:VirtualOfficeAgent,i:number)=>{if(a.zone==='desk'){const assignedDesk=desks.find(d=>d.agentId===a.id),layout=assignedDesk?getWorkstationLayout(assignedDesk.workstationSlot):null;if(layout)return toScene(layout.seatPoint)}const zoneIndex=Math.max(0,agents.filter(v=>v.zone===a.zone).findIndex(v=>v.id===a.id));const point=getAgentZoneAnchor(isOfficeZone(a.zone)?a.zone:'desk',zoneIndex);return point?toScene(point):null};
  const move=async(id:string,z:Z)=>{if(!onMoveAgent)return false;setBusy(id);setError(null);try{await onMoveAgent(id,z);return true}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف');return false}finally{setBusy(null);setDragId(null)}};const moveTeamToDesks=async()=>{if(batchMoving||!onMoveAgent)return;setBatchMoving(true);let moved=0,failed=0;try{for(const agent of agents){if(agent.zone==='desk')continue;if(await move(agent.id,'desk'))moved++;else failed++}setError(failed?'تمت إعادة '+moved+' موظفًا، وتعذر نقل '+failed+'. راجع توفر المقاعد والمسارات.':'تم إرسال '+moved+' موظفًا إلى مكاتبهم المخصصة.')}finally{setBatchMoving(false)}};
  const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();setSelectedId(id);setDragId(id)};
  const drop=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragId)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/zoom+550,y=(e.clientY-r.top-r.height/2)/zoom+365,z=zones.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h);if(z)void move(dragId,z.id);else setDragId(null)};
@@ -59,7 +59,7 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  <VirtualOfficeWebGLScene agents={agents} desks={desks} movements={movements} selectedAgentId={selected?.id||null} manual={manual} filter={filter} zoom={zoom} onSelectAgent={setSelectedId} onMoveAgent={(id,zone)=>move(id,zone).then(()=>undefined)} onReady={()=>{setWebglReady(true);setWebglFailed(false);setError(null)}} onFallback={(cause)=>{setWebglFailed(true);setWebglReady(false);setError('تعذر تشغيل مشهد WebGL: '+cause.message)}}/>
  {(!webglReady||webglFailed)&&<div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
  {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
- {z.id==='desk'&&desks.slice(0,8).map((d,i)=>{const layout=getWorkstationLayout(i);return layout?<Desk key={d.id} x={layout.deskPixelX-z.x-63.5} y={layout.deskPixelY+34-z.y-70.5} label={d.label} occupied={d.isOccupied}/>:null})}
+ {z.id==='desk'&&[...desks].sort((a,b)=>a.workstationSlot-b.workstationSlot).map((d)=>{const layout=getWorkstationLayout(d.workstationSlot);return layout?<Desk key={d.id} x={layout.deskPixelX-z.x-63.5} y={layout.deskPixelY+34-z.y-70.5} label={d.label} occupied={d.isOccupied}/>:null})}
  {z.id==='boardroom'&&<div className={s.meeting}><i/><i/><i/><i/><i/><i/></div>}
  {z.id==='cafeteria'&&<><div className={s.counter}><i/><i/><i/></div><div className={s.cafeTable}/></>}
  {z.id==='lazy_room'&&<><div className={s.sofa}><i/><i/><i/></div><div className={s.plant}><i/><i/><i/></div></>}
