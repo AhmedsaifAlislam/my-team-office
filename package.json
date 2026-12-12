@@ -18,7 +18,8 @@
     "test:office-scene-coordinates": "tsx scripts/test-office-scene-coordinates.ts",
     "test:office-task-movement-policy": "tsx scripts/test-office-task-movement-policy.ts",
     "test:office-movement-traffic": "tsx scripts/test-office-movement-traffic.ts",
-    "test:office-spatial-navigation": "tsx scripts/test-office-movement.ts"
+    "test:office-spatial-navigation": "tsx scripts/test-office-movement.ts",
+    "test:office-workstations": "tsx scripts/test-office-workstations.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.6.0",
