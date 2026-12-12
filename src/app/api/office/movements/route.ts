@@ -1,11 +1,11 @@
 import { NextResponse } from 'next/server';
-import { and, asc, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '@/db';
 import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
-import { isOfficeZone, OfficeRouteUnavailableError, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
+import { getAgentZoneAnchor, isOfficeZone, OfficeRouteUnavailableError, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
 import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 import { getWorkstationLayout } from '@/lib/office/workstations';
 
@@ -107,17 +107,31 @@ async function handleMovementPost(req: Request) {
         )).limit(1);
       if (active) return { error: 'لدى الموظف أمر حركة نشط بالفعل', status: 409 as const, activeMovementId: active.id };
 
+      const staff = await tx.select().from(agents).where(ne(agents.id, 'saif-user')).orderBy(asc(agents.createdAt));
+      const agentIndex = staff.findIndex((item) => item.id === agent.id);
       const workstations = await tx.select().from(desks).orderBy(asc(desks.createdAt));
       const workstationIndex = workstations.findIndex((item) => item.agentId === agent.id);
       const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
       if (targetZone === 'desk' && !workstation) return { error: 'لا توجد محطة عمل مرئية مخصصة لهذا الموظف', status: 409 as const };
-      const origin = agent.zone === 'desk' && workstation ? workstation.approachPoint : undefined;
-      const destination = targetZone === 'desk' ? workstation?.approachPoint : undefined;
+      const origin = agent.zone === 'desk' && workstation
+        ? workstation.approachPoint
+        : getAgentZoneAnchor(agent.zone as OfficeZone, Math.max(0, agentIndex));
+      const destination = targetZone === 'desk'
+        ? workstation?.approachPoint
+        : getAgentZoneAnchor(targetZone, Math.max(0, agentIndex));
+      const occupiedAgents = staff
+        .filter((item) => item.id !== agent.id && isOfficeZone(item.zone) && item.zone !== 'desk')
+        .map((item) => {
+          const index = staff.findIndex((candidate) => candidate.id === item.id);
+          const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
+          return { id: item.id, x: point.x, y: point.y, radius: 28 };
+        });
       const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
         .from(officeMovementsV2)
         .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
       const route = planOfficeMovementWithTraffic(
-        agent.zone as OfficeZone, targetZone, origin, parseReservedMovementRoutes(activeRoutes), [], agent.id, destination,
+        agent.zone as OfficeZone, targetZone, origin, parseReservedMovementRoutes(activeRoutes),
+        occupiedAgents, agent.id, destination,
       );
       const eta = new Date(now.getTime() + route.durationMs).toISOString();
       const movement = {
