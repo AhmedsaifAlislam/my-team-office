@@ -27,6 +27,14 @@ export function getZoneAnchor(zone: OfficeZone): Point {
   return ZONE_ANCHORS[zone];
 }
 
+/** Stable, non-overlapping visual parking offset for agents outside their desks. */
+export function getAgentZoneAnchor(zone: OfficeZone, agentIndex: number): Point {
+  const offsetX = ((agentIndex % 3) - 1) * 18;
+  const offsetY = ((Math.floor(agentIndex / 3) % 3) - 1) * 12;
+  const anchor = getZoneAnchor(zone);
+  return { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
+}
+
 function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
