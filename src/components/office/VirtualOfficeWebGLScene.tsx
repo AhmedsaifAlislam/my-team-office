@@ -180,16 +180,16 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
     if (!workstation) continue;
     const x = workstation.worldX;
     const z = workstation.worldZ;
-    box(scene, x, 0.82, z, 2.25, 0.12, 1.05, materials.wood);
-    box(scene, x - 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
-    box(scene, x + 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
-    box(scene, x - 0.9, 0.39, z + 0.38, 0.08, 0.78, 0.08, materials.metal);
-    box(scene, x + 0.9, 0.39, z + 0.38, 0.08, 0.78, 0.08, materials.metal);
-    box(scene, x, 1.23, z - 0.28, 0.76, 0.48, 0.07, materials.metal);
-    box(scene, x, 1.23, z - 0.235, 0.66, 0.37, 0.025, materials.screen);
-    box(scene, x, 0.91, z + 0.17, 0.55, 0.035, 0.22, materials.darkWood);
-    box(scene, x, 0.43, z + 1.05, 0.8, 0.12, 0.72, materials.seat);
-    box(scene, x, 0.78, z + 1.35, 0.8, 0.62, 0.12, materials.seat);
+    box(scene, x, 0.82, z, 1.8, 0.12, 0.55, materials.wood);
+    box(scene, x - 0.7, 0.39, z - 0.2, 0.07, 0.78, 0.07, materials.metal);
+    box(scene, x + 0.7, 0.39, z - 0.2, 0.07, 0.78, 0.07, materials.metal);
+    box(scene, x - 0.7, 0.39, z + 0.2, 0.07, 0.78, 0.07, materials.metal);
+    box(scene, x + 0.7, 0.39, z + 0.2, 0.07, 0.78, 0.07, materials.metal);
+    box(scene, x, 1.23, z - 0.19, 0.66, 0.44, 0.06, materials.metal);
+    box(scene, x, 1.23, z - 0.15, 0.58, 0.34, 0.025, materials.screen);
+    box(scene, x, 0.91, z + 0.08, 0.48, 0.035, 0.16, materials.darkWood);
+    box(scene, x, 0.43, z + 0.62, 0.65, 0.12, 0.5, materials.seat);
+    box(scene, x, 0.72, z + 0.8, 0.65, 0.58, 0.1, materials.seat);
   }
 
   // Meeting table and six seats.
