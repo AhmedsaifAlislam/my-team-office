@@ -8,10 +8,10 @@ export type Point = { x: number; y: number };
 const ZONE_PARKING_CACHE = new Map<string, Point>();
 
 const ZONE_ANCHORS: Record<OfficeZone, Point> = {
-  desk: { x: 300, y: 330 },
-  boardroom: { x: 770, y: 230 },
-  cafeteria: { x: 790, y: 720 },
-  lazy_room: { x: 410, y: 800 },
+  desk: { x: 300, y: 420 },
+  boardroom: { x: 600, y: 300 },
+  cafeteria: { x: 700, y: 800 },
+  lazy_room: { x: 250, y: 850 },
 };
 
 export class OfficeRouteUnavailableError extends Error {
