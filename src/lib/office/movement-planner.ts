@@ -38,8 +38,9 @@ function buildRoute(
   reservedRoutes: Point[][] = [],
   agents: OfficeAgentOccupancy[] = [],
   ignoreAgentId?: string,
+  destinationOverride?: Point,
 ) {
-  const requestedDestination = getZoneAnchor(targetZone);
+  const requestedDestination = destinationOverride ?? getZoneAnchor(targetZone);
   const path = findOfficePath(origin, requestedDestination, {
     reservedRoutes,
     agents,
@@ -70,6 +71,7 @@ export function planOfficeMovementWithTraffic(
   reservedRoutes: Point[][],
   agents: OfficeAgentOccupancy[] = [],
   ignoreAgentId?: string,
+  destinationOverride?: Point,
 ) {
   return buildRoute(
     sourceZone,
@@ -78,6 +80,7 @@ export function planOfficeMovementWithTraffic(
     reservedRoutes,
     agents,
     ignoreAgentId,
+    destinationOverride,
   );
 }
 
