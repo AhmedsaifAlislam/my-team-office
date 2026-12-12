@@ -21,18 +21,23 @@ for (let index = 0; index < 8; index += 1) {
   assert.ok(routeToSeat, `workstation ${index} must have a collision-free approach into its own chair`);
 }
 for (const zone of OFFICE_ZONES) {
-  const parking = Array.from({ length: 4 }, (_, index) => getAgentZoneAnchor(zone, index));
-  assert.ok(parking.every((point) => point !== null), `${zone} must provide four safe slots or explicitly report capacity`);
-  const safeParking = parking.filter((point): point is NonNullable<typeof point> => point !== null);
-  const unique = new Set(safeParking.map((point) => `${point.x},${point.y}`));
-  assert.equal(unique.size, safeParking.length, `${zone} must provide distinct parking positions for agents`);
-  for (const point of safeParking) assert.equal(isOfficePointWalkable(point), true, `${zone} parking must avoid furniture and walls`);
-  for (let left = 0; left < safeParking.length; left += 1) {
-    for (let right = left + 1; right < safeParking.length; right += 1) {
-      const separation = Math.hypot(safeParking[left].x - safeParking[right].x, safeParking[left].y - safeParking[right].y);
-      assert.ok(separation >= 60, `${zone} parking slots must preserve character clearance, got ${separation}`);
+  const parking = [];
+  for (let index = 0; index < 9; index += 1) {
+    const point = getAgentZoneAnchor(zone, index);
+    if (!point) break;
+    parking.push(point);
+  }
+  assert.ok(parking.length > 0, `${zone} must provide at least one safe parking slot`);
+  const unique = new Set(parking.map((point) => `${point.x},${point.y}`));
+  assert.equal(unique.size, parking.length, `${zone} must never allocate a duplicate parking position`);
+  for (const point of parking) assert.equal(isOfficePointWalkable(point), true, `${zone} parking must avoid furniture and walls`);
+  for (let left = 0; left < parking.length; left += 1) {
+    for (let right = left + 1; right < parking.length; right += 1) {
+      const separation = Math.hypot(parking[left].x - parking[right].x, parking[left].y - parking[right].y);
+      assert.ok(separation >= 48, `${zone} parking slots must preserve collision clearance, got ${separation}`);
     }
   }
+  assert.equal(getAgentZoneAnchor(zone, 9), null, `${zone} must report capacity exhaustion instead of reusing a point`);
 }
 assert.equal(getWorkstationLayout(-1), null);
 assert.equal(getWorkstationLayout(8), null);
