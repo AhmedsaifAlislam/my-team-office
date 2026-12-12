@@ -51,9 +51,10 @@ function normalizedForAgent(
     return officePointToWorld(officeMovementPosition(movement, now), 0);
   }
   const assignedDesk = desks.find((desk) => desk.agentId === agent.id);
-  if (agent.zone === 'desk' && assignedDesk) {
+  if (agent.zone === 'desk') {
+    if (!assignedDesk) return null;
     const seat = getWorkstationSeat(assignedDesk.workstationSlot);
-    if (seat) return seat;
+    return seat;
   }
   const zoneIndex = Math.max(0, allAgents.filter((item) => item.zone === agent.zone).findIndex((item) => item.id === agent.id));
   const point = getAgentZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk', zoneIndex);
