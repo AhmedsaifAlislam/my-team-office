@@ -1,10 +1,12 @@
 import type { Point } from './movement-planner';
+import { WORKSTATION_GEOMETRY } from './workstations';
 
 export type OfficeObstacle = { id: string; minX: number; minY: number; maxX: number; maxY: number };
 export type OfficeAgentOccupancy = { id: string; x: number; y: number; radius?: number };
 
 const GRID = 20;
-const CLEARANCE = 18;
+export const OFFICE_COLLISION_CLEARANCE_PX = 18;
+const CLEARANCE = OFFICE_COLLISION_CLEARANCE_PX;
 
 function fromScenePixels(id: string, left: number, top: number, width: number, height: number): OfficeObstacle {
   const x = (value: number) => (value - 20) / 1.04;
@@ -23,13 +25,27 @@ export const OFFICE_COLLISION_OBSTACLES: OfficeObstacle[] = [
   ...Array.from({ length: 8 }, (_, index) => {
     const x = index % 2 === 0 ? 190 : 420;
     const y = 112 + Math.floor(index / 2) * 78;
-    return fromScenePixels(`workstation-${index + 1}`, x - 46, y - 15, 92, 30);
+    const geometry = WORKSTATION_GEOMETRY.deskTop;
+    const widthPx = geometry.width * 50;
+    const depthPx = geometry.depth * 50;
+    return fromScenePixels(`workstation-${index + 1}`, x - widthPx / 2, y - depthPx / 2, widthPx, depthPx);
   }),
   ...Array.from({ length: 8 }, (_, index) => {
     const x = index % 2 === 0 ? 190 : 420;
     const y = 112 + Math.floor(index / 2) * 78;
-    return fromScenePixels(`workstation-chair-${index + 1}`, x - 20, y + 18, 40, 27);
-  }),
+    const seat = WORKSTATION_GEOMETRY.chairSeat;
+    const back = WORKSTATION_GEOMETRY.chairBack;
+    const seatWidth = seat.width * 50;
+    const seatDepth = seat.depth * 50;
+    const backWidth = back.width * 50;
+    const backDepth = back.depth * 50;
+    return [
+      fromScenePixels(`workstation-chair-${index + 1}`,
+        x - seatWidth / 2, y + seat.offsetZ * 50 - seatDepth / 2, seatWidth, seatDepth),
+      fromScenePixels(`workstation-chair-${index + 1}`,
+        x - backWidth / 2, y + back.offsetZ * 50 - backDepth / 2, backWidth, backDepth),
+    ];
+  }).flat(),
   fromScenePixels('boardroom-table', 780 - 88, 185 - 88, 176, 176),
   ...Array.from({ length: 6 }, (_, index) => {
     const angle = (index / 6) * Math.PI * 2;
