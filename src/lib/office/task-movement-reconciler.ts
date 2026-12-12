@@ -91,10 +91,10 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
         const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
         if (intent.targetZone === 'desk' && !workstation) return null;
         const origin = agent.zone === 'desk' && workstation
-          ? workstation.approachPoint
+          ? workstation.seatPoint
           : getAgentZoneAnchor(agent.zone as OfficeZone, Math.max(0, agentIndex));
         const destination = intent.targetZone === 'desk'
-          ? workstation?.approachPoint
+          ? workstation?.seatPoint
           : getAgentZoneAnchor(intent.targetZone, Math.max(0, agentIndex));
         const occupiedAgents = staff
           .filter((item) => item.id !== agentId && isOfficeZone(item.zone) && item.zone !== 'desk')
@@ -108,7 +108,7 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
           .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
         const route = planOfficeMovementWithTraffic(
           agent.zone as OfficeZone, intent.targetZone, origin, parseReservedMovementRoutes(activeRoutes),
-          occupiedAgents, agentId, destination,
+          occupiedAgents, agentId, destination, workstation ? [workstation.collisionId] : [],
         );
         const now = new Date();
         const nowIso = now.toISOString();
