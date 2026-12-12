@@ -109,9 +109,8 @@ async function handleMovementPost(req: Request) {
 
       const staff = await tx.select().from(agents).where(ne(agents.id, 'saif-user')).orderBy(asc(agents.createdAt));
       const agentIndex = staff.findIndex((item) => item.id === agent.id);
-      const workstations = await tx.select().from(desks).orderBy(asc(desks.createdAt));
-      const workstationIndex = workstations.findIndex((item) => item.agentId === agent.id);
-      const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
+      const [workstationRecord] = await tx.select().from(desks).where(eq(desks.agentId, agent.id)).limit(1);
+      const workstation = workstationRecord ? getWorkstationLayout(workstationRecord.workstationSlot) : null;
       if (targetZone === 'desk' && !workstation) return { error: 'لا توجد محطة عمل مرئية مخصصة لهذا الموظف', status: 409 as const };
       const activeRoutes = await tx.select({
         agentId: officeMovementsV2.agentId,
