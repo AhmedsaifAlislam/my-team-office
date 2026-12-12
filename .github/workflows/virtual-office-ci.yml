@@ -7,6 +7,7 @@ on:
       - test/office-movement-concurrency-20261211
       - feature/office-spatial-coordination-20261212
       - fix/office-scene-collision-and-desk-slots-20261212
+      - feature/virtual-office-unified-20261212
   pull_request:
     branches:
       - fix/header-sidebar-scroll-20261207
@@ -15,6 +16,7 @@ on:
       - feature/office-webgl-type-safety-on-motion-20261210
       - feature/office-spatial-coordination-20261212
       - feature/office-collision-workstations-interactions-20261212
+      - integration/ten-stage-candidate-20261205
     paths:
       - "src/app/page.tsx"
       - "src/app/api/office/**"
