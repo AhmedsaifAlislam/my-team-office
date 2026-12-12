@@ -90,3 +90,78 @@ export function getAgentZoneAnchor(zone: OfficeZone, agentIndex: number): Point 
   return selected ? { ...selected } : null;
 }
 
+function distance(a: Point, b: Point): number {
+  return Math.hypot(b.x - a.x, b.y - a.y);
+}
+
+function buildRoute(
+  sourceZone: OfficeZone,
+  targetZone: OfficeZone,
+  origin: Point,
+  reservedRoutes: Point[][] = [],
+  agents: OfficeAgentOccupancy[] = [],
+  ignoreAgentId?: string,
+  destinationOverride?: Point,
+  ignoreObstacleIds: string[] = [],
+) {
+  const requestedDestination = destinationOverride ?? getZoneAnchor(targetZone);
+  const path = findOfficePath(origin, requestedDestination, {
+    reservedRoutes,
+    agents,
+    ignoreAgentId,
+    ignoreObstacleIds,
+  });
+  if (!path || path.length === 0) throw new OfficeRouteUnavailableError();
+  if (path.length === 1) path.push({ ...path[0] });
+  const start = path[0];
+  const destination = path[path.length - 1];
+  const length = path.slice(1).reduce((total, point, index) => total + distance(path[index], point), 0);
+  const durationMs = Math.max(2500, Math.min(30000, Math.round(length * 14)));
+  return { origin: start, destination, waypoints: path, durationMs, sourceZone, targetZone };
+}
+
+/** Server-owned A* route through the office's furniture-aware navigation mesh. */
+export function planOfficeMovement(sourceZone: OfficeZone, targetZone: OfficeZone, origin?: Point) {
+  return buildRoute(sourceZone, targetZone, origin ?? getZoneAnchor(sourceZone));
+}
+
+/**
+ * Active persisted routes become hard spatial reservations, not merely route
+ * scoring hints. If every corridor is occupied, the caller must wait/retry
+ * rather than send an agent through another character.
+ */
+export function planOfficeMovementWithTraffic(
+  sourceZone: OfficeZone,
+  targetZone: OfficeZone,
+  origin: Point | undefined,
+  reservedRoutes: Point[][],
+  agents: OfficeAgentOccupancy[] = [],
+  ignoreAgentId?: string,
+  destinationOverride?: Point,
+  ignoreObstacleIds: string[] = [],
+) {
+  return buildRoute(
+    sourceZone,
+    targetZone,
+    origin ?? getZoneAnchor(sourceZone),
+    reservedRoutes,
+    agents,
+    ignoreAgentId,
+    destinationOverride,
+    ignoreObstacleIds,
+  );
+}
+
+export const ACTIVE_MOVEMENT_STATUSES = ['queued', 'moving'] as const;
+export const TERMINAL_MOVEMENT_STATUSES = ['arrived', 'cancelled', 'failed'] as const;
+
+export function canTransitionMovement(from: string, to: string): boolean {
+  const allowed: Record<string, readonly string[]> = {
+    queued: ['moving', 'cancelled', 'failed'],
+    moving: ['arrived', 'cancelled', 'failed'],
+    arrived: [],
+    cancelled: [],
+    failed: [],
+  };
+  return allowed[from]?.includes(to) ?? false;
+}
