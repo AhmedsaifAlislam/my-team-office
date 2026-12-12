@@ -11,7 +11,11 @@ for (let index = 0; index < 8; index += 1) {
   assert.equal(seats.has(seatKey), false, 'each employee must have a unique seat');
   seats.add(seatKey);
   assert.equal(isOfficePointWalkable(layout.approachPoint), true,
-    'the approach point must remain outside desk and chair collision volumes');
+    'the side approach point must remain outside desk and chair collision volumes');
+  assert.equal(isOfficePointWalkable(layout.seatPoint, { ignoreObstacleIds: [layout.collisionId] }), true,
+    'an agent may enter only its own assigned chair volume');
+  assert.equal(isOfficePointWalkable(layout.seatPoint), false,
+    'another agent must not enter this employee chair volume');
 }
 assert.equal(getWorkstationLayout(-1), null);
 assert.equal(getWorkstationLayout(8), null);
