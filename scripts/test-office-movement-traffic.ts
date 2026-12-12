@@ -20,6 +20,12 @@ assert.ok(alternateRoute.waypoints.every((point) => isOfficePointWalkable(point)
 assert.notDeepEqual(alternateRoute.waypoints, planOfficeMovement('boardroom', 'lazy_room').waypoints,
   'a route must choose a separate corridor when an active movement reserves the default corridor');
 
+const openRoute = planOfficeMovement('desk', 'boardroom');
+const parked = { id: 'parked-agent', x: openRoute.destination.x, y: openRoute.destination.y, radius: 30 };
+const avoidParked = planOfficeMovementWithTraffic('desk', 'boardroom', undefined, [], [parked], 'incoming-agent');
+assert.ok(avoidParked.waypoints.every((point) => Math.hypot(point.x - parked.x, point.y - parked.y) >= 48),
+  'a route must keep a full character clearance from a stationary teammate');
+
 const malformed = parseReservedMovementRoutes([
   { waypointsJson: '{bad' }, { waypointsJson: 'null' },
   { waypointsJson: '[{"x":-1,"y":2},{"x":4,"y":5}]' },
