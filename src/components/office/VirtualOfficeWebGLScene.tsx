@@ -145,8 +145,8 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
     slab.position.set(x, 0.015, z);
     slab.receiveShadow = true;
     scene.add(slab);
-    const trim = new THREE.MeshStandardMaterial({ color: 0x7c9bb0, roughness: 0.7 });
-    box(scene, x, 0.42, z - depth / 2, width, 0.84, 0.08, trim, false);
+    // Do not add a full-width raised trim here: it visually forms a solid
+    // barrier across the room entrance but has no matching navigation collider.
     // The glass divider below is the only partition; its end gaps are walkable doorways.
     const label = makeTextSprite(zone.id === 'desk' ? 'FOCUS AREA' : zone.id === 'boardroom' ? 'MEETING ROOM' : zone.id === 'cafeteria' ? 'CAFETERIA' : 'LOUNGE');
     label.position.set(x, 1.02, z - depth / 2 + 0.45);
