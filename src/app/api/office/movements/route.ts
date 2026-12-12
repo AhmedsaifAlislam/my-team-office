@@ -5,7 +5,7 @@ import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
-import { isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
+import { isOfficeZone, OfficeRouteUnavailableError, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
 import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 
 export const dynamic = 'force-dynamic';
