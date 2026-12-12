@@ -5,6 +5,8 @@ export const OFFICE_ZONES = ['desk', 'boardroom', 'cafeteria', 'lazy_room'] as c
 export type OfficeZone = (typeof OFFICE_ZONES)[number];
 export type Point = { x: number; y: number };
 
+const ZONE_PARKING_CACHE = new Map<string, Point>();
+
 const ZONE_ANCHORS: Record<OfficeZone, Point> = {
   desk: { x: 300, y: 330 },
   boardroom: { x: 770, y: 230 },
@@ -29,12 +31,16 @@ export function getZoneAnchor(zone: OfficeZone): Point {
 
 /** Stable, non-overlapping visual parking offset for agents outside their desks. */
 export function getAgentZoneAnchor(zone: OfficeZone, agentIndex: number): Point {
+  const cacheKey = `${zone}:${agentIndex}`;
+  const cached = ZONE_PARKING_CACHE.get(cacheKey);
+  if (cached) return { ...cached };
   const offsetX = ((agentIndex % 3) - 1) * 18;
   const offsetY = ((Math.floor(agentIndex / 3) % 3) - 1) * 12;
   const anchor = getZoneAnchor(zone);
   const candidate = { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
-  const safeParking = findOfficePath(candidate, candidate);
-  return safeParking?.[0] ?? candidate;
+  const safeParking = findOfficePath(candidate, candidate)?.[0] ?? candidate;
+  ZONE_PARKING_CACHE.set(cacheKey, safeParking);
+  return { ...safeParking };
 }
 
 function distance(a: Point, b: Point): number {
