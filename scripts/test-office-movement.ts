@@ -5,11 +5,30 @@ import {
   isOfficeZone,
   planOfficeMovement,
 } from '../src/lib/office/movement-planner';
-import { findOfficePath, isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
+import { findOfficePath, isOfficePointWalkable, OFFICE_COLLISION_OBSTACLES, OFFICE_COLLISION_CLEARANCE_PX } from '../src/lib/office/spatial-navigation';
+import { WORKSTATION_GEOMETRY } from '../src/lib/office/workstations';
 
 assert.deepEqual(OFFICE_ZONES, ['desk', 'boardroom', 'cafeteria', 'lazy_room']);
 assert.equal(isOfficeZone('desk'), true);
+
 assert.equal(isOfficeZone('unknown'), false);
+
+// Regression: the rendered desk top and chair mesh footprints must drive the
+// navigation colliders from the same shared geometry specification.
+const firstDesk = OFFICE_COLLISION_OBSTACLES.find((item) => item.id === 'workstation-1');
+assert.ok(firstDesk, 'first workstation desk collider must exist');
+const deskGeometry = WORKSTATION_GEOMETRY.deskTop;
+const deskCenterX = 190;
+const deskCenterY = 112;
+const expectedDeskMinX = (deskCenterX - deskGeometry.width * 25 - 20) / 1.04 - OFFICE_COLLISION_CLEARANCE_PX;
+const expectedDeskMinY = (deskCenterY - deskGeometry.depth * 25 - 20) / 0.69 - OFFICE_COLLISION_CLEARANCE_PX;
+assert.ok(Math.abs(firstDesk.minX - expectedDeskMinX) < 1e-9, 'desk collider X must derive from rendered desk width');
+assert.ok(Math.abs(firstDesk.minY - expectedDeskMinY) < 1e-9, 'desk collider Y must derive from rendered desk depth');
+const firstChairParts = OFFICE_COLLISION_OBSTACLES.filter((item) => item.id === 'workstation-chair-1');
+assert.equal(firstChairParts.length, 2, 'chair seat and backrest must both have collision volumes');
+assert.equal(isOfficePointWalkable({ x: (deskCenterX - 20) / 1.04, y: (deskCenterY - 20) / 0.69 }), false,
+  'the rendered desk footprint must be blocked for character navigation');
+
 
 function assertClearPath(points: { x: number; y: number }[]) {
   for (const point of points) assert.equal(isOfficePointWalkable(point), true, `blocked waypoint ${JSON.stringify(point)}`);
