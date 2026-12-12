@@ -29,10 +29,15 @@ assert.deepEqual(
   interpolateOfficeMovement(route, start, 4000, Date.parse(start) + 4000),
   { x: 100, y: 300, progress: 1, complete: true },
 );
-assert.deepEqual(parseOfficeWaypoints('{bad json', route[0], route[2]), [route[0], route[2]]);
-assert.deepEqual(parseOfficeWaypoints('null', route[0], route[2]), [route[0], route[2]]);
-assert.deepEqual(parseOfficeWaypoints('[{"x":50,"y":50}]', route[0], route[2]), [route[0], { x: 50, y: 50 }, route[2]]);
-assert.deepEqual(parseOfficeWaypoints('[{"x":-1,"y":5},{"x":100,"y":100}]', route[0], route[2]), [route[0], { x: 100, y: 100 }, route[2]]);
+assert.deepEqual(parseOfficeWaypoints('{bad json', route[0], route[2]), [route[0], route[0]]);
+assert.deepEqual(parseOfficeWaypoints('null', route[0], route[2]), [route[0], route[0]]);
+assert.deepEqual(parseOfficeWaypoints('[]', route[0], route[2]), [route[0], route[0]]);
+assert.deepEqual(parseOfficeWaypoints('[{"x":50,"y":50}]', route[0], route[2]), [route[0], route[0]]);
+assert.deepEqual(parseOfficeWaypoints('[{"x":-1,"y":5},{"x":100,"y":100}]', route[0], route[2]), [route[0], route[0]]);
+assert.deepEqual(parseOfficeWaypoints('[{"x":1,"y":0},{"x":100,"y":300}]', route[0], route[2]), [route[0], route[0]],
+  'a route with a mismatched origin must fail closed rather than inventing a connector segment');
+assert.deepEqual(parseOfficeWaypoints(JSON.stringify(route), route[0], route[2]), route,
+  'a complete server-authored route must be preserved without modification');
 const movingVisual = {
   id: 'm2', agentId: 'a2', status: 'moving', sourceZone: 'desk', targetZone: 'boardroom',
   originX: 0, originY: 0, destinationX: 100, destinationY: 300,
