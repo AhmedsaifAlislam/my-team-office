@@ -12,7 +12,7 @@ async function getOfficeScene(req:Request){
   const recentArrivalCutoff=new Date(Date.now()-120_000).toISOString();
   const [staff,workstations,events,activeMovements,recentArrivals]=await Promise.all([
    db.select().from(agents).where(ne(agents.id,'saif-user')).orderBy(asc(agents.createdAt)),
-   db.select().from(desks).orderBy(asc(desks.createdAt)),
+   db.select().from(desks).orderBy(asc(desks.workstationSlot)),
    db.select().from(activityEvents).orderBy(desc(activityEvents.createdAt)).limit(40),
    db.select().from(officeMovementsV2).where(inArray(officeMovementsV2.status,['queued','moving'])).orderBy(asc(officeMovementsV2.createdAt)),
    db.select().from(officeMovementsV2).where(gte(officeMovementsV2.arrivedAt,recentArrivalCutoff)).orderBy(desc(officeMovementsV2.arrivedAt)).limit(50),
