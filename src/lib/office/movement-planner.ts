@@ -49,12 +49,14 @@ function buildRoute(
   agents: OfficeAgentOccupancy[] = [],
   ignoreAgentId?: string,
   destinationOverride?: Point,
+  ignoreObstacleIds: string[] = [],
 ) {
   const requestedDestination = destinationOverride ?? getZoneAnchor(targetZone);
   const path = findOfficePath(origin, requestedDestination, {
     reservedRoutes,
     agents,
     ignoreAgentId,
+    ignoreObstacleIds,
   });
   if (!path || path.length === 0) throw new OfficeRouteUnavailableError();
   if (path.length === 1) path.push({ ...path[0] });
@@ -83,6 +85,7 @@ export function planOfficeMovementWithTraffic(
   agents: OfficeAgentOccupancy[] = [],
   ignoreAgentId?: string,
   destinationOverride?: Point,
+  ignoreObstacleIds: string[] = [],
 ) {
   return buildRoute(
     sourceZone,
@@ -92,6 +95,7 @@ export function planOfficeMovementWithTraffic(
     agents,
     ignoreAgentId,
     destinationOverride,
+    ignoreObstacleIds,
   );
 }
 
