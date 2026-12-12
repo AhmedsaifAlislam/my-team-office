@@ -81,9 +81,10 @@ function blocked(
   occupancies: OfficeAgentOccupancy[],
   ignoreAgentId?: string,
   reservedRoutes: Point[][] = [],
+  ignoreObstacleIds: string[] = [],
 ): boolean {
   if (x < 12 || y < 12 || x > 988 || y > 988) return true;
-  if (obstacles.some((item) => x >= item.minX && x <= item.maxX && y >= item.minY && y <= item.maxY)) return true;
+  if (obstacles.some((item) => !ignoreObstacleIds.includes(item.id) && x >= item.minX && x <= item.maxX && y >= item.minY && y <= item.maxY)) return true;
   if (reservedAt(x, y, reservedRoutes)) return true;
   return occupancies.some((agent) => {
     if (agent.id === ignoreAgentId) return false;
@@ -98,6 +99,7 @@ function nearestFree(
   occupancies: OfficeAgentOccupancy[],
   ignoreAgentId?: string,
   reservedRoutes: Point[][] = [],
+  ignoreObstacleIds: string[] = [],
 ): Point | null {
   const baseX = Math.round(point.x / GRID) * GRID;
   const baseY = Math.round(point.y / GRID) * GRID;
@@ -111,7 +113,7 @@ function nearestFree(
     }
     candidates.sort((a, b) => Math.hypot(a.x - point.x, a.y - point.y) - Math.hypot(b.x - point.x, b.y - point.y));
     const found = candidates.find((candidate) =>
-      !blocked(candidate.x, candidate.y, obstacles, occupancies, ignoreAgentId, reservedRoutes));
+      !blocked(candidate.x, candidate.y, obstacles, occupancies, ignoreAgentId, reservedRoutes, ignoreObstacleIds));
     if (found) return found;
   }
   return null;
@@ -157,13 +159,14 @@ export function findOfficePath(
     agents?: OfficeAgentOccupancy[];
     ignoreAgentId?: string;
     reservedRoutes?: Point[][];
+    ignoreObstacleIds?: string[];
   } = {},
 ): Point[] | null {
   const obstacles = options.obstacles ?? OFFICE_COLLISION_OBSTACLES;
   const agents = options.agents ?? [];
   const reservedRoutes = options.reservedRoutes ?? [];
-  const source = nearestFree(start, obstacles, agents, options.ignoreAgentId, reservedRoutes);
-  const target = nearestFree(destination, obstacles, agents, options.ignoreAgentId, reservedRoutes);
+  const source = nearestFree(start, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds);
+  const target = nearestFree(destination, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds);
   if (!source || !target) return null;
 
   const open = new Map<string, Point>([[key(source), source]]);
@@ -202,10 +205,10 @@ export function findOfficePath(
     visited += 1;
     for (const [dx, dy] of directions) {
       const neighbor = { x: current.x + dx, y: current.y + dy };
-      if (blocked(neighbor.x, neighbor.y, obstacles, agents, options.ignoreAgentId, reservedRoutes)) continue;
+      if (blocked(neighbor.x, neighbor.y, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds)) continue;
       if (dx !== 0 && dy !== 0) {
-        if (blocked(current.x + dx, current.y, obstacles, agents, options.ignoreAgentId, reservedRoutes) ||
-            blocked(current.x, current.y + dy, obstacles, agents, options.ignoreAgentId, reservedRoutes)) continue;
+        if (blocked(current.x + dx, current.y, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds) ||
+            blocked(current.x, current.y + dy, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds)) continue;
       }
       const neighborKey = key(neighbor);
       const tentative = (gScore.get(currentKey) ?? Number.POSITIVE_INFINITY) +
@@ -222,7 +225,7 @@ export function findOfficePath(
 
 export function isOfficePointWalkable(
   point: Point,
-  options: { obstacles?: OfficeObstacle[]; agents?: OfficeAgentOccupancy[]; ignoreAgentId?: string } = {},
+  options: { obstacles?: OfficeObstacle[]; agents?: OfficeAgentOccupancy[]; ignoreAgentId?: string; ignoreObstacleIds?: string[] } = {},
 ): boolean {
-  return !blocked(point.x, point.y, options.obstacles ?? OFFICE_COLLISION_OBSTACLES, options.agents ?? [], options.ignoreAgentId);
+  return !blocked(point.x, point.y, options.obstacles ?? OFFICE_COLLISION_OBSTACLES, options.agents ?? [], options.ignoreAgentId, [], options.ignoreObstacleIds);
 }
