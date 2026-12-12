@@ -173,10 +173,19 @@ function orientation(a: Point, b: Point, c: Point): number {
 }
 
 function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const epsilon = 1e-9;
+  const onSegment = (p: Point, q: Point, r: Point) =>
+    q.x >= Math.min(p.x, r.x) - epsilon && q.x <= Math.max(p.x, r.x) + epsilon &&
+    q.y >= Math.min(p.y, r.y) - epsilon && q.y <= Math.max(p.y, r.y) + epsilon;
   const o1 = orientation(a, b, c), o2 = orientation(a, b, d);
   const o3 = orientation(c, d, a), o4 = orientation(c, d, b);
-  return ((o1 >= 0 && o2 <= 0) || (o1 <= 0 && o2 >= 0)) &&
-    ((o3 >= 0 && o4 <= 0) || (o3 <= 0 && o4 >= 0));
+  if (((o1 > epsilon && o2 < -epsilon) || (o1 < -epsilon && o2 > epsilon)) &&
+      ((o3 > epsilon && o4 < -epsilon) || (o3 < -epsilon && o4 > epsilon))) return true;
+  if (Math.abs(o1) <= epsilon && onSegment(a, c, b)) return true;
+  if (Math.abs(o2) <= epsilon && onSegment(a, d, b)) return true;
+  if (Math.abs(o3) <= epsilon && onSegment(c, a, d)) return true;
+  if (Math.abs(o4) <= epsilon && onSegment(c, b, d)) return true;
+  return false;
 }
 
 function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
