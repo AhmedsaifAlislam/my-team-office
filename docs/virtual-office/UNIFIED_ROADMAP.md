@@ -22,6 +22,12 @@ Acceptance:
 - Invalid drag paths/drops are rejected or snapped to a reachable valid point.
 - Server route, route visualization, and rendered character trajectory coincide.
 
+### Latest geometry parity hardening
+
+The workstation desk-top, chair-seat, and chair-back dimensions now live in one shared `WORKSTATION_GEOMETRY` specification. The Three.js renderer consumes that specification for its meshes, and spatial navigation derives the corresponding inflated collision rectangles from the same values. Regression tests assert the desk collider dimensions match the rendered geometry and that both chair components have collision volumes. This prevents future desk/chair dimension edits from silently drifting between rendering and navigation.
+
+This remains automated geometry validation, not a substitute for browser/WebGL visual acceptance. The live application deployment is separate from the GitHub branch/CI publication; GitHub Pages remains a static demo and does not host the Next.js + SQLite backend.
+
 ## P0 — Distinct destinations for group drag and crowding
 
 Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests now assert physical separation, walkability, and explicit capacity exhaustion.
