@@ -69,6 +69,8 @@ jobs:
         run: npm run test:office-movement-traffic
       - name: Furniture collision and navigation tests
         run: npm run test:office-spatial-navigation
+      - name: Assigned workstation layout tests
+        run: npm run test:office-workstations
       - name: WebGL scene coordinate tests
         run: npm run test:office-scene-coordinates
       - name: Task-driven movement policy tests
