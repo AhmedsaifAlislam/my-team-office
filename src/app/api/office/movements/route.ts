@@ -119,13 +119,16 @@ async function handleMovementPost(req: Request) {
       const destination = targetZone === 'desk'
         ? workstation?.seatPoint
         : getAgentZoneAnchor(targetZone, Math.max(0, agentIndex));
-      const occupiedAgents = staff
-        .filter((item) => item.id !== agent.id && isOfficeZone(item.zone) && item.zone !== 'desk')
-        .map((item) => {
-          const index = staff.findIndex((candidate) => candidate.id === item.id);
-          const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
-          return { id: item.id, x: point.x, y: point.y, radius: 28 };
-        });
+      if (!origin || !destination) {
+        return { error: 'لا توجد نقطة وقوف آمنة ومتاحة في المنطقة المطلوبة؛ لن يتم تكديس الموظفين', status: 409 as const, code: 'ZONE_NO_SAFE_SLOT' };
+      }
+      const occupiedAgents = [];
+      for (const item of staff.filter((candidate) => candidate.id !== agent.id && isOfficeZone(candidate.zone) && candidate.zone !== 'desk')) {
+        const index = staff.findIndex((candidate) => candidate.id === item.id);
+        const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
+        if (!point) return { error: 'توجد شخصية في منطقة بلا نقطة وقوف آمنة؛ أعد توزيع الفريق أولًا', status: 409 as const, code: 'ZONE_OCCUPANCY_UNRESOLVED' };
+        occupiedAgents.push({ id: item.id, x: point.x, y: point.y, radius: 30 });
+      }
       const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
         .from(officeMovementsV2)
         .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
