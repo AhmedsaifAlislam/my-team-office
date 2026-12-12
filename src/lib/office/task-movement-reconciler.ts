@@ -90,23 +90,29 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
         const workstationIndex = workstations.findIndex((item) => item.agentId === agentId);
         const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
         if (intent.targetZone === 'desk' && !workstation) return null;
+        const activeRoutes = await tx.select({
+          agentId: officeMovementsV2.agentId,
+          targetZone: officeMovementsV2.targetZone,
+          waypointsJson: officeMovementsV2.waypointsJson,
+        }).from(officeMovementsV2)
+          .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
+        const originZoneIndex = staff.filter((item) => item.zone === agent.zone).findIndex((item) => item.id === agentId);
+        const destinationZoneIndex = staff.filter((item) => item.zone === intent.targetZone && item.id !== agentId).length +
+          activeRoutes.filter((item) => item.targetZone === intent.targetZone && item.agentId !== agentId).length;
         const origin = agent.zone === 'desk' && workstation
           ? workstation.seatPoint
-          : getAgentZoneAnchor(agent.zone as OfficeZone, Math.max(0, agentIndex));
+          : getAgentZoneAnchor(agent.zone as OfficeZone, Math.max(0, originZoneIndex));
         const destination = intent.targetZone === 'desk'
           ? workstation?.seatPoint
-          : getAgentZoneAnchor(intent.targetZone, Math.max(0, agentIndex));
+          : getAgentZoneAnchor(intent.targetZone, destinationZoneIndex);
         if (!origin || !destination) return null;
         const occupiedAgents = [];
         for (const item of staff.filter((candidate) => candidate.id !== agentId && isOfficeZone(candidate.zone) && candidate.zone !== 'desk')) {
-          const index = staff.findIndex((candidate) => candidate.id === item.id);
-          const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, index));
+          const zoneIndex = staff.filter((candidate) => candidate.zone === item.zone).findIndex((candidate) => candidate.id === item.id);
+          const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, zoneIndex));
           if (!point) return null;
           occupiedAgents.push({ id: item.id, x: point.x, y: point.y, radius: 30 });
         }
-        const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
-          .from(officeMovementsV2)
-          .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
         const route = planOfficeMovementWithTraffic(
           agent.zone as OfficeZone, intent.targetZone, origin, parseReservedMovementRoutes(activeRoutes),
           occupiedAgents, agentId, destination, workstation ? [workstation.collisionId] : [],
