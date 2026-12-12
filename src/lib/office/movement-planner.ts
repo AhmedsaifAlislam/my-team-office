@@ -32,7 +32,9 @@ export function getAgentZoneAnchor(zone: OfficeZone, agentIndex: number): Point 
   const offsetX = ((agentIndex % 3) - 1) * 18;
   const offsetY = ((Math.floor(agentIndex / 3) % 3) - 1) * 12;
   const anchor = getZoneAnchor(zone);
-  return { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
+  const candidate = { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
+  const safeParking = findOfficePath(candidate, candidate);
+  return safeParking?.[0] ?? candidate;
 }
 
 function distance(a: Point, b: Point): number {
