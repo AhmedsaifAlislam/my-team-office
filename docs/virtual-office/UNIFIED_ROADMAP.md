@@ -32,7 +32,7 @@ This remains automated geometry validation, not a substitute for browser/WebGL v
 
 Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests assert physical separation, walkability, and explicit capacity exhaustion.
 
-A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. Remaining: browser visual acceptance, reservation expiry/recovery policy, and corridor/doorway reservations beyond the destination slot.
+A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. The current “return team to assigned workstations” control is sequential individual commands, not an atomic batch-allocation API. Remaining: true batch pre-allocation, reservation expiry/recovery policy, persistent corridor/doorway reservations, yielding/queueing, and browser visual acceptance.
 
 1. Treat multi-select drag-to-zone as one batch allocation request, not N independent commands targeting the same anchor.
 2. Allocate a distinct valid parking/workstation/meeting slot for every selected agent before dispatch.
@@ -54,7 +54,11 @@ Acceptance:
 - Only the assigned owner may occupy their chair; all other agents treat it as blocked.
 - Missing or duplicate workstation assignments are detected and surfaced, not silently mapped to another desk.
 
-**Audit finding (implementation gap):** the current workstation helper accepts a numeric array index, and the scene/API/reconciler derive that index from the desks collection order (including `createdAt` sorting). The `desks_v2` schema already stores a persistent desk ID and X/Y coordinates, but the current 3D layout helper does not use those fields as the workstation's canonical identity/position. This means the visual seat assignment can depend on query order rather than an explicit employee-to-seat key. Before adding sitting/work animations, replace index-derived identity with a persistent workstation mapping and verify all consumers (scene, manual movement, task movement, occupancy projection) use the same mapping. Do not silently reinterpret existing desk coordinates until their coordinate system is audited.
+**Implementation status:** persistent workstation identity is now stored in `desks_v2.workstation_slot` by migration `0018_persistent_workstation_slots`. Scene rendering, CSS fallback, manual movement, task movement, and desk listing resolve the same employee-linked slot. Missing or out-of-range assignments fail closed. Legacy desk X/Y values remain untouched; the visual 2x4 workstation layout is currently resolved from the explicit slot.
+
+### Route-visualization safety hardening
+
+Malformed, missing, truncated, or endpoint-mismatched persisted waypoint arrays now hold the character at the command origin. The renderer no longer synthesizes a direct origin-to-destination segment in those cases, because that fallback can cut through walls or furniture. Valid server-authored routes are preserved exactly. Automated regression coverage verifies malformed and disconnected routes fail closed. This is a software safeguard; browser/WebGL acceptance is still required.
 
 ## P1 — Multi-agent traffic management
 
