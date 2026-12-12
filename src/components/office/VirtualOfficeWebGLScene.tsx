@@ -8,7 +8,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getAgentZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementDirection, officeMovementPosition, parseOfficeWaypoints } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
-import { getWorkstationLayout, getWorkstationSeat } from '@/lib/office/workstations';
+import { getWorkstationLayout, getWorkstationSeat, WORKSTATION_GEOMETRY } from '@/lib/office/workstations';
 
 type OfficeZone = 'desk' | 'boardroom' | 'cafeteria' | 'lazy_room';
 type SceneAgent = { id: string; name: string; roleCode: string; color: string; zone: string; status: string };
@@ -182,16 +182,24 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
     if (!workstation) continue;
     const x = workstation.worldX;
     const z = workstation.worldZ;
-    box(scene, x, 0.82, z, 1.8, 0.12, 0.55, materials.wood);
-    box(scene, x - 0.7, 0.39, z - 0.2, 0.07, 0.78, 0.07, materials.metal);
-    box(scene, x + 0.7, 0.39, z - 0.2, 0.07, 0.78, 0.07, materials.metal);
-    box(scene, x - 0.7, 0.39, z + 0.2, 0.07, 0.78, 0.07, materials.metal);
-    box(scene, x + 0.7, 0.39, z + 0.2, 0.07, 0.78, 0.07, materials.metal);
-    box(scene, x, 1.23, z - 0.19, 0.66, 0.44, 0.06, materials.metal);
-    box(scene, x, 1.23, z - 0.15, 0.58, 0.34, 0.025, materials.screen);
-    box(scene, x, 0.91, z + 0.08, 0.48, 0.035, 0.16, materials.darkWood);
-    box(scene, x, 0.43, z + 0.62, 0.65, 0.12, 0.5, materials.seat);
-    box(scene, x, 0.72, z + 0.8, 0.65, 0.58, 0.1, materials.seat);
+    const g = WORKSTATION_GEOMETRY;
+    box(scene, x, g.deskTop.centerY, z, g.deskTop.width, g.deskTop.height, g.deskTop.depth, materials.wood);
+    for (const sideX of [-1, 1]) {
+      for (const sideZ of [-1, 1]) {
+        box(scene, x + sideX * g.deskLeg.offsetX, g.deskLeg.centerY, z + sideZ * g.deskLeg.offsetZ,
+          g.deskLeg.width, g.deskLeg.height, g.deskLeg.depth, materials.metal);
+      }
+    }
+    box(scene, x, g.monitorStand.centerY, z + g.monitorStand.offsetZ,
+      g.monitorStand.width, g.monitorStand.height, g.monitorStand.depth, materials.metal);
+    box(scene, x, g.monitorScreen.centerY, z + g.monitorScreen.offsetZ,
+      g.monitorScreen.width, g.monitorScreen.height, g.monitorScreen.depth, materials.screen);
+    box(scene, x, g.keyboard.centerY, z + g.keyboard.offsetZ,
+      g.keyboard.width, g.keyboard.height, g.keyboard.depth, materials.darkWood);
+    box(scene, x, g.chairSeat.centerY, z + g.chairSeat.offsetZ,
+      g.chairSeat.width, g.chairSeat.height, g.chairSeat.depth, materials.seat);
+    box(scene, x, g.chairBack.centerY, z + g.chairBack.offsetZ,
+      g.chairBack.width, g.chairBack.height, g.chairBack.depth, materials.seat);
   }
 
   // Meeting table and six seats.
