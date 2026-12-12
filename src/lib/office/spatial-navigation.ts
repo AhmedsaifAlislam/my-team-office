@@ -77,9 +77,9 @@ function reservedAt(x: number, y: number, routes: Point[][]): boolean {
       const lengthSquared = dx * dx + dy * dy;
       const projection = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
         ((x - a.x) * dx + (y - a.y) * dy) / lengthSquared));
-      if (Math.hypot(x - (a.x + projection * dx), y - (a.y + projection * dy)) < 38) return true;
+      if (Math.hypot(x - (a.x + projection * dx), y - (a.y + projection * dy)) < 48) return true;
     }
-    return route.length === 1 && Math.hypot(x - route[0].x, y - route[0].y) < 38;
+    return route.length === 1 && Math.hypot(x - route[0].x, y - route[0].y) < 48;
   });
 }
 
