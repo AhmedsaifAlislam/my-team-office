@@ -43,6 +43,7 @@ function normalizedForAgent(
   movements: OfficeMovementVisual[],
   desks: SceneDesk[],
   now: number,
+  allAgents: SceneAgent[],
 ): OfficeWorldPoint | null {
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
@@ -54,7 +55,8 @@ function normalizedForAgent(
     const seat = getWorkstationSeat(workstationIndex);
     if (seat) return seat;
   }
-  const point = getAgentZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk', index);
+  const zoneIndex = Math.max(0, allAgents.filter((item) => item.zone === agent.zone).findIndex((item) => item.id === agent.id));
+  const point = getAgentZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk', zoneIndex);
   return point ? officePointToWorld(point, 0) : null;
 }
 function box(parent: any, x: number, y: number, z: number, width: number, height: number, depth: number, material: any, castShadow = true): any {
@@ -464,7 +466,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           agentGroups.set(agent.id, group);
           scene.add(group);
         }
-        const position = normalizedForAgent(agent, index, current.movements, current.desks, now);
+        const position = normalizedForAgent(agent, index, current.movements, current.desks, now, current.agents);
         if (!position) {
           group.visible = false;
           return;
