@@ -16,7 +16,8 @@
     "test:office-movement-integration": "tsx scripts/test-office-movement-integration.ts",
     "test:office-movement-visualization": "tsx scripts/test-office-movement-visualization.ts",
     "test:office-scene-coordinates": "tsx scripts/test-office-scene-coordinates.ts",
-    "test:office-task-movement-policy": "tsx scripts/test-office-task-movement-policy.ts"
+    "test:office-task-movement-policy": "tsx scripts/test-office-task-movement-policy.ts",
+    "test:office-movement-traffic": "tsx scripts/test-office-movement-traffic.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.6.0",
