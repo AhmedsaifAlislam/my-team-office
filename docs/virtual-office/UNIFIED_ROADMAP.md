@@ -11,7 +11,7 @@ Passing automated tests does not prove that the actual browser scene is collisio
 ## P0 — Verify and eliminate visible spatial defects
 
 1. Use one authoritative coordinate transform shared by Three.js world coordinates, furniture/character geometry, pointer picking, navigation grid, persisted waypoints, and destination anchors.
-2. Derive collision volumes from the same scene/furniture definitions used to render meshes; avoid duplicated hand-authored dimensions.
+2. Derive collision volumes from the same scene/furniture definitions used to render meshes; avoid duplicated hand-entered dimensions.
 3. Validate the complete character body/capsule, not just its center point. Include shoulder/head clearance, chair footprint, desk overhang, wall thickness, door openings, and pointer-picking accuracy.
 4. Validate every A* edge and every smoothed/interpolated animation segment against swept collision geometry. A safe polyline is insufficient if rendering interpolation cuts corners through furniture.
 5. Render the exact persisted route without visual shortcuts or secondary coordinate offsets. Reconcile route changes without teleporting.
@@ -30,7 +30,7 @@ This remains automated geometry validation, not a substitute for browser/WebGL v
 
 ## P0 — Distinct destinations for group drag and crowding
 
-Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests now assert physical separation, walkability, and explicit capacity exhaustion.
+Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests assert physical separation, walkability, and explicit capacity exhaustion.
 
 A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. Remaining: browser visual acceptance, reservation expiry/recovery policy, and corridor/doorway reservations beyond the destination slot.
 
@@ -53,6 +53,8 @@ Acceptance:
 - Work, waiting, blocked, review, meeting, break, and return-to-work states have explicit transitions and matching animations.
 - Only the assigned owner may occupy their chair; all other agents treat it as blocked.
 - Missing or duplicate workstation assignments are detected and surfaced, not silently mapped to another desk.
+
+**Audit finding (implementation gap):** the current workstation helper accepts a numeric array index, and the scene/API/reconciler derive that index from the desks collection order (including `createdAt` sorting). The `desks_v2` schema already stores a persistent desk ID and X/Y coordinates, but the current 3D layout helper does not use those fields as the workstation's canonical identity/position. This means the visual seat assignment can depend on query order rather than an explicit employee-to-seat key. Before adding sitting/work animations, replace index-derived identity with a persistent workstation mapping and verify all consumers (scene, manual movement, task movement, occupancy projection) use the same mapping. Do not silently reinterpret existing desk coordinates until their coordinate system is audited.
 
 ## P1 — Multi-agent traffic management
 
