@@ -43,7 +43,7 @@ function normalizedForAgent(
   movements: OfficeMovementVisual[],
   desks: SceneDesk[],
   now: number,
-): OfficeWorldPoint {
+): OfficeWorldPoint | null {
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
   if (movement && !(movement.status === 'arrived' && movement.targetZone === 'desk')) {
@@ -55,7 +55,7 @@ function normalizedForAgent(
     if (seat) return seat;
   }
   const point = getAgentZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk', index);
-  return officePointToWorld(point, 0);
+  return point ? officePointToWorld(point, 0) : null;
 }
 function box(parent: any, x: number, y: number, z: number, width: number, height: number, depth: number, material: any, castShadow = true): any {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -465,6 +465,10 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           scene.add(group);
         }
         const position = normalizedForAgent(agent, index, current.movements, current.desks, now);
+        if (!position) {
+          group.visible = false;
+          return;
+        }
         group.position.set(position.x, 0, position.z);
         const assignedDeskIndex = current.desks.findIndex((desk) => desk.agentId === agent.id);
         const latestMovement = current.movements.find((item) => item.agentId === agent.id &&
