@@ -1,9 +1,10 @@
-import { and, desc, eq, inArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, desks, officeMovementsV2, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
 import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
+import { getWorkstationLayout } from '@/lib/office/workstations';
 import {
   isManualMovementOverride,
   selectTaskMovementIntent,
@@ -83,19 +84,17 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
         if (!agent || agent.id === 'saif-user' || !isOfficeZone(agent.zone)) return null;
         if (agent.zone === intent.targetZone) return null;
 
-        const [desk] = await tx.select().from(desks).where(eq(desks.agentId, agentId)).limit(1);
-        if (intent.targetZone === 'desk' && !desk) return null;
-        const origin = agent.zone === 'desk' && desk
-          ? {
-              x: Math.max(0, Math.min(1000, Math.round(((desk.x - 50) / 142) * 1000))),
-              y: Math.max(0, Math.min(1000, Math.round(((desk.y - 160) / 196) * 1000))),
-            }
-          : undefined;
+        const workstations = await tx.select().from(desks).orderBy(asc(desks.createdAt));
+        const workstationIndex = workstations.findIndex((item) => item.agentId === agentId);
+        const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
+        if (intent.targetZone === 'desk' && !workstation) return null;
+        const origin = agent.zone === 'desk' && workstation ? workstation.approachPoint : undefined;
+        const destination = intent.targetZone === 'desk' ? workstation?.approachPoint : undefined;
         const activeRoutes = await tx.select({ waypointsJson: officeMovementsV2.waypointsJson })
           .from(officeMovementsV2)
           .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
         const route = planOfficeMovementWithTraffic(
-          agent.zone as OfficeZone, intent.targetZone, origin, parseReservedMovementRoutes(activeRoutes),
+          agent.zone as OfficeZone, intent.targetZone, origin, parseReservedMovementRoutes(activeRoutes), [], agentId, destination,
         );
         const now = new Date();
         const nowIso = now.toISOString();
