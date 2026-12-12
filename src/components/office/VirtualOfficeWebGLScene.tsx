@@ -12,7 +12,7 @@ import { getWorkstationLayout, getWorkstationSeat, WORKSTATION_GEOMETRY } from '
 
 type OfficeZone = 'desk' | 'boardroom' | 'cafeteria' | 'lazy_room';
 type SceneAgent = { id: string; name: string; roleCode: string; color: string; zone: string; status: string };
-type SceneDesk = { id: string; label: string; agentId: string; x: number; y: number; isOccupied: boolean };
+type SceneDesk = { id: string; label: string; agentId: string; x: number; y: number; workstationSlot: number; isOccupied: boolean };
 type SceneProps = {
   agents: SceneAgent[]; desks: SceneDesk[]; movements: OfficeMovementVisual[];
   selectedAgentId: string | null; manual: boolean; filter?: string; zoom: number;
@@ -50,9 +50,9 @@ function normalizedForAgent(
   if (movement && !(movement.status === 'arrived' && movement.targetZone === 'desk')) {
     return officePointToWorld(officeMovementPosition(movement, now), 0);
   }
-  const workstationIndex = desks.findIndex((desk) => desk.agentId === agent.id);
-  if (agent.zone === 'desk' && workstationIndex >= 0) {
-    const seat = getWorkstationSeat(workstationIndex);
+  const assignedDesk = desks.find((desk) => desk.agentId === agent.id);
+  if (agent.zone === 'desk' && assignedDesk) {
+    const seat = getWorkstationSeat(assignedDesk.workstationSlot);
     if (seat) return seat;
   }
   const zoneIndex = Math.max(0, allAgents.filter((item) => item.zone === agent.zone).findIndex((item) => item.id === agent.id));
@@ -176,9 +176,8 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
   });
 
   // Eight reusable workstations.
-  const workstationCount = Math.min(8, desks.length);
-  for (let i = 0; i < workstationCount; i += 1) {
-    const workstation = getWorkstationLayout(i);
+  for (const desk of desks) {
+    const workstation = getWorkstationLayout(desk.workstationSlot);
     if (!workstation) continue;
     const x = workstation.worldX;
     const z = workstation.worldZ;
@@ -480,10 +479,10 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           return;
         }
         group.position.set(position.x, 0, position.z);
-        const assignedDeskIndex = current.desks.findIndex((desk) => desk.agentId === agent.id);
+        const assignedDesk = current.desks.find((desk) => desk.agentId === agent.id);
         const latestMovement = current.movements.find((item) => item.agentId === agent.id &&
           ['queued', 'moving', 'arrived'].includes(item.status));
-        const seatedAtAssignedDesk = agent.zone === 'desk' && assignedDeskIndex >= 0 &&
+        const seatedAtAssignedDesk = agent.zone === 'desk' && Boolean(assignedDesk) &&
           (!latestMovement || (latestMovement.status === 'arrived' && latestMovement.targetZone === 'desk'));
         const currentMovement = active.find((item) => item.agentId === agent.id);
         group.visible = current.filter === 'all' || agent.zone === current.filter || currentMovement?.targetZone === current.filter;
