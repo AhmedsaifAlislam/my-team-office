@@ -86,9 +86,8 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
 
         const staff = await tx.select().from(agents).where(ne(agents.id, 'saif-user')).orderBy(asc(agents.createdAt));
         const agentIndex = staff.findIndex((item) => item.id === agentId);
-        const workstations = await tx.select().from(desks).orderBy(asc(desks.createdAt));
-        const workstationIndex = workstations.findIndex((item) => item.agentId === agentId);
-        const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
+        const [workstationRecord] = await tx.select().from(desks).where(eq(desks.agentId, agentId)).limit(1);
+        const workstation = workstationRecord ? getWorkstationLayout(workstationRecord.workstationSlot) : null;
         if (intent.targetZone === 'desk' && !workstation) return null;
         const activeRoutes = await tx.select({
           agentId: officeMovementsV2.agentId,
