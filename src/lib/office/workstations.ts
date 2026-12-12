@@ -16,7 +16,8 @@ export function getWorkstationLayout(index: number): WorkstationLayout | null {
   const worldX = (deskPixelX - 550) / 50;
   const worldZ = (deskPixelY - 365) / 50;
   const seatPixelY = deskPixelY + 31;
-  const approachPixelY = deskPixelY + 80;
+  const approachPixelX = deskPixelX + (index % 2 === 0 ? 70 : -70);
+  const approachPixelY = deskPixelY + 31;
   return {
     deskPixelX,
     deskPixelY,
@@ -25,7 +26,7 @@ export function getWorkstationLayout(index: number): WorkstationLayout | null {
     seatWorldX: worldX,
     seatWorldZ: (seatPixelY - 365) / 50,
     approachPoint: {
-      x: (deskPixelX - 20) / 1.04,
+      x: (approachPixelX - 20) / 1.04,
       y: (approachPixelY - 20) / 0.69,
     },
   };
