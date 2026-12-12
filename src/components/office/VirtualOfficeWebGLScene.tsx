@@ -5,7 +5,7 @@ import type { OfficeMovementVisual } from '@/lib/office/movement-visualization';
 import type { OfficeWorldPoint } from '@/lib/office/scene-coordinates';
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
+import { getAgentZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementDirection, officeMovementPosition, parseOfficeWaypoints } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
 import { getWorkstationLayout, getWorkstationSeat } from '@/lib/office/workstations';
@@ -47,15 +47,15 @@ function normalizedForAgent(
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
   if (movement && !(movement.status === 'arrived' && movement.targetZone === 'desk')) {
-    return officePointToWorld(officeMovementPosition(movement, now), index);
+    return officePointToWorld(officeMovementPosition(movement, now), 0);
   }
   const workstationIndex = desks.findIndex((desk) => desk.agentId === agent.id);
   if (agent.zone === 'desk' && workstationIndex >= 0) {
     const seat = getWorkstationSeat(workstationIndex);
     if (seat) return seat;
   }
-  const point = getZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk');
-  return officePointToWorld(point, index);
+  const point = getAgentZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk', index);
+  return officePointToWorld(point, 0);
 }
 function box(parent: any, x: number, y: number, z: number, width: number, height: number, depth: number, material: any, castShadow = true): any {
   const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), material);
@@ -403,7 +403,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           const destination = { x: movement.destinationX, y: movement.destinationY };
           const waypoints = parseOfficeWaypoints(movement.waypointsJson, origin, destination);
           const routePoints = waypoints.map((point) => {
-            const world = officePointToWorld(point, agentIndex);
+            const world = officePointToWorld(point, 0);
             return new THREE.Vector3(world.x, 0.075, world.z);
           });
           const routeGeometry = new THREE.BufferGeometry().setFromPoints(routePoints);
@@ -415,7 +415,7 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
           route.computeLineDistances();
           const group = new THREE.Group();
           group.add(route);
-          const targetWorld = officePointToWorld(destination, agentIndex);
+          const targetWorld = officePointToWorld(destination, 0);
           const target = new THREE.Mesh(
             new THREE.TorusGeometry(0.34, 0.035, 8, 32),
             new THREE.MeshBasicMaterial({ color: roleColor, transparent: true, opacity: 0.88 }),
