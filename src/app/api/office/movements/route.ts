@@ -114,10 +114,10 @@ async function handleMovementPost(req: Request) {
       const workstation = workstationIndex >= 0 ? getWorkstationLayout(workstationIndex) : null;
       if (targetZone === 'desk' && !workstation) return { error: 'لا توجد محطة عمل مرئية مخصصة لهذا الموظف', status: 409 as const };
       const origin = agent.zone === 'desk' && workstation
-        ? workstation.approachPoint
+        ? workstation.seatPoint
         : getAgentZoneAnchor(agent.zone as OfficeZone, Math.max(0, agentIndex));
       const destination = targetZone === 'desk'
-        ? workstation?.approachPoint
+        ? workstation?.seatPoint
         : getAgentZoneAnchor(targetZone, Math.max(0, agentIndex));
       const occupiedAgents = staff
         .filter((item) => item.id !== agent.id && isOfficeZone(item.zone) && item.zone !== 'desk')
@@ -131,7 +131,7 @@ async function handleMovementPost(req: Request) {
         .where(inArray(officeMovementsV2.status, ['queued', 'moving']));
       const route = planOfficeMovementWithTraffic(
         agent.zone as OfficeZone, targetZone, origin, parseReservedMovementRoutes(activeRoutes),
-        occupiedAgents, agent.id, destination,
+        occupiedAgents, agent.id, destination, workstation ? [workstation.collisionId] : [],
       );
       const eta = new Date(now.getTime() + route.durationMs).toISOString();
       const movement = {
