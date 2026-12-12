@@ -1,3 +1,6 @@
+import type { OfficeAgentOccupancy } from './spatial-navigation';
+import { findOfficePath } from './spatial-navigation';
+
 export const OFFICE_ZONES = ['desk', 'boardroom', 'cafeteria', 'lazy_room'] as const;
 export type OfficeZone = (typeof OFFICE_ZONES)[number];
 export type Point = { x: number; y: number };
@@ -8,13 +11,13 @@ const ZONE_ANCHORS: Record<OfficeZone, Point> = {
   cafeteria: { x: 790, y: 720 },
   lazy_room: { x: 410, y: 800 },
 };
-const HUB: Point = { x: 540, y: 510 };
-const TRAFFIC_HUBS: Point[] = [
-  HUB,
-  { x: 430, y: 430 }, { x: 540, y: 370 }, { x: 650, y: 430 },
-  { x: 650, y: 590 }, { x: 540, y: 650 }, { x: 430, y: 590 },
-  { x: 470, y: 510 }, { x: 610, y: 510 },
-];
+
+export class OfficeRouteUnavailableError extends Error {
+  constructor() {
+    super('لا يوجد مسار آمن متاح إلى الوجهة المطلوبة');
+    this.name = 'OfficeRouteUnavailableError';
+  }
+}
 
 export function isOfficeZone(value: unknown): value is OfficeZone {
   return typeof value === 'string' && (OFFICE_ZONES as readonly string[]).includes(value);
@@ -28,66 +31,54 @@ function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function pointToSegmentDistance(point: Point, start: Point, end: Point): number {
-  const dx = end.x - start.x;
-  const dy = end.y - start.y;
-  const lengthSquared = dx * dx + dy * dy;
-  if (lengthSquared === 0) return distance(point, start);
-  const projection = Math.max(0, Math.min(1,
-    ((point.x - start.x) * dx + (point.y - start.y) * dy) / lengthSquared));
-  return distance(point, { x: start.x + projection * dx, y: start.y + projection * dy });
+function buildRoute(
+  sourceZone: OfficeZone,
+  targetZone: OfficeZone,
+  origin: Point,
+  reservedRoutes: Point[][] = [],
+  agents: OfficeAgentOccupancy[] = [],
+  ignoreAgentId?: string,
+) {
+  const requestedDestination = getZoneAnchor(targetZone);
+  const path = findOfficePath(origin, requestedDestination, {
+    reservedRoutes,
+    agents,
+    ignoreAgentId,
+  });
+  if (!path || path.length < 2) throw new OfficeRouteUnavailableError();
+  const start = path[0];
+  const destination = path[path.length - 1];
+  const length = path.slice(1).reduce((total, point, index) => total + distance(path[index], point), 0);
+  const durationMs = Math.max(2500, Math.min(30000, Math.round(length * 14)));
+  return { origin: start, destination, waypoints: path, durationMs, sourceZone, targetZone };
 }
 
-function routeSeparation(hub: Point, reservedRoutes: Point[][]): number {
-  if (reservedRoutes.length === 0) return Number.POSITIVE_INFINITY;
-  let closest = Number.POSITIVE_INFINITY;
-  for (const reserved of reservedRoutes) {
-    for (let index = 1; index < reserved.length; index += 1) {
-      closest = Math.min(closest, pointToSegmentDistance(hub, reserved[index - 1], reserved[index]));
-    }
-  }
-  return closest;
-}
-
-function buildRoute(sourceZone: OfficeZone, targetZone: OfficeZone, origin: Point, hub: Point) {
-  const destination = getZoneAnchor(targetZone);
-  const waypoints = sourceZone === targetZone ? [origin, destination] : [origin, hub, destination];
-  const length = waypoints.slice(1).reduce((total, point, index) => total + distance(waypoints[index], point), 0);
-  const durationMs = Math.max(2500, Math.min(20000, Math.round(length * 12)));
-  return { origin, destination, waypoints, durationMs };
-}
-
-/** Server-owned deterministic route in normalized 0..1000 scene coordinates. */
+/** Server-owned A* route through the office's furniture-aware navigation mesh. */
 export function planOfficeMovement(sourceZone: OfficeZone, targetZone: OfficeZone, origin?: Point) {
-  return buildRoute(sourceZone, targetZone, origin ?? getZoneAnchor(sourceZone), HUB);
+  return buildRoute(sourceZone, targetZone, origin ?? getZoneAnchor(sourceZone));
 }
 
 /**
- * Select a deterministic route through the clearest available corridor.
- * Existing persisted routes act as soft spatial reservations; endpoints remain
- * authoritative and route timing/lifecycle are unchanged.
+ * Active persisted routes become hard spatial reservations, not merely route
+ * scoring hints. If every corridor is occupied, the caller must wait/retry
+ * rather than send an agent through another character.
  */
 export function planOfficeMovementWithTraffic(
   sourceZone: OfficeZone,
   targetZone: OfficeZone,
   origin: Point | undefined,
   reservedRoutes: Point[][],
+  agents: OfficeAgentOccupancy[] = [],
+  ignoreAgentId?: string,
 ) {
-  const start = origin ?? getZoneAnchor(sourceZone);
-  if (sourceZone === targetZone || reservedRoutes.length === 0) {
-    return buildRoute(sourceZone, targetZone, start, HUB);
-  }
-  let best = buildRoute(sourceZone, targetZone, start, TRAFFIC_HUBS[0]);
-  let bestSeparation = routeSeparation(best.waypoints[1], reservedRoutes);
-  for (const hub of TRAFFIC_HUBS.slice(1)) {
-    const candidate = buildRoute(sourceZone, targetZone, start, hub);
-    const separation = routeSeparation(candidate.waypoints[1], reservedRoutes);
-    if (separation > bestSeparation) {
-      best = candidate;
-      bestSeparation = separation;
-    }
-  }
-  return best;
+  return buildRoute(
+    sourceZone,
+    targetZone,
+    origin ?? getZoneAnchor(sourceZone),
+    reservedRoutes,
+    agents,
+    ignoreAgentId,
+  );
 }
 
 export const ACTIVE_MOVEMENT_STATUSES = ['queued', 'moving'] as const;
