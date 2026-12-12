@@ -2,10 +2,11 @@ import { NextRequest, NextResponse } from "next/server";
 import { desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { activityEvents } from "@/db/schema/events";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requirePermission, requireFreshPermission, Permission, sessionHasFreshPermission } from "@/lib/auth/permissions";
+import { requireCanonicalAgentId } from "@/lib/auth/identity";
 
 export async function GET(req: NextRequest) {
-  const auth = requirePermission(req as any, Permission.CAN_READ_STATE);
+  const auth = await requireFreshPermission(req as any, Permission.CAN_READ_STATE);
   if (!auth.authorized) return auth.response!;
 
   const session = auth.session!;

@@ -4,7 +4,7 @@ import { db } from '@/db';
 import { requestMetricsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 
-type ApiHandler = (request: NextRequest, ...args: any[]) => Promise<NextResponse>;
+type ApiHandler = (request: NextRequest, ...args: any[]) => Promise<Response>;
 
 const globalForMetrics = globalThis as typeof globalThis & { __requestMetricsPrunedAt?: number };
 const METRIC_RETENTION_DAYS = 30;
@@ -87,7 +87,7 @@ export function withApiMetrics<T extends ApiHandler>(handler: T): T {
     const route = normalizeRoute(new URL(request.url).pathname);
     const correlationId = safeCorrelationId(request.headers.get('x-correlation-id'));
 
-    let response: NextResponse;
+    let response: Response;
     try {
       response = await handler(request, ...args);
     } catch (error) {

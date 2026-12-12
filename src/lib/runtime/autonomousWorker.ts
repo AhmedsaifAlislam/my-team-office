@@ -4,13 +4,15 @@
  */
 
 import { db } from '@/db';
-import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, runtimeEventsV2 } from '@/db/schema';
-import { eq, desc, asc, sql, and, inArray, lte, or } from 'drizzle-orm';
+import { agents, activityEvents, tasksV2, proposals, bridgeJobsV2, inboxItemsV2, runtimeEventsV2, officeMovementsV2 } from '@/db/schema';
+import { eq, desc, asc, sql, and, inArray, lte, or, notExists } from 'drizzle-orm';
 import { callFreeLlmWithFallback } from '@/lib/ai/freellm';
 import { cleanReply, isDegenerateReply } from '@/lib/ai/guardrails';
 import { autonomousEventBus, type AutonomousEvent, type AutonomousEventType } from './eventBus';
 import { formatMemoryContext, retrieveAgentMemories } from '@/lib/memory/retrieval';
 import { generateId } from '@/lib/utils';
+import { reconcileDueOfficeMovements } from '@/lib/office/movement-reconciler';
+import { reconcileTaskDrivenOfficeMovements } from '@/lib/office/task-movement-reconciler';
 
 // Staff agent IDs (using canonical DB IDs, not legacy)
 export const STAFF_AGENT_IDS = ['ops', 'sultan'] as const;
@@ -200,7 +202,7 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
     createdAt: nowIso,
   }).onConflictDoNothing();
 
-  // Update agent zone and status
+  // Atomically avoid overwriting a server-owned active movement.
   try {
     await db
       .update(agents)
@@ -209,9 +211,27 @@ async function executeAgentTick(agentId: string, stats: LiveWorkspaceStats, nowI
         status: snap.statusLabel,
         updatedAt: nowIso,
       })
-      .where(eq(agents.id, agentId));
-  } catch {
-    // Ignore if columns differ
+      .where(and(
+        eq(agents.id, agentId),
+        notExists(
+          db.select({ id: officeMovementsV2.id })
+            .from(officeMovementsV2)
+            .where(and(
+              eq(officeMovementsV2.agentId, agentId),
+              inArray(officeMovementsV2.status, ['queued', 'moving']),
+            )),
+        ),
+        notExists(
+          db.select({ id: tasksV2.id })
+            .from(tasksV2)
+            .where(and(
+              eq(tasksV2.assigneeId, agentId),
+              inArray(tasksV2.status, ['ASSIGNED', 'IN_PROGRESS', 'BLOCKED', 'REVIEW']),
+            )),
+        ),
+      ));
+  } catch (error) {
+    console.warn('[AutonomousWorker] Presence update skipped safely:', { agentId, error });
   }
 
   return {
@@ -460,6 +480,24 @@ async function pollRuntimeQueue(): Promise<number> {
   runtimeQueueBusy = true;
   let claimedCount = 0;
   try {
+    try {
+      const arrived = await reconcileDueOfficeMovements(50);
+      if (arrived.length > 0) {
+        console.log('[AutonomousWorker] Office movements arrived:', arrived.length);
+      }
+    } catch (error) {
+      console.error('[AutonomousWorker] Office movement reconciliation failed:', error);
+    }
+
+    try {
+      const taskMoves = await reconcileTaskDrivenOfficeMovements(25);
+      if (taskMoves.length > 0) {
+        console.log('[AutonomousWorker] Task-driven office movements started:', taskMoves.length);
+      }
+    } catch (error) {
+      console.error('[AutonomousWorker] Task-driven office movement reconciliation failed:', error);
+    }
+
     const events = await claimRuntimeEvents(5);
     claimedCount = events.length;
     await Promise.all(events.map(processRuntimeEvent));
