@@ -32,6 +32,7 @@ export const officeMovementsV2 = sqliteTable('office_movements_v2', {
   correlationIdx: index('idx_office_movements_correlation').on(table.correlationId),
   idempotencyIdx: uniqueIndex('uq_office_movements_idempotency').on(table.idempotencyKey),
   activeAgentIdx: uniqueIndex('uq_office_movements_active_agent').on(table.agentId).where(sql`${table.status} IN ('queued', 'moving')`),
+  activeDestinationIdx: uniqueIndex('uq_office_movements_active_destination').on(table.targetZone, table.destinationX, table.destinationY).where(sql`${table.status} IN ('queued', 'moving')`),
 }));
 
 export type OfficeMovementV2 = typeof officeMovementsV2.$inferSelect;
