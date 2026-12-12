@@ -31,16 +31,31 @@ export function getZoneAnchor(zone: OfficeZone): Point {
 
 /** Stable, non-overlapping visual parking offset for agents outside their desks. */
 export function getAgentZoneAnchor(zone: OfficeZone, agentIndex: number): Point {
-  const cacheKey = `${zone}:${agentIndex}`;
-  const cached = ZONE_PARKING_CACHE.get(cacheKey);
+  const targetIndex = Math.max(0, Math.min(8, Math.floor(agentIndex)));
+  const targetKey = `${zone}:${targetIndex}`;
+  const cached = ZONE_PARKING_CACHE.get(targetKey);
   if (cached) return { ...cached };
-  const offsetX = ((agentIndex % 3) - 1) * 18;
-  const offsetY = ((Math.floor(agentIndex / 3) % 3) - 1) * 12;
+
   const anchor = getZoneAnchor(zone);
-  const candidate = { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
-  const safeParking = findOfficePath(candidate, candidate)?.[0] ?? candidate;
-  ZONE_PARKING_CACHE.set(cacheKey, safeParking);
-  return { ...safeParking };
+  const occupied: OfficeAgentOccupancy[] = [];
+  let selected: Point | null = null;
+  for (let index = 0; index <= targetIndex; index += 1) {
+    const cacheKey = `${zone}:${index}`;
+    const prior = ZONE_PARKING_CACHE.get(cacheKey);
+    if (prior) {
+      occupied.push({ id: cacheKey, x: prior.x, y: prior.y, radius: 28 });
+      if (index === targetIndex) selected = prior;
+      continue;
+    }
+    const offsetX = ((index % 3) - 1) * 18;
+    const offsetY = ((Math.floor(index / 3) % 3) - 1) * 12;
+    const candidate = { x: anchor.x + offsetX / 1.04, y: anchor.y + offsetY / 0.69 };
+    const safe = findOfficePath(candidate, candidate, { agents: occupied })?.[0] ?? candidate;
+    ZONE_PARKING_CACHE.set(cacheKey, safe);
+    occupied.push({ id: cacheKey, x: safe.x, y: safe.y, radius: 28 });
+    if (index === targetIndex) selected = safe;
+  }
+  return { ...(selected ?? anchor) };
 }
 
 function distance(a: Point, b: Point): number {
