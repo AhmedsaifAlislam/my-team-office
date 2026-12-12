@@ -26,7 +26,12 @@ function assertClearPath(points: { x: number; y: number }[]) {
 
 for (const source of OFFICE_ZONES) {
   for (const target of OFFICE_ZONES) {
-    const route = planOfficeMovement(source, target);
+    let route;
+    try {
+      route = planOfficeMovement(source, target);
+    } catch (error) {
+      throw new Error(`No collision-free route for ${source} -> ${target}: ${String(error)}`);
+    }
     assert.ok(route.durationMs >= 2500 && route.durationMs <= 30000);
     assert.ok(route.waypoints.length >= 2);
     assert.ok(route.waypoints.every((point) =>
