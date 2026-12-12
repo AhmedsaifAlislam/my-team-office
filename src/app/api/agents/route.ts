@@ -17,7 +17,7 @@ async function gETHandler(req: Request) {
       .from(agents)
       .where(ne(agents.id, 'saif-user'))
       .orderBy(asc(agents.createdAt));
-    const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
+    const allDesks = await db.select().from(desks).orderBy(asc(desks.workstationSlot));
 
     return NextResponse.json({
       agents: allAgents,
