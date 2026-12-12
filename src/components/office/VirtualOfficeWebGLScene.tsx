@@ -8,9 +8,10 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { getZoneAnchor, isOfficeZone } from '@/lib/office/movement-planner';
 import { officeMovementDirection, officeMovementPosition, parseOfficeWaypoints } from '@/lib/office/movement-visualization';
 import { OFFICE_ZONE_BOUNDS, officePointToWorld, officeWorldPointToZone } from '@/lib/office/scene-coordinates';
+import { getWorkstationLayout, getWorkstationSeat } from '@/lib/office/workstations';
 
 type OfficeZone = 'desk' | 'boardroom' | 'cafeteria' | 'lazy_room';
-type SceneAgent = { id: string; name: string; roleCode: string; color: string; zone: string };
+type SceneAgent = { id: string; name: string; roleCode: string; color: string; zone: string; status: string };
 type SceneDesk = { id: string; label: string; agentId: string; x: number; y: number; isOccupied: boolean };
 type SceneProps = {
   agents: SceneAgent[]; desks: SceneDesk[]; movements: OfficeMovementVisual[];
@@ -36,12 +37,24 @@ const ROLE_COLORS: Record<string, number> = {
 
 function pxToWorldX(px: number) { return (px - 550) / 50; }
 function pxToWorldZ(px: number) { return (px - 365) / 50; }
-function normalizedForAgent(agent: SceneAgent, index: number, movements: OfficeMovementVisual[], now: number): OfficeWorldPoint {
+function normalizedForAgent(
+  agent: SceneAgent,
+  index: number,
+  movements: OfficeMovementVisual[],
+  desks: SceneDesk[],
+  now: number,
+): OfficeWorldPoint {
   const movement = movements.find((item) => item.agentId === agent.id &&
     ['queued', 'moving', 'arrived'].includes(item.status));
-  const point = movement
-    ? officeMovementPosition(movement, now)
-    : getZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk');
+  if (movement && !(movement.status === 'arrived' && movement.targetZone === 'desk')) {
+    return officePointToWorld(officeMovementPosition(movement, now), index);
+  }
+  const workstationIndex = desks.findIndex((desk) => desk.agentId === agent.id);
+  if (agent.zone === 'desk' && workstationIndex >= 0) {
+    const seat = getWorkstationSeat(workstationIndex);
+    if (seat) return seat;
+  }
+  const point = getZoneAnchor(isOfficeZone(agent.zone) ? agent.zone : 'desk');
   return officePointToWorld(point, index);
 }
 function box(parent: any, x: number, y: number, z: number, width: number, height: number, depth: number, material: any, castShadow = true): any {
@@ -163,8 +176,10 @@ function buildEnvironment(scene: any, desks: SceneDesk[] = []) {
   // Eight reusable workstations.
   const workstationCount = Math.min(8, desks.length);
   for (let i = 0; i < workstationCount; i += 1) {
-    const x = pxToWorldX(80 + 25 + (i % 2) * 195 + 61);
-    const z = pxToWorldZ(90 + 45 + Math.floor(i / 2) * 58 + 26);
+    const workstation = getWorkstationLayout(i);
+    if (!workstation) continue;
+    const x = workstation.worldX;
+    const z = workstation.worldZ;
     box(scene, x, 0.82, z, 2.25, 0.12, 1.05, materials.wood);
     box(scene, x - 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
     box(scene, x + 0.9, 0.39, z - 0.38, 0.08, 0.78, 0.08, materials.metal);
@@ -269,7 +284,7 @@ function createAgent(agent: SceneAgent, shared: SharedAgentAssets): any {
   group.add(ring);
   const label = makeTextSprite(agent.name);
   group.add(label);
-  group.userData.parts = { leftLeg, rightLeg, leftArm, rightArm, ring, uniform, label };
+  group.userData.parts = { body, head, leftLeg, rightLeg, leftArm, rightArm, ring, uniform, label };
   group.traverse((item: any) => { if (item.isMesh) { item.castShadow = true; item.receiveShadow = true; } });
   return group;
 }
