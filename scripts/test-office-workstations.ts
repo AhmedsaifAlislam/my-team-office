@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getWorkstationLayout, getWorkstationSeat } from '../src/lib/office/workstations';
+import { getWorkstationLayout, getWorkstationLayoutForDesk, getWorkstationSeat } from '../src/lib/office/workstations';
 import { getAgentZoneAnchor, OFFICE_ZONES } from '../src/lib/office/movement-planner';
 import { findOfficePath, isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
 
@@ -20,6 +20,25 @@ for (let index = 0; index < 8; index += 1) {
   const routeToSeat = findOfficePath(layout.approachPoint, layout.seatPoint, { ignoreObstacleIds: [layout.collisionId] });
   assert.ok(routeToSeat, `workstation ${index} must have a collision-free approach into its own chair`);
 }
+// Persisted workstation slots must resolve identically regardless of API/query ordering.
+const assignedDesks = [
+  { id: 'desk-c', workstationSlot: 2 },
+  { id: 'desk-a', workstationSlot: 0 },
+  { id: 'desk-d', workstationSlot: 3 },
+  { id: 'desk-b', workstationSlot: 1 },
+];
+const expectedByDesk = new Map(assignedDesks.map((desk) => [
+  desk.id,
+  getWorkstationLayout(desk.workstationSlot)?.seatPoint,
+]));
+for (const desk of [...assignedDesks].reverse()) {
+  assert.deepEqual(getWorkstationLayoutForDesk(desk)?.seatPoint, expectedByDesk.get(desk.id),
+    'desk identity must preserve its assigned seat when query order changes');
+}
+assert.equal(getWorkstationLayoutForDesk(null), null, 'missing desk assignment must not fall back to another seat');
+assert.equal(getWorkstationLayoutForDesk({ workstationSlot: 8 }), null,
+  'out-of-range persisted workstation slots must fail closed');
+
 for (const zone of OFFICE_ZONES) {
   const parking = [];
   for (let index = 0; index < 9; index += 1) {
