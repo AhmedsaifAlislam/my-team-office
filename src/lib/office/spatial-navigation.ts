@@ -151,14 +151,14 @@ function segmentIsClear(a: Point, b: Point, options: NavigationOptions): boolean
 }
 
 /** Shortcut only when the entire swept segment remains collision-free. */
-function simplify(path: Point[], options: NavigationOptions): Point[] {
-  if (path.length <= 2) return path;
+function simplify(path: Point[], options: NavigationOptions): Point[] | null {
+  if (path.length <= 1) return path;
   const result = [path[0]];
   let anchor = 0;
   while (anchor < path.length - 1) {
     let next = path.length - 1;
     while (next > anchor + 1 && !segmentIsClear(path[anchor], path[next], options)) next -= 1;
-    if (!segmentIsClear(path[anchor], path[next], options)) return path;
+    if (!segmentIsClear(path[anchor], path[next], options)) return null;
     result.push(path[next]);
     anchor = next;
   }
@@ -204,7 +204,9 @@ export function findOfficePath(
     }
     if (!current) break;
     if (Math.hypot(current.x - target.x, current.y - target.y) <= GRID * 0.75) {
-      const path: Point[] = [target];
+      // Keep the actual A* terminal node. Omitting it would connect its
+      // predecessor directly to the requested target and could cut through furniture.
+      const path: Point[] = [{ ...current }, target];
       let cursor = currentKey;
       while (cameFrom.has(cursor)) {
         const previous = cameFrom.get(cursor)!;
