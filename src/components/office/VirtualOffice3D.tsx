@@ -4,7 +4,8 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import {useChatDock} from '@/context/ChatDockContext';
 import s from './VirtualOffice3D.module.css';
-import {getZoneAnchor,isOfficeZone} from '@/lib/office/movement-planner';
+import {getAgentZoneAnchor,isOfficeZone} from '@/lib/office/movement-planner';
+import {getWorkstationLayout} from '@/lib/office/workstations';
 import {officeMovementPosition,type OfficeMovementVisual} from '@/lib/office/movement-visualization';
 const VirtualOfficeWebGLScene=dynamic(()=>import('./VirtualOfficeWebGLScene'),{ssr:false});
 export interface VirtualOfficeAgent{id:string;name:string;roleTitle:string;roleCode:string;modelId:string;zone:string;status:string;energy:number;morale:number;color:string}
@@ -48,8 +49,8 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  const movementStatus=(status:string)=>(({queued:'في قائمة الانتظار',moving:'يتحرك الآن',arrived:'وصل',cancelled:'أُلغيت الحركة',failed:'تعذرت الحركة'} as Record<string,string>)[status]||status);
  const movementTime=(value:string|null)=>value?new Date(value).toLocaleTimeString('ar-EG',{hour:'2-digit',minute:'2-digit'}):'بانتظار البدء';
  const offset=(i:number)=>({x:((i%3)-1)*18,y:((Math.floor(i/3)%3)-1)*12});
- const toScene=(point:{x:number;y:number},i:number)=>{const o=offset(i);return{x:20+point.x*1.04+o.x,y:20+point.y*.69+o.y}};
- const pos=(a:VirtualOfficeAgent,i:number)=>toScene(isOfficeZone(a.zone)?getZoneAnchor(a.zone):getZoneAnchor('desk'),i);
+ const toScene=(point:{x:number;y:number})=>({x:20+point.x*1.04,y:20+point.y*.69});
+ const pos=(a:VirtualOfficeAgent,i:number)=>{if(a.zone==='desk'){const deskIndex=desks.findIndex(d=>d.agentId===a.id),layout=getWorkstationLayout(deskIndex);if(layout)return toScene(layout.seatPoint)}return toScene(getAgentZoneAnchor(isOfficeZone(a.zone)?a.zone:'desk',i))};
  const move=async(id:string,z:Z)=>{if(!onMoveAgent)return;setBusy(id);setError(null);try{await onMoveAgent(id,z)}catch(e){setError(e instanceof Error?e.message:'تعذر نقل الموظف')}finally{setBusy(null);setDragId(null)}};
  const down=(e:React.PointerEvent<HTMLButtonElement>,id:string)=>{if(!manual||!onMoveAgent)return;e.preventDefault();e.stopPropagation();setSelectedId(id);setDragId(id)};
  const drop=(e:React.PointerEvent<HTMLDivElement>)=>{if(!dragId)return;const r=e.currentTarget.getBoundingClientRect(),x=(e.clientX-r.left-r.width/2)/zoom+550,y=(e.clientY-r.top-r.height/2)/zoom+365,z=zones.find(v=>x>=v.x&&x<=v.x+v.w&&y>=v.y&&y<=v.y+v.h);if(z)void move(dragId,z.id);else setDragId(null)};
@@ -59,12 +60,12 @@ export function VirtualOffice3D({agents,desks,movements=[],onMoveAgent,onOpenCha
  <VirtualOfficeWebGLScene agents={agents} desks={desks} movements={movements} selectedAgentId={selected?.id||null} manual={manual} filter={filter} zoom={zoom} onSelectAgent={setSelectedId} onMoveAgent={move} onReady={()=>{setWebglReady(true);setWebglFailed(false);setError(null)}} onFallback={(cause)=>{setWebglFailed(true);setWebglReady(false);setError('تعذر تشغيل مشهد WebGL: '+cause.message)}}/>
  {(!webglReady||webglFailed)&&<div className={s.worldCamera} style={{transform:'translate(-50%,-50%) scale('+zoom+')'}}><div className={s.world}><div className={s.floor}><i/></div>
  {zones.map(z=><div key={z.id} className={[s.zone,s['zone_'+z.id],filter!=='all'&&filter!==z.id?s.dim:''].join(' ')} style={{left:z.x,top:z.y,width:z.w,height:z.h}}><i className={s.backWall}/><i className={s.sideWall}/><div className={s.zoneFloor}/><div className={s.zoneLabel}><small>{z.en}</small><b>{z.label}</b></div>
- {z.id==='desk'&&desks.slice(0,8).map((d,i)=><Desk key={d.id} x={25+(i%2)*195} y={72+Math.floor(i/2)*105} label={d.label} occupied={d.isOccupied}/>)}
+ {z.id==='desk'&&desks.slice(0,8).map((d,i)=>{const layout=getWorkstationLayout(i);return layout?<Desk key={d.id} x={layout.deskPixelX-z.x-63.5} y={layout.deskPixelY+34-z.y-70.5} label={d.label} occupied={d.isOccupied}/>:null})}
  {z.id==='boardroom'&&<div className={s.meeting}><i/><i/><i/><i/><i/><i/></div>}
  {z.id==='cafeteria'&&<><div className={s.counter}><i/><i/><i/></div><div className={s.cafeTable}/></>}
  {z.id==='lazy_room'&&<><div className={s.sofa}><i/><i/><i/></div><div className={s.plant}><i/><i/><i/></div></>}
  </div>)}
- <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),movement=movements.find(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving'||m.status==='arrived')),activeMovement=movement&&(movement.status==='queued'||movement.status==='moving'),point=movement?officeMovementPosition(movement,frameTime):null,p=point?toScene(point,i):pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y,transition:activeMovement?'none':undefined}}><Staff a={a} selected={selected?.id===a.id} moving={Boolean(activeMovement)||busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
+ <div className={s.people}>{visible.map(a=>{const i=agents.findIndex(v=>v.id===a.id),movement=movements.find(m=>m.agentId===a.id&&(m.status==='queued'||m.status==='moving'||m.status==='arrived')),activeMovement=movement&&(movement.status==='queued'||movement.status==='moving'),point=movement?officeMovementPosition(movement,frameTime):null,p=point?toScene(point):pos(a,i);return <div key={a.id} className={s.personPosition} style={{left:p.x,top:p.y,transition:activeMovement?'none':undefined}}><Staff a={a} selected={selected?.id===a.id} moving={Boolean(activeMovement)||busy===a.id||dragId===a.id} select={()=>setSelectedId(a.id)} down={e=>down(e,a.id)}/></div>})}</div>
  </div></div>}
  <div className={s.hint}>فعّل التحكم اليدوي لسحب الموظف إلى منطقة · اسحب المشهد لتدويره · عجلة الفأرة للتكبير</div><div className={s.zoom}><button onClick={()=>setZoom(v=>Math.min(1.2,v+.08))}>+</button><button onClick={()=>setZoom(v=>Math.max(.55,v-.08))}>−</button></div></div>
  <aside className={s.inspector}><div className={s.inspectorTitle}><small>TEAM CONTROL</small><b>إدارة الفريق</b></div><div className={s.mode}><span>التحكم اليدوي</span><button className={manual?s.on:''} onClick={()=>setManual(v=>!v)} aria-pressed={manual}><i/></button></div>
