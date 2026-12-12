@@ -8,15 +8,15 @@ export type WorkstationLayout = {
   approachPoint: { x: number; y: number };
 };
 
-/** Keep the logical seat, approach waypoint, and rendered furniture in one layout. */
+/** Compact 2x4 layout sized to fit the real work area without overlapping rows. */
 export function getWorkstationLayout(index: number): WorkstationLayout | null {
   if (!Number.isInteger(index) || index < 0 || index >= 8) return null;
-  const deskPixelX = 80 + 25 + (index % 2) * 195 + 61;
-  const deskPixelY = 90 + 45 + Math.floor(index / 2) * 58 + 26;
+  const deskPixelX = index % 2 === 0 ? 190 : 420;
+  const deskPixelY = 112 + Math.floor(index / 2) * 78;
   const worldX = (deskPixelX - 550) / 50;
   const worldZ = (deskPixelY - 365) / 50;
-  const seatPixelY = deskPixelY + 52.5;
-  const approachPixelY = deskPixelY + 112;
+  const seatPixelY = deskPixelY + 31;
+  const approachPixelY = deskPixelY + 80;
   return {
     deskPixelX,
     deskPixelY,
@@ -31,7 +31,6 @@ export function getWorkstationLayout(index: number): WorkstationLayout | null {
   };
 }
 
-/** Convert a desk's stable position in the rendered workstation list to a seat. */
 export function getWorkstationSeat(index: number): { x: number; z: number } | null {
   const layout = getWorkstationLayout(index);
   return layout ? { x: layout.seatWorldX, z: layout.seatWorldZ } : null;
