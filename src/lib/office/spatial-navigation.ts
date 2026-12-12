@@ -136,16 +136,73 @@ type NavigationOptions = {
   ignoreObstacleIds?: string[];
 };
 
-/** Sample the complete swept character centre-line, not just A* grid nodes. */
+function segmentIntersectsRect(a: Point, b: Point, rect: OfficeObstacle): boolean {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  let low = 0;
+  let high = 1;
+  const clip = (p: number, q: number) => {
+    if (Math.abs(p) < 1e-9) return q >= 0;
+    const ratio = q / p;
+    if (p < 0) {
+      if (ratio > high) return false;
+      if (ratio > low) low = ratio;
+    } else {
+      if (ratio < low) return false;
+      if (ratio < high) high = ratio;
+    }
+    return true;
+  };
+  return clip(-dx, a.x - rect.minX) &&
+    clip(dx, rect.maxX - a.x) &&
+    clip(-dy, a.y - rect.minY) &&
+    clip(dy, rect.maxY - a.y) && low <= high;
+}
+
+function pointSegmentDistance(point: Point, a: Point, b: Point): number {
+  const dx = b.x - a.x;
+  const dy = b.y - a.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const t = lengthSquared === 0 ? 0 : Math.max(0, Math.min(1,
+    ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared));
+  return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
+}
+
+function orientation(a: Point, b: Point, c: Point): number {
+  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+}
+
+function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
+  const o1 = orientation(a, b, c), o2 = orientation(a, b, d);
+  const o3 = orientation(c, d, a), o4 = orientation(c, d, b);
+  return ((o1 >= 0 && o2 <= 0) || (o1 <= 0 && o2 >= 0)) &&
+    ((o3 >= 0 && o4 <= 0) || (o3 <= 0 && o4 >= 0));
+}
+
+function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
+  if (segmentsIntersect(a, b, c, d)) return 0;
+  return Math.min(
+    pointSegmentDistance(a, c, d),
+    pointSegmentDistance(b, c, d),
+    pointSegmentDistance(c, a, b),
+    pointSegmentDistance(d, a, b),
+  );
+}
+
+/** Exact swept-segment clearance for furniture, stationary agents and traffic reservations. */
 function segmentIsClear(a: Point, b: Point, options: NavigationOptions): boolean {
-  const length = Math.hypot(b.x - a.x, b.y - a.y);
-  const steps = Math.max(1, Math.ceil(length / 5));
-  for (let step = 0; step <= steps; step += 1) {
-    const t = step / steps;
-    const x = a.x + (b.x - a.x) * t;
-    const y = a.y + (b.y - a.y) * t;
-    if (blocked(x, y, options.obstacles, options.agents, options.ignoreAgentId,
-      options.reservedRoutes, options.ignoreObstacleIds)) return false;
+  if ([a, b].some((point) => point.x < 12 || point.y < 12 || point.x > 988 || point.y > 988)) return false;
+  if (options.obstacles.some((item) => !options.ignoreObstacleIds?.includes(item.id) &&
+    segmentIntersectsRect(a, b, item))) return false;
+  for (const agent of options.agents) {
+    if (agent.id === options.ignoreAgentId) continue;
+    if (pointSegmentDistance(agent, a, b) < Math.max(18, agent.radius ?? 28) + CLEARANCE) return false;
+  }
+  for (const route of options.reservedRoutes) {
+    if (route.length === 1 && pointSegmentDistance(route[0], a, b) < 48) return false;
+    for (let index = 1; index < route.length; index += 1) {
+      if (segmentDistance(a, b, route[index - 1], route[index]) < 48) return false;
+    }
   }
   return true;
 }
@@ -223,6 +280,7 @@ export function findOfficePath(
     for (const [dx, dy] of directions) {
       const neighbor = { x: current.x + dx, y: current.y + dy };
       if (blocked(neighbor.x, neighbor.y, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds)) continue;
+      if (!segmentIsClear(current, neighbor, { obstacles, agents, ignoreAgentId: options.ignoreAgentId, reservedRoutes, ignoreObstacleIds: options.ignoreObstacleIds })) continue;
       if (dx !== 0 && dy !== 0) {
         if (blocked(current.x + dx, current.y, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds) ||
             blocked(current.x, current.y + dy, obstacles, agents, options.ignoreAgentId, reservedRoutes, options.ignoreObstacleIds)) continue;
