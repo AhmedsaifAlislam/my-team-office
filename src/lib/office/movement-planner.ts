@@ -38,38 +38,12 @@ function pointToSegmentDistance(point: Point, start: Point, end: Point): number 
   return distance(point, { x: start.x + projection * dx, y: start.y + projection * dy });
 }
 
-function orientation(a: Point, b: Point, c: Point): number {
-  return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
-}
-
-function segmentsIntersect(a: Point, b: Point, c: Point, d: Point): boolean {
-  const epsilon = 0.000001;
-  const o1 = orientation(a, b, c);
-  const o2 = orientation(a, b, d);
-  const o3 = orientation(c, d, a);
-  const o4 = orientation(c, d, b);
-  return ((o1 > epsilon && o2 < -epsilon) || (o1 < -epsilon && o2 > epsilon))
-    && ((o3 > epsilon && o4 < -epsilon) || (o3 < -epsilon && o4 > epsilon));
-}
-
-function segmentDistance(a: Point, b: Point, c: Point, d: Point): number {
-  if (segmentsIntersect(a, b, c, d)) return 0;
-  return Math.min(
-    pointToSegmentDistance(a, c, d),
-    pointToSegmentDistance(b, c, d),
-    pointToSegmentDistance(c, a, b),
-    pointToSegmentDistance(d, a, b),
-  );
-}
-
-function routeSeparation(route: Point[], reservedRoutes: Point[][]): number {
+function routeSeparation(hub: Point, reservedRoutes: Point[][]): number {
   if (reservedRoutes.length === 0) return Number.POSITIVE_INFINITY;
   let closest = Number.POSITIVE_INFINITY;
   for (const reserved of reservedRoutes) {
-    for (let i = 1; i < route.length; i += 1) {
-      for (let j = 1; j < reserved.length; j += 1) {
-        closest = Math.min(closest, segmentDistance(route[i - 1], route[i], reserved[j - 1], reserved[j]));
-      }
+    for (let index = 1; index < reserved.length; index += 1) {
+      closest = Math.min(closest, pointToSegmentDistance(hub, reserved[index - 1], reserved[index]));
     }
   }
   return closest;
@@ -104,10 +78,10 @@ export function planOfficeMovementWithTraffic(
     return buildRoute(sourceZone, targetZone, start, HUB);
   }
   let best = buildRoute(sourceZone, targetZone, start, TRAFFIC_HUBS[0]);
-  let bestSeparation = routeSeparation(best.waypoints, reservedRoutes);
+  let bestSeparation = routeSeparation(best.waypoints[1], reservedRoutes);
   for (const hub of TRAFFIC_HUBS.slice(1)) {
     const candidate = buildRoute(sourceZone, targetZone, start, hub);
-    const separation = routeSeparation(candidate.waypoints, reservedRoutes);
+    const separation = routeSeparation(candidate.waypoints[1], reservedRoutes);
     if (separation > bestSeparation) {
       best = candidate;
       bestSeparation = separation;
