@@ -12,10 +12,11 @@ if (process.env.CI !== 'true' || !/ci-office\.db(?:\?.*)?$/.test(process.env.DAT
 }
 
 async function run() {
-  const [{ db }, schema, { POST, GET }, { DELETE }, { reconcileDueOfficeMovements }, { GET: getOfficeScene }, { reconcileTaskDrivenOfficeMovements }] = await Promise.all([
+  const [{ db }, schema, { POST, GET }, { POST: postBatch }, { DELETE }, { reconcileDueOfficeMovements }, { GET: getOfficeScene }, { reconcileTaskDrivenOfficeMovements }] = await Promise.all([
     import('../src/db'),
     import('../src/db/schema'),
     import('../src/app/api/office/movements/route'),
+    import('../src/app/api/office/movements/batch/route'),
     import('../src/app/api/office/movements/[id]/route'),
     import('../src/lib/office/movement-reconciler'),
     import('../src/app/api/office/scene/route'),
@@ -30,6 +31,8 @@ async function run() {
   const secondKey = `ci-cancel-${suffix}`;
   const thirdKey = `ci-manual-override-${suffix}`;
   const taskId = `ci-task-${suffix}`;
+  const batchAgentIds = [`ci-batch-a-${suffix}`, `ci-batch-b-${suffix}`];
+  const batchDeskIds = [`ci-batch-desk-a-${suffix}`, `ci-batch-desk-b-${suffix}`];
 
   const session = {
     userId: 'owner',
@@ -79,6 +82,75 @@ async function run() {
       isOccupied: true,
       createdAt: now,
     });
+
+    // Atomic batch return-to-desks: invalid membership must commit nothing.
+    for (let index = 0; index < batchAgentIds.length; index += 1) {
+      await db.insert(agents).values({
+        id: batchAgentIds[index],
+        name: `CI Batch Agent ${index + 1}`,
+        roleTitle: 'Batch Integration Test Agent',
+        roleCode: 'CUSTOM_AGENT',
+        personaPrompt: 'CI test only',
+        criticalLens: 'CI test only',
+        modelId: 'ci-mock',
+        fallbackModelId: null,
+        zone: 'cafeteria',
+        status: 'chilling',
+        energy: 80,
+        morale: 80,
+        canMutateApps: false,
+        color: '#38bdf8',
+        createdAt: now,
+        updatedAt: now,
+      });
+      await db.insert(desks).values({
+        id: batchDeskIds[index],
+        label: `CI Batch Desk ${index + 1}`,
+        agentId: batchAgentIds[index],
+        workstationSlot: index + 1,
+        x: 192 + index * 40,
+        y: 225,
+        isOccupied: false,
+        createdAt: now,
+      });
+    }
+    const invalidBatch = await postBatch(new Request('http://localhost/api/office/movements/batch', {
+      method: 'POST', headers: authHeaders,
+      body: JSON.stringify({ agentIds: [batchAgentIds[0], `missing-${suffix}`], idempotencyKey: `ci-batch-invalid-${suffix}` }),
+    }) as any);
+    assert.equal(invalidBatch.status, 404);
+    const [noPartialBatchRows] = await db.select({ count: (await import('drizzle-orm')).sql<number>`COUNT(*)` })
+      .from(officeMovementsV2).where((await import('drizzle-orm')).inArray(officeMovementsV2.agentId, batchAgentIds));
+    assert.equal(Number(noPartialBatchRows.count), 0, 'invalid batch must not create partial movement rows');
+
+    const batchKey = `ci-batch-return-${suffix}`;
+    const batchResponse = await postBatch(new Request('http://localhost/api/office/movements/batch', {
+      method: 'POST', headers: authHeaders,
+      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
+    }) as any);
+    assert.equal(batchResponse.status, 201);
+    const batchBody = await batchResponse.json() as any;
+    assert.equal(batchBody.movements.length, 2);
+    assert.equal(new Set(batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`)).size, 2);
+    assert.ok(batchBody.movements.every((item: any) => item.targetZone === 'desk' && item.status === 'moving'));
+    const batchReplay = await postBatch(new Request('http://localhost/api/office/movements/batch', {
+      method: 'POST', headers: authHeaders,
+      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
+    }) as any);
+    assert.equal(batchReplay.status, 200);
+    const replayedBatchBody = await batchReplay.json() as any;
+    assert.equal(replayedBatchBody.replayed, true);
+    assert.deepEqual(
+      replayedBatchBody.movements.map((item: any) => item.id).sort(),
+      batchBody.movements.map((item: any) => item.id).sort(),
+    );
+    for (const movement of batchBody.movements) {
+      const cancel = await DELETE(
+        new Request(`http://localhost/api/office/movements/${movement.id}`, { method: 'DELETE', headers: authHeaders }) as any,
+        { params: Promise.resolve({ id: movement.id }) },
+      );
+      assert.equal(cancel.status, 200);
+    }
 
     // Authentication and request-shape guards.
     assert.equal((await POST(request({ agentId, targetZone: 'boardroom', idempotencyKey: firstKey }, false) as any)).status, 401);
@@ -296,6 +368,12 @@ async function run() {
 
   } finally {
     const { eq } = await import('drizzle-orm');
+    for (const batchId of batchAgentIds) {
+      await db.delete(activityEvents).where(eq(activityEvents.agentId, batchId));
+      await db.delete(officeMovementsV2).where(eq(officeMovementsV2.agentId, batchId));
+      await db.delete(desks).where(eq(desks.agentId, batchId));
+      await db.delete(agents).where(eq(agents.id, batchId));
+    }
     await db.delete(activityEvents).where(eq(activityEvents.agentId, agentId));
     await db.delete(tasksV2).where(eq(tasksV2.id, taskId));
     await db.delete(officeMovementsV2).where(eq(officeMovementsV2.agentId, agentId));
