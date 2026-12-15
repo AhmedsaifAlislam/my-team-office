@@ -1,3 +1,7 @@
+> **Virtual-office authority update (2026-12-15):** This master roadmap was last updated on 2026-12-05 and its branch/stage sequencing is stale for the virtual-office rebuild. For all virtual-office implementation, status, sequencing, and acceptance decisions, it is superseded by [docs/virtual-office/UNIFIED_ROADMAP.md](../docs/virtual-office/UNIFIED_ROADMAP.md) and [PR #54](https://github.com/AhmedsaifAlislam/my-team-office/pull/54). In particular, do not defer virtual-office browser acceptance until all ten MY TEAM stages are complete. This notice does not replace the master roadmap for unrelated MY TEAM domains.
+
+---
+
 # MY TEAM — Master Engineering Roadmap
 
 > **Current implementation candidate:** `integration/ten-stage-candidate-20261205` (PR #38; 85 commits ahead of the Stage 8 baseline at creation). OpenCode should fetch this branch for the validation campaign. The complete test plan is `docs/FINAL_VALIDATION_CHECKLIST.md`. No stage sign-off, merge, or release is claimed.
