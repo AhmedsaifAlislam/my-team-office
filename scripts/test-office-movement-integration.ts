@@ -94,8 +94,8 @@ async function run() {
         criticalLens: 'CI test only',
         modelId: 'ci-mock',
         fallbackModelId: null,
-        zone: index === 0 ? 'cafeteria' : 'desk',
-        status: index === 0 ? 'chilling' : 'working',
+        zone: index === 0 ? 'cafeteria' : 'boardroom',
+        status: 'chilling',
         energy: 80,
         morale: 80,
         canMutateApps: false,
@@ -126,16 +126,17 @@ async function run() {
     const batchKey = `ci-batch-return-${suffix}`;
     const batchResponse = await postBatch(new Request('http://localhost/api/office/movements/batch', {
       method: 'POST', headers: authHeaders,
-      body: JSON.stringify({ agentIds: [batchAgentIds[0]], idempotencyKey: batchKey }),
+      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
     }) as any);
-    assert.equal(batchResponse.status, 201);
+    assert.equal(batchResponse.status, 201, `two-agent batch should succeed, got ${batchResponse.status}: ${JSON.stringify(await batchResponse.clone().json())}`);
     const batchBody = await batchResponse.json() as any;
-    assert.equal(batchBody.movements.length, 1);
-    assert.equal(new Set(batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`)).size, 1);
+    assert.equal(batchBody.movements.length, 2, 'both selected agents must receive movement records');
+    const batchDestinations = batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`);
+    assert.equal(new Set(batchDestinations).size, 2, 'multi-agent batch must reserve distinct workstation destinations');
     assert.ok(batchBody.movements.every((item: any) => item.targetZone === 'desk' && item.status === 'moving'));
     const batchReplay = await postBatch(new Request('http://localhost/api/office/movements/batch', {
       method: 'POST', headers: authHeaders,
-      body: JSON.stringify({ agentIds: [batchAgentIds[0]], idempotencyKey: batchKey }),
+      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
     }) as any);
     assert.equal(batchReplay.status, 200);
     const replayedBatchBody = await batchReplay.json() as any;
