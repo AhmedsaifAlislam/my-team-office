@@ -71,15 +71,6 @@ async function handleBatchReturn(req: Request) {
         return { error: 'توجد حالة موقع غير مدعومة ضمن المجموعة', status: 409 as const, code: 'UNSUPPORTED_AGENT_ZONE' };
       }
 
-      const active = await tx.select({ agentId: officeMovementsV2.agentId, id: officeMovementsV2.id })
-        .from(officeMovementsV2)
-        .where(and(inArray(officeMovementsV2.agentId, movingTeam.map((agent) => agent.id)),
-          inArray(officeMovementsV2.status, ['queued', 'moving'])));
-      if (active.length) {
-        return { error: 'لا يمكن بدء التوزيع الجماعي؛ يوجد موظف لديه حركة نشطة بالفعل',
-          status: 409 as const, code: 'BATCH_AGENT_ALREADY_MOVING', conflicts: active };
-      }
-
       const existingKeys = await tx.select().from(officeMovementsV2)
         .where(inArray(officeMovementsV2.idempotencyKey, movingTeam.map((agent) => `${idempotencyKey}:${agent.id}`)));
       if (existingKeys.length) {
@@ -87,6 +78,15 @@ async function handleBatchReturn(req: Request) {
           existingKeys.every((row) => row.actorId === auth.session!.userId && row.agentId === row.idempotencyKey.slice(idempotencyKey.length + 1) && row.targetZone === 'desk');
         if (allMatch) return { movements: existingKeys, alreadyAtDesk, replayed: true as const };
         return { error: 'مفتاح Idempotency مستخدم مسبقًا لعملية مختلفة', status: 409 as const, code: 'IDEMPOTENCY_KEY_REUSED' };
+      }
+
+      const active = await tx.select({ agentId: officeMovementsV2.agentId, id: officeMovementsV2.id })
+        .from(officeMovementsV2)
+        .where(and(inArray(officeMovementsV2.agentId, movingTeam.map((agent) => agent.id)),
+          inArray(officeMovementsV2.status, ['queued', 'moving'])));
+      if (active.length) {
+        return { error: 'لا يمكن بدء التوزيع الجماعي؛ يوجد موظف لديه حركة نشطة بالفعل',
+          status: 409 as const, code: 'BATCH_AGENT_ALREADY_MOVING', conflicts: active };
       }
 
       const activeRoutes = await tx.select({
