@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { and, eq } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, officeMovementsV2 } from '@/db/schema';
+import { activityEvents, officeMovementsV2, officeMovementReservationsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { canTransitionMovement } from '@/lib/office/movement-planner';
@@ -34,6 +34,14 @@ export async function DELETE(req: Request, context: { params: Promise<{ id: stri
         .where(and(eq(officeMovementsV2.id, id), eq(officeMovementsV2.status, current.status)))
         .returning();
       if (!cancelled) return { error: 'تغيرت حالة الحركة بالتزامن؛ أعد تحميل الحالة', status: 409 as const };
+
+      await tx.update(officeMovementReservationsV2).set({
+        status: 'released',
+        releasedAt: now,
+      }).where(and(
+        eq(officeMovementReservationsV2.movementId, current.id),
+        eq(officeMovementReservationsV2.status, 'active'),
+      ));
 
       await tx.insert(activityEvents).values({
         id: generateId('evt'),
