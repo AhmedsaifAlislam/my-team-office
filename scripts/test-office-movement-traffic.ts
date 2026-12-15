@@ -19,6 +19,14 @@ assert.ok(horizontalCells.some((key) => verticalCells.includes(key)),
 assert.deepEqual(horizontalCells, [...horizontalCells].sort(), 'reservation keys must be deterministic');
 assert.equal(new Set(horizontalCells).size, horizontalCells.length, 'reservation keys must be unique per route');
 
+const closeParallelCells = getMovementReservationKeys([{ x: 24, y: 120 }, { x: 240, y: 120 }]);
+const closeParallelNeighborCells = getMovementReservationKeys([{ x: 24, y: 160 }, { x: 240, y: 160 }]);
+assert.ok(closeParallelCells.some((key) => closeParallelNeighborCells.includes(key)),
+  'parallel routes with less than the 48px character clearance must contend even when centerlines occupy neighboring grid rows');
+const distantParallelCells = getMovementReservationKeys([{ x: 24, y: 260 }, { x: 240, y: 260 }]);
+assert.equal(closeParallelCells.some((key) => distantParallelCells.includes(key)), false,
+  'well-separated parallel routes must not reserve the same clearance cells');
+
 const firstRoute = planOfficeMovement('desk', 'cafeteria');
 const reservations = parseReservedMovementRoutes([{ waypointsJson: JSON.stringify(firstRoute.waypoints) }]);
 assert.equal(reservations.length, 1);
@@ -62,6 +70,11 @@ const malformed = parseReservedMovementRoutes([
   { waypointsJson: '[{"x":-1,"y":2},{"x":4,"y":5}]' },
 ]);
 assert.equal(malformed.length, 0, 'invalid persisted routes must be ignored');
+const brokenMiddleWaypoint = parseReservedMovementRoutes([{
+  waypointsJson: JSON.stringify([{ x: 10, y: 10 }, { x: 'broken', y: 50 }, { x: 90, y: 90 }]),
+}]);
+assert.equal(brokenMiddleWaypoint.length, 0,
+  'a malformed middle waypoint must invalidate the entire route instead of connecting the surrounding points');
 assert.deepEqual(
   planOfficeMovementWithTraffic('desk', 'boardroom', undefined, []),
   planOfficeMovement('desk', 'boardroom'),
