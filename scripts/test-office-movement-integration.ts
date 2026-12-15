@@ -131,11 +131,11 @@ async function run() {
     assert.equal(batchResponse.status, 201);
     const batchBody = await batchResponse.json() as any;
     assert.equal(batchBody.movements.length, 1);
-    assert.equal(new Set(batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`)).size, 2);
+    assert.equal(new Set(batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`)).size, 1);
     assert.ok(batchBody.movements.every((item: any) => item.targetZone === 'desk' && item.status === 'moving'));
     const batchReplay = await postBatch(new Request('http://localhost/api/office/movements/batch', {
       method: 'POST', headers: authHeaders,
-      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
+      body: JSON.stringify({ agentIds: [batchAgentIds[0]], idempotencyKey: batchKey }),
     }) as any);
     assert.equal(batchReplay.status, 200);
     const replayedBatchBody = await batchReplay.json() as any;
