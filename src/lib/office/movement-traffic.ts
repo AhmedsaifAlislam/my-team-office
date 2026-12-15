@@ -92,7 +92,8 @@ export function getMovementReservationKeys(points: Point[]): string[] {
       points.some((point) => !isPoint(point))) return [];
 
   const cellSize = 48;
-  const clearance = 48;
+  // Two 24px character radii combine to the 48px planner clearance.
+  const clearance = 24;
   const keys = new Set<string>();
 
   for (let segmentIndex = 1; segmentIndex < points.length; segmentIndex += 1) {
@@ -111,7 +112,7 @@ export function getMovementReservationKeys(points: Point[]): string[] {
           maxX: (cellX + 1) * cellSize,
           maxY: (cellY + 1) * cellSize,
         };
-        if (segmentRectDistance(start, end, rect) <= clearance) {
+        if (segmentRectDistance(start, end, rect) < clearance) {
           keys.add(`office-grid:${cellX}:${cellY}`);
         }
       }
