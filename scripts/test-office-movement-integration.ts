@@ -220,6 +220,11 @@ async function run() {
     assert.equal(createdBody.ok, true);
     assert.equal(createdBody.movement.status, 'moving');
     const movementId = createdBody.movement.id;
+    const singleRouteReservations = await db.select().from(officeMovementReservationsV2)
+      .where((await import('drizzle-orm')).eq(officeMovementReservationsV2.movementId, movementId));
+    assert.ok(singleRouteReservations.length > 0);
+    assert.ok(singleRouteReservations.every((item: any) => item.status === 'active'),
+      'single-agent API movements must persist active route reservations');
 
     const replayResponse = await POST(request({ agentId, targetZone: 'boardroom', idempotencyKey: firstKey }) as any);
     assert.equal(replayResponse.status, 200);
@@ -354,6 +359,11 @@ async function run() {
     assert.ok(taskArrival.some((item) => item.movementId === taskMovementId));
     const [agentAtDesk] = await db.select().from(agents).where(eq(agents.id, agentId));
     assert.equal(agentAtDesk.zone, 'desk');
+    const arrivedRouteReservations = await db.select().from(officeMovementReservationsV2)
+      .where((await import('drizzle-orm')).eq(officeMovementReservationsV2.movementId, movementId));
+    assert.ok(arrivedRouteReservations.length > 0);
+    assert.ok(arrivedRouteReservations.every((item: any) => item.status === 'released'),
+      'arrival reconciliation must release all durable route reservations');
 
     // A later manual move takes precedence until the task itself changes again.
     const manualOverrideResponse = await POST(request({ agentId, targetZone: 'cafeteria', idempotencyKey: thirdKey }) as any);
