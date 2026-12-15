@@ -1,5 +1,6 @@
 import { sqliteTable, text, index, uniqueIndex } from 'drizzle-orm/sqlite-core';
 import { sql } from 'drizzle-orm';
+import { officeMovementsV2 } from './officeMovements';
 
 /**
  * Durable spatial reservations for active office movement routes.
@@ -8,7 +9,7 @@ import { sql } from 'drizzle-orm';
  */
 export const officeMovementReservationsV2 = sqliteTable('office_movement_reservations_v2', {
   id: text('id').primaryKey(),
-  movementId: text('movement_id').notNull(),
+  movementId: text('movement_id').notNull().references(() => officeMovementsV2.id, { onDelete: 'cascade' }),
   reservationKey: text('reservation_key').notNull(),
   status: text('status').notNull().default('active'),
   expiresAt: text('expires_at').notNull(),
