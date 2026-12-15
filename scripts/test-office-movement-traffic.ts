@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { OFFICE_ZONES, OfficeRouteUnavailableError, planOfficeMovement, planOfficeMovementWithTraffic } from '../src/lib/office/movement-planner';
 import { isOfficePointWalkable } from '../src/lib/office/spatial-navigation';
-import { parseReservedMovementRoutes } from '../src/lib/office/movement-traffic';
+import { getMovementReservationKeys, parseReservedMovementRoutes } from '../src/lib/office/movement-traffic';
 
 for (const source of OFFICE_ZONES) {
   for (const target of OFFICE_ZONES) {
@@ -10,6 +10,14 @@ for (const source of OFFICE_ZONES) {
     assert.ok(route.waypoints.every((point) => isOfficePointWalkable(point)));
   }
 }
+
+const horizontalCells = getMovementReservationKeys([{ x: 24, y: 120 }, { x: 240, y: 120 }]);
+const verticalCells = getMovementReservationKeys([{ x: 120, y: 24 }, { x: 120, y: 240 }]);
+assert.ok(horizontalCells.length > 0 && verticalCells.length > 0);
+assert.ok(horizontalCells.some((key) => verticalCells.includes(key)),
+  'crossing paths must contend for at least one durable corridor cell');
+assert.deepEqual(horizontalCells, [...horizontalCells].sort(), 'reservation keys must be deterministic');
+assert.equal(new Set(horizontalCells).size, horizontalCells.length, 'reservation keys must be unique per route');
 
 const firstRoute = planOfficeMovement('desk', 'cafeteria');
 const reservations = parseReservedMovementRoutes([{ waypointsJson: JSON.stringify(firstRoute.waypoints) }]);
