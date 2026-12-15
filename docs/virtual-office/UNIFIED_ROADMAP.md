@@ -30,14 +30,14 @@ This remains automated geometry validation, not a substitute for browser/WebGL v
 
 ## P0 — Distinct destinations for group drag and crowding
 
-Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now provides a sequential “return team to assigned workstations” action so desk moves are issued one at a time to each employee's own assigned seat. CI tests assert physical separation, walkability, and explicit capacity exhaustion.
+Implementation update: the shared-zone parking allocator now scans the actual room bounds, checks each candidate against furniture/wall colliders and previously allocated character clearance, and returns an explicit no-slot result instead of reusing the same fallback coordinate. Manual and task-driven movement both use these per-agent destinations. The UI now submits one atomic “return team to assigned workstations” request. The server validates every selected agent, resolves each persistent workstation, plans routes against current character positions and already-planned batch routes, then inserts all movement rows and activity events inside one database transaction. Any invalid member, unavailable workstation, blocked route, or uniqueness conflict aborts the entire transaction. CI integration tests cover invalid-member rollback, distinct destinations, successful batch creation, and idempotent replay.
 
-A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. The current “return team to assigned workstations” control is sequential individual commands, not an atomic batch-allocation API. Remaining: true batch pre-allocation, reservation expiry/recovery policy, persistent corridor/doorway reservations, yielding/queueing, and browser visual acceptance.
+A partial unique index now enforces one active movement per (target zone, destination coordinate) across server instances. Migration `0017_office_active_destination_reservations` preserves movement history and marks older duplicate active claims as failed before creating the index. The team-return control is now atomic for the selected agents returning to their assigned desks. This does not yet implement general multi-select drag to arbitrary zones, and it does not provide persistent corridor/doorway reservations. Remaining: general-purpose batch allocation, reservation expiry/recovery policy, corridor/doorway reservations, yielding/queueing, and browser visual acceptance.
 
-1. Treat multi-select drag-to-zone as one batch allocation request, not N independent commands targeting the same anchor.
+1. Extend the current atomic desk-return batch contract to multi-select drag-to-zone and arbitrary destination rooms.
 2. Allocate a distinct valid parking/workstation/meeting slot for every selected agent before dispatch.
 3. Reserve destinations atomically and enforce uniqueness in persistent storage; do not rely only on an in-process queue.
-4. If there are fewer free slots than agents, keep the remainder queued with an explicit no-slot state. Never overlap, stack, or teleport them.
+4. If there are fewer free slots than agents, reject the entire batch with a clear no-slot response; never overlap, stack, or teleport them.
 5. Add release-on-arrival, cancellation, timeout, retry, and stale-reservation recovery.
 6. Render occupied and reserved slots distinctly so waiting is understandable.
 
@@ -59,6 +59,10 @@ Acceptance:
 ### Route-visualization safety hardening
 
 Malformed, missing, truncated, or endpoint-mismatched persisted waypoint arrays now hold the character at the command origin. The renderer no longer synthesizes a direct origin-to-destination segment in those cases, because that fallback can cut through walls or furniture. Valid server-authored routes are preserved exactly. Automated regression coverage verifies malformed and disconnected routes fail closed. This is a software safeguard; browser/WebGL acceptance is still required.
+
+### Atomic assigned-desk batch implementation
+
+`POST /api/office/movements/batch` accepts 1–8 agent IDs and a client idempotency key for a return-to-assigned-desks operation. It plans all routes before inserting any rows, includes other agents' current positions and earlier batch routes as hard constraints, and commits movement records plus activity events in one transaction. The UI now calls this endpoint once rather than issuing sequential per-agent commands. Disposable-SQLite integration coverage verifies all-or-nothing validation, distinct destinations, and idempotent replay. This is not yet a general-purpose room-to-room batch API, and corridor/doorway capacity reservations remain separate work.
 
 ## P1 — Multi-agent traffic management
 
