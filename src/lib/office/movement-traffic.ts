@@ -25,3 +25,41 @@ export function parseReservedMovementRoutes(rows: PersistedRoute[]): Point[][] {
   }
   return routes;
 }
+
+/**
+ * Convert a server-authored route into durable, conservative spatial cells.
+ * Sampling each segment and padding one 48px cell around it keeps the
+ * reservation envelope wider than the 48px character-clearance threshold.
+ */
+export function getMovementReservationKeys(points: Point[]): string[] {
+  if (!Array.isArray(points) || points.length < 2 ||
+      points.some((point) => !isPoint(point))) return [];
+
+  const cellSize = 48;
+  const sampleSpacing = 24;
+  const paddingCells = 1;
+  const keys = new Set<string>();
+
+  for (let segmentIndex = 1; segmentIndex < points.length; segmentIndex += 1) {
+    const start = points[segmentIndex - 1];
+    const end = points[segmentIndex];
+    const length = Math.hypot(end.x - start.x, end.y - start.y);
+    const samples = Math.max(1, Math.ceil(length / sampleSpacing));
+
+    for (let sample = 0; sample <= samples; sample += 1) {
+      const ratio = sample / samples;
+      const x = start.x + (end.x - start.x) * ratio;
+      const y = start.y + (end.y - start.y) * ratio;
+      const cellX = Math.floor(x / cellSize);
+      const cellY = Math.floor(y / cellSize);
+
+      for (let dx = -paddingCells; dx <= paddingCells; dx += 1) {
+        for (let dy = -paddingCells; dy <= paddingCells; dy += 1) {
+          keys.add(`office-grid:${cellX + dx}:${cellY + dy}`);
+        }
+      }
+    }
+  }
+
+  return [...keys].sort();
+}
