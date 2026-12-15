@@ -19,3 +19,4 @@ export * from './authRateLimits';
 export * from './capabilityGrants';
 export * from './requestMetrics';
 export * from './officeMovements';
+export * from './officeMovementReservations';
