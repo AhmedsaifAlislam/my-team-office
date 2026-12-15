@@ -28,8 +28,8 @@ export function parseReservedMovementRoutes(rows: PersistedRoute[]): Point[][] {
 
 /**
  * Convert a server-authored route into durable, conservative spatial cells.
- * Sampling each segment and padding one 48px cell around it keeps the
- * reservation envelope wider than the 48px character-clearance threshold.
+ * Sampling each segment and padding the traversed 48px cells so concurrent requests cannot claim the same
+ * narrow corridor cell. A* still enforces the exact 48px swept clearance.
  */
 export function getMovementReservationKeys(points: Point[]): string[] {
   if (!Array.isArray(points) || points.length < 2 ||
@@ -37,7 +37,7 @@ export function getMovementReservationKeys(points: Point[]): string[] {
 
   const cellSize = 48;
   const sampleSpacing = 24;
-  const paddingCells = 1;
+  const paddingCells = 0;
   const keys = new Set<string>();
 
   for (let segmentIndex = 1; segmentIndex < points.length; segmentIndex += 1) {
