@@ -1,6 +1,6 @@
 import { and, asc, eq, lte } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
+import { agents, activityEvents, desks, officeMovementsV2, officeMovementReservationsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { canTransitionMovement } from '@/lib/office/movement-planner';
 
@@ -45,6 +45,14 @@ export async function reconcileDueOfficeMovements(limit = 50): Promise<OfficeMov
         ))
         .returning();
       if (!movement) continue;
+
+      await tx.update(officeMovementReservationsV2).set({
+        status: 'released',
+        releasedAt: now,
+      }).where(and(
+        eq(officeMovementReservationsV2.movementId, movement.id),
+        eq(officeMovementReservationsV2.status, 'active'),
+      ));
 
       await tx.update(agents).set({
         zone: movement.targetZone,
