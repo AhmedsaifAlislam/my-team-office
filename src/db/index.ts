@@ -449,11 +449,11 @@ export async function createInboxItem(data: schema.NewInboxItemV2) {
   await db.transaction(async (tx) => {
     await tx.insert(schema.inboxItemsV2).values(item);
     await tx.insert(schema.runtimeEventsV2).values({
-      id: `runtime-inbox-${id}`,
+      id: `runtime-inbox-${item.id}`,
       eventType: 'inbox_item_new',
-      payloadJson: JSON.stringify({ inboxId: id, source: item.source }),
-      correlationId: id,
-      dedupeKey: `inbox-item-new:${id}`,
+      payloadJson: JSON.stringify({ inboxId: item.id, source: item.source }),
+      correlationId: item.id,
+      dedupeKey: `inbox-item-new:${item.id}`,
       status: 'pending',
       attempts: 0,
       availableAt: now,

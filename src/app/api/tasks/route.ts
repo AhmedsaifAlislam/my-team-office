@@ -4,7 +4,7 @@ import { and, desc, eq, or, type SQL } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents, agents, tasksV2, runtimeEventsV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
-import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasPermission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 import { isTaskPriority, normalizeTaskPriority, normalizeTaskStatus } from '@/lib/tasks/workflow';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
@@ -171,7 +171,7 @@ async function pOSTHandler(req: NextRequest) {
       nextAction: typeof body.nextAction === 'string' ? body.nextAction : null,
       createdAt: now,
       updatedAt: now,
-      completedAt: status === 'DONE' ? now : null,
+      completedAt: null,
     };
 
     await db.transaction(async (tx) => {

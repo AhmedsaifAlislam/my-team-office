@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import { usePathname } from "next/navigation";
 import { TopBar } from "@/components/layout/TopBar";
 import { ContextBar } from "@/components/layout/ContextBar";
 import { NavBar } from "@/components/layout/NavBar";
@@ -24,10 +25,16 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
   const [agents, setAgents] = useState<ChatAgent[]>([]);
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const closeMobileSidebar = useCallback(() => setMobileSidebarOpen(false), []);
+  const pathname = usePathname();
+  const isLoginPage = pathname === "/login";
 
-  const loadAgents = useCallback(async () => {
+  const loadAgents = useCallback(async (signal?: AbortSignal) => {
+    if (isLoginPage) return;
     try {
-      const response = await fetch("/api/agents", { cache: "no-store" });
+      const response = await fetch("/api/agents", {
+        cache: "no-store",
+        signal,
+      });
       if (!response.ok) return;
 
       const data = (await response.json()) as { agents?: AgentApiRecord[] };
@@ -44,15 +51,24 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
 
       setAgents(nextAgents);
     } catch (error) {
+      if (error instanceof DOMException && error.name === "AbortError") {
+        return;
+      }
       console.error("[office-shell] Failed to load agent directory:", error);
     }
-  }, []);
+  }, [isLoginPage]);
 
   useEffect(() => {
-    void loadAgents();
-    const interval = window.setInterval(() => void loadAgents(), 30000);
-    return () => window.clearInterval(interval);
-  }, [loadAgents]);
+    if (isLoginPage) return;
+    const controller = new AbortController();
+    void loadAgents(controller.signal);
+    const interval = window.setInterval(() => void loadAgents(controller.signal), 30000);
+
+    return () => {
+      controller.abort();
+      window.clearInterval(interval);
+    };
+  }, [loadAgents, isLoginPage]);
 
   const sidebarAgents = agents.map((agent) => ({
     id: agent.id,
@@ -62,24 +78,53 @@ export function OfficeShell({ children }: { children: React.ReactNode }) {
     color: agent.color,
   }));
 
+  if (isLoginPage) {
+    return <>{children}</>;
+  }
+
   return (
     <>
       <AutonomousHeartbeat />
       <ChatDockProvider>
-        <div className="sticky top-0 z-40 w-full shrink-0" inert={mobileSidebarOpen}>
-          <TopBar onMenuClick={() => setMobileSidebarOpen(true)} />
-          <ContextBar />
-          <NavBar />
+        <div className="flex h-dvh min-h-0 w-full flex-col overflow-hidden">
+          <div className="relative z-40 w-full shrink-0" inert={mobileSidebarOpen}>
+            <TopBar onMenuClick={() => setMobileSidebarOpen(true)} />
+            <ContextBar />
+            <NavBar />
+          </div>
+
+          <div className="relative flex min-h-0 flex-1 overflow-hidden">
+            {mobileSidebarOpen && (
+              <button
+                type="button"
+                className="fixed inset-0 z-[60] bg-black/55 sm:hidden"
+                onClick={closeMobileSidebar}
+                aria-label="إغلاق القائمة الرئيسية"
+                aria-hidden="true"
+                tabIndex={-1}
+              />
+            )}
+            <Sidebar
+              unreadChatCount={0}
+              agents={sidebarAgents}
+              mobileOpen={mobileSidebarOpen}
+              onClose={closeMobileSidebar}
+            />
+            <main
+              inert={mobileSidebarOpen}
+              className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain"
+            >
+              {children}
+            </main>
+          </div>
+
+          <div className="relative z-40 shrink-0" inert={mobileSidebarOpen}>
+            <StatusBar agents={agents} />
+          </div>
         </div>
-        <div className="flex-1 flex min-h-0 relative overflow-hidden">
-          {mobileSidebarOpen && <button type="button" className="fixed inset-0 z-[60] bg-black/55 sm:hidden" onClick={closeMobileSidebar} aria-label="إغلاق القائمة الرئيسية" aria-hidden="true" tabIndex={-1} />}
-          <Sidebar unreadChatCount={0} agents={sidebarAgents} mobileOpen={mobileSidebarOpen} onClose={closeMobileSidebar} />
-          <main inert={mobileSidebarOpen} className="flex-1 min-w-0 min-h-0 h-full flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain">
-            {children}
-          </main>
+        <div inert={mobileSidebarOpen}>
+          <ChatDock agents={agents} />
         </div>
-        <div inert={mobileSidebarOpen}><StatusBar agents={agents} /></div>
-        <div inert={mobileSidebarOpen}><ChatDock agents={agents} /></div>
       </ChatDockProvider>
     </>
   );

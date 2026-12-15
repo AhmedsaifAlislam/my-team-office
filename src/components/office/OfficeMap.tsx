@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useRef, useCallback, useEffect } from 'react';
 import Link from 'next/link';
 import { useChatDock } from '@/context/ChatDockContext';
 
@@ -145,6 +145,12 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
   const [draggingAgentId, setDraggingAgentId] = useState<string | null>(null);
   const [dragPoint, setDragPoint] = useState<SvgPoint | null>(null);
   const [dragOffset, setDragOffset] = useState<SvgPoint>({ x: 0, y: 0 });
+  
+  // Pan & Zoom state
+  const [viewport, setViewport] = useState({ scale: 1, x: 0, y: 0 });
+  const [isPanning, setIsPanning] = useState(false);
+  const [panStart, setPanStart] = useState<{ x: number; y: number } | null>(null);
+  const svgRef = useRef<SVGSVGElement>(null);
   const { openChat } = useChatDock();
 
   const selectedAgent =
@@ -193,34 +199,95 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
   };
 
   const handleSvgPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingAgentId) return;
-    const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
-    setDragPoint({ x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y });
+    if (draggingAgentId) {
+      const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+      setDragPoint({ x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y });
+      return;
+    }
+    
+    // Handle viewport panning
+    if (isPanning && panStart) {
+      const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+      setViewport(prev => ({
+        ...prev,
+        x: prev.x + (pointer.x - panStart.x) / prev.scale,
+        y: prev.y + (pointer.y - panStart.y) / prev.scale,
+      }));
+      setPanStart({ x: pointer.x, y: pointer.y });
+    }
   };
 
   const handleSvgPointerUp = (event: React.PointerEvent<SVGSVGElement>) => {
-    if (!draggingAgentId) return;
-    const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
-    const point = { x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y };
-    const zone = getDropZone(point);
-    if (zone && onMoveAgent) {
-      let position: { x: number; y: number } | undefined;
-      if (zone === 'desk') {
-        const gridPoint = fromIso(point);
-        const minX = layout.areaX + layout.padX;
-        const minY = layout.areaY + layout.padY;
-        const maxX = layout.areaX + layout.areaW - layout.deskW - layout.padX;
-        const maxY = layout.areaY + layout.areaH - layout.deskH - 10;
-        position = {
-          x: Math.max(minX, Math.min(maxX, Math.round(gridPoint.x - layout.deskW / 2))),
-          y: Math.max(minY, Math.min(maxY, Math.round(gridPoint.y - layout.deskH / 2))),
-        };
+    if (draggingAgentId) {
+      const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+      const point = { x: pointer.x + dragOffset.x, y: pointer.y + dragOffset.y };
+      const zone = getDropZone(point);
+      if (zone && onMoveAgent) {
+        let position: { x: number; y: number } | undefined;
+        if (zone === 'desk') {
+          const gridPoint = fromIso(point);
+          const minX = layout.areaX + layout.padX;
+          const minY = layout.areaY + layout.padY;
+          const maxX = layout.areaX + layout.areaW - layout.deskW - layout.padX;
+          const maxY = layout.areaY + layout.areaH - layout.deskH - 10;
+          position = {
+            x: Math.max(minX, Math.min(maxX, Math.round(gridPoint.x - layout.deskW / 2))),
+            y: Math.max(minY, Math.min(maxY, Math.round(gridPoint.y - layout.deskH / 2))),
+          };
+        }
+        void onMoveAgent(draggingAgentId, zone, position);
       }
-      void onMoveAgent(draggingAgentId, zone, position);
+      setDraggingAgentId(null);
+      setDragPoint(null);
+      setDragOffset({ x: 0, y: 0 });
+      return;
     }
-    setDraggingAgentId(null);
-    setDragPoint(null);
-    setDragOffset({ x: 0, y: 0 });
+    
+    // End viewport panning
+    setIsPanning(false);
+    setPanStart(null);
+  };
+
+  const handleSvgPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+    // Only start panning if clicking on empty space (not on an agent)
+    // and not dragging an agent
+    if (draggingAgentId) return;
+    
+    const target = event.target as SVGElement;
+    // Check if click is on an agent (g element with cursor-grab)
+    if (target.closest('g[cursor-grab], g[cursor-grabbing]')) return;
+    
+    const pointer = getSvgPoint(event.clientX, event.clientY, event.currentTarget);
+    setIsPanning(true);
+    setPanStart({ x: pointer.x, y: pointer.y });
+    event.currentTarget.setPointerCapture(event.pointerId);
+  };
+
+  const handleWheel = (event: React.WheelEvent<SVGSVGElement>) => {
+    event.preventDefault();
+    
+    const svg = event.currentTarget;
+    const rect = svg.getBoundingClientRect();
+    const mouseX = ((event.clientX - rect.left) / rect.width) * 960;
+    const mouseY = ((event.clientY - rect.top) / rect.height) * 510;
+    
+    // Convert mouse position to SVG coordinates (accounting for current transform)
+    const svgMouseX = (mouseX - viewport.x) / viewport.scale;
+    const svgMouseY = (mouseY - viewport.y) / viewport.scale;
+    
+    const zoomFactor = event.deltaY > 0 ? 0.9 : 1.1;
+    const newScale = Math.max(0.3, Math.min(4, viewport.scale * zoomFactor));
+    
+    // Calculate new viewport position to zoom towards mouse cursor
+    const newX = mouseX - svgMouseX * newScale;
+    const newY = mouseY - svgMouseY * newScale;
+    
+    setViewport({ scale: newScale, x: newX, y: newY });
+  };
+
+  const handleDoubleClick = () => {
+    // Reset zoom on double click
+    setViewport({ scale: 1, x: 0, y: 0 });
   };
 
   const handleMove = async (targetZone: string) => {
@@ -232,6 +299,11 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
       setMovingId(null);
     }
   };
+
+  // Reset viewport when agents/desks change significantly
+  useEffect(() => {
+    setViewport({ scale: 1, x: 0, y: 0 });
+  }, [agents.length, desks.length]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
@@ -295,7 +367,7 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
                 >
                   <div className="flex items-center gap-2">
                     <span
-                      className="inline-block h-2.5 w-2.5 rounded-full"
+                      className="inline-block h-2.5 w-2.5 rounded-full shrink-0"
                       style={{ backgroundColor: accent.ring }}
                     />
                     <span className="font-bold">{agent.name}</span>
@@ -383,14 +455,23 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
 
       <div className="relative overflow-hidden rounded-2xl border border-slate-800/90 bg-[#070a12] p-3 shadow-2xl lg:col-span-9">
         <svg
+          ref={svgRef}
           viewBox="0 0 960 510"
           className="h-auto w-full rounded-xl bg-[#070a12]"
           role="img"
-          aria-label="المكتب الأيزومترك التفاعلي — اسحب الموظف إلى المنطقة المطلوبة"
+          aria-label="المكتب الأيزومترك التفاعلي — اسحب الموظف إلى المنطقة المطلوبة، استخدم العجلة للتكبير، اسحب الفراغ للتحريك"
           onPointerMove={handleSvgPointerMove}
           onPointerUp={handleSvgPointerUp}
-          onPointerCancel={() => { setDraggingAgentId(null); setDragPoint(null); setDragOffset({ x: 0, y: 0 }); }}
-          style={{ touchAction: 'none' }}
+          onPointerDown={handleSvgPointerDown}
+          onPointerCancel={() => { setDraggingAgentId(null); setDragPoint(null); setDragOffset({ x: 0, y: 0 }); setIsPanning(false); setPanStart(null); }}
+          onWheel={handleWheel}
+          onDoubleClick={handleDoubleClick}
+          style={{ 
+            touchAction: 'none', 
+            cursor: isPanning ? 'grabbing' : 'grab',
+            transformOrigin: '0 0',
+            transform: `translate(${viewport.x}px, ${viewport.y}px) scale(${viewport.scale})`
+          }}
         >
           <defs>
             <linearGradient id="floorBase" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -624,6 +705,18 @@ export function OfficeMap({ agents, desks, onMoveAgent }: OfficeMapProps) {
             );
           })}
         </svg>
+        
+        {/* Zoom indicator */}
+        <div className="absolute bottom-3 right-3 z-10 flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-900/90 border border-slate-700/50 text-xs text-slate-300">
+          <span>Zoom: {Math.round(viewport.scale * 100)}%</span>
+          <button
+            onClick={() => setViewport({ scale: 1, x: 0, y: 0 })}
+            className="px-2 py-0.5 rounded text-[10px] bg-slate-700 hover:bg-slate-600 text-white"
+            title="إعادة تعيين التكبير"
+          >
+            Reset
+          </button>
+        </div>
       </div>
     </div>
   );

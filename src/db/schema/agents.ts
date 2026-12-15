@@ -1,4 +1,4 @@
-import { sqliteTable, text, integer } from 'drizzle-orm/sqlite-core';
+import { sqliteTable, text, integer, uniqueIndex } from 'drizzle-orm/sqlite-core';
 
 export const agents = sqliteTable('agents_v2', {
   id: text('id').primaryKey(),
@@ -27,9 +27,12 @@ export const desks = sqliteTable('desks_v2', {
     .references(() => agents.id, { onDelete: 'cascade' }),
   x: integer('x').notNull(),
   y: integer('y').notNull(),
+  workstationSlot: integer('workstation_slot').notNull().default(0),
   isOccupied: integer('is_occupied', { mode: 'boolean' }).notNull().default(true),
   createdAt: text('created_at').notNull(),
-});
+}, (table) => ({
+  workstationSlotUnique: uniqueIndex('uq_desks_workstation_slot').on(table.workstationSlot),
+}));
 
 export type Agent = typeof agents.$inferSelect;
 export type NewAgent = typeof agents.$inferInsert;

@@ -126,16 +126,19 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
       ref={drawerRef}
       tabIndex={mobileOpen ? -1 : undefined}
       dir="rtl"
-      className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col" : "office-sidebar sticky top-[112px] hidden sm:flex h-[calc(100dvh-144px)] self-start shrink-0 border-l transition-all duration-150 flex flex-col " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
+      className={mobileOpen ? "office-sidebar fixed inset-y-0 right-0 z-[70] h-dvh w-[min(18rem,85vw)] max-w-[85vw] shrink-0 border-l shadow-2xl flex flex-col overflow-y-auto overscroll-contain" : "office-sidebar hidden sm:flex h-full min-h-0 self-stretch shrink-0 border-l transition-all duration-150 flex-col overflow-y-auto overscroll-contain " + (compact ? "w-14 xl:w-16" : "w-52 lg:w-56 xl:w-64")}
       role={mobileOpen ? 'dialog' : undefined}
       aria-modal={mobileOpen ? true : undefined}
       aria-label={mobileOpen ? 'القائمة الرئيسية' : undefined}
       style={{
         display: mobileOpen ? 'flex' : undefined,
-        width: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
-        flexBasis: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : '256px',
-        height: mobileOpen ? '100dvh' : 'calc(100dvh - 144px)',
+        width: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : 'clamp(13rem, 18vw, 16rem)',
+        flexBasis: mobileOpen ? 'min(18rem, 85vw)' : compact ? '64px' : 'clamp(13rem, 18vw, 16rem)',
+        height: mobileOpen ? '100dvh' : '100%',
+        maxHeight: mobileOpen ? '100dvh' : '100%',
         top: mobileOpen ? 0 : undefined,
+        overflowY: 'auto',
+        overscrollBehavior: 'contain',
         backgroundColor: 'var(--bg-secondary)',
         borderColor: 'var(--border-primary)',
       }}
@@ -166,7 +169,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
       </div>
 
       {/* Main Navigation */}
-      <nav className="p-2 space-y-1 flex-1 min-h-0 overflow-y-auto">
+      <nav className="p-2 space-y-1 flex-none">
         {APP_ROUTES.map((item) => {
           const isActive = pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href));
           return (
@@ -201,7 +204,7 @@ export function Sidebar({ unreadChatCount = 0, agents: agentsProp = [], mobileOp
       </nav>
 
       {/* Agents Section */}
-      <div className="p-2 border-t flex-1 min-h-0 overflow-y-auto" style={{ borderColor: 'var(--border-primary)' }}>
+      <div className="p-2 border-t flex-none" style={{ borderColor: 'var(--border-primary)' }}>
         <div className="flex items-center justify-between px-2 mb-1.5">
           {!compact && (
             <span className="text-[11px] font-medium" style={{ color: 'var(--fg-tertiary)' }}>

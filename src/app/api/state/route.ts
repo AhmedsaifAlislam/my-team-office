@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { getState } from "@/db";
-import { requirePermission, Permission } from "@/lib/auth/permissions";
+import { requireFreshPermission, requirePermission, Permission } from "@/lib/auth/permissions";
 
 export const dynamic = "force-dynamic";
 

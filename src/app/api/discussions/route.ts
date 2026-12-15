@@ -84,7 +84,7 @@ export async function POST(req: Request) {
       : null;
     const team = await db.select().from(agents).orderBy(asc(agents.createdAt));
     const requestedParticipants = Array.isArray(body.participantIds)
-      ? [...new Set(body.participantIds.filter((id): id is string => typeof id === 'string' && id.trim()).map((id) => id.trim()))]
+      ? [...new Set(body.participantIds.filter((id): id is string => typeof id === 'string' && id.trim().length > 0).map((id) => id.trim()))]
       : [];
     let selectedAgents = (
       requestedParticipants.length > 0

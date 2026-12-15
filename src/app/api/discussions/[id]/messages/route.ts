@@ -42,6 +42,9 @@ export async function POST(
     }
 
     if (session.userType !== 'owner' && session.userType !== 'system') {
+      if (!agentId) {
+        return NextResponse.json({ error: 'Discussion access forbidden: no agent identity' }, { status: 403 });
+      }
       const isInitiator = discussion[0].initiatorId === agentId;
       const [participation] = await db.select({ id: discussionMessages.id })
         .from(discussionMessages)

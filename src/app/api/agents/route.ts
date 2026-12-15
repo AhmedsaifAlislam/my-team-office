@@ -17,7 +17,7 @@ async function gETHandler(req: Request) {
       .from(agents)
       .where(ne(agents.id, 'saif-user'))
       .orderBy(asc(agents.createdAt));
-    const allDesks = await db.select().from(desks).orderBy(asc(desks.createdAt));
+    const allDesks = await db.select().from(desks).orderBy(asc(desks.workstationSlot));
 
     return NextResponse.json({
       agents: allAgents,
@@ -60,6 +60,11 @@ async function pOSTHandler(req: Request) {
 
     const existingDesks = await db.select().from(desks);
     const deskNumber = existingDesks.length + 1;
+    const occupiedSlots = new Set(existingDesks.map((desk) => desk.workstationSlot));
+    const workstationSlot = Array.from({ length: 8 }, (_, index) => index).find((index) => !occupiedSlots.has(index));
+    if (workstationSlot === undefined) {
+      return NextResponse.json({ error: 'لا توجد محطة عمل ثلاثية الأبعاد متاحة؛ الحد الحالي 8 مكاتب' }, { status: 409 });
+    }
     let slotIndex = 0;
     let x = 50;
     let y = 160;
@@ -106,6 +111,7 @@ async function pOSTHandler(req: Request) {
         agentId,
         x,
         y,
+        workstationSlot,
         isOccupied: true,
         createdAt: now,
       });

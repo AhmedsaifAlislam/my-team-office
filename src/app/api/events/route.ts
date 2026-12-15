@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { desc, eq } from 'drizzle-orm';
 import { db } from '@/db';
 import { activityEvents } from '@/db/schema';
-import { requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
+import { requireFreshPermission, requirePermission, Permission, sessionHasFreshPermission } from '@/lib/auth/permissions';
 import { requireCanonicalAgentId } from '@/lib/auth/identity';
 
 export async function GET(req: Request) {

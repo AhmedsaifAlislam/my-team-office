@@ -110,6 +110,7 @@ async function seed() {
       agentId: agent.id,
       x: coords.x,
       y: coords.y,
+      workstationSlot: i,
       isOccupied: true,
       createdAt: now,
     });
