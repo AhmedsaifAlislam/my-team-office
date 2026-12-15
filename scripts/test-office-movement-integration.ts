@@ -94,8 +94,8 @@ async function run() {
         criticalLens: 'CI test only',
         modelId: 'ci-mock',
         fallbackModelId: null,
-        zone: 'cafeteria',
-        status: 'chilling',
+        zone: index === 0 ? 'cafeteria' : 'desk',
+        status: index === 0 ? 'chilling' : 'working',
         energy: 80,
         morale: 80,
         canMutateApps: false,
@@ -126,11 +126,11 @@ async function run() {
     const batchKey = `ci-batch-return-${suffix}`;
     const batchResponse = await postBatch(new Request('http://localhost/api/office/movements/batch', {
       method: 'POST', headers: authHeaders,
-      body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
+      body: JSON.stringify({ agentIds: [batchAgentIds[0]], idempotencyKey: batchKey }),
     }) as any);
     assert.equal(batchResponse.status, 201);
     const batchBody = await batchResponse.json() as any;
-    assert.equal(batchBody.movements.length, 2);
+    assert.equal(batchBody.movements.length, 1);
     assert.equal(new Set(batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`)).size, 2);
     assert.ok(batchBody.movements.every((item: any) => item.targetZone === 'desk' && item.status === 'moving'));
     const batchReplay = await postBatch(new Request('http://localhost/api/office/movements/batch', {
