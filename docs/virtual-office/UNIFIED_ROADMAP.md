@@ -2,7 +2,7 @@
 
 **Authority:** This is the only active virtual-office roadmap. All changes stay on `feature/virtual-office-unified-20261212` and PR #54.  
 **Last audited:** 2026-12-15  
-**Current head at audit:** `0de25185ec1e2e774331410b6dbd969167c58571`  
+**Code baseline reviewed:** `0de25185ec1e2e774331410b6dbd969167c58571` (documentation-only commits followed this audit).  
 **PR state:** Draft / open / unmerged.  
 **Protected boundaries:** Do not modify `main`, merge PR #54, run migrations on a user database, or publish a backend deployment without explicit owner approval.
 
