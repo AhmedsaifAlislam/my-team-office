@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { and, asc, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
+import { agents, activityEvents, desks, officeMovementsV2, officeMovementReservationsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
 import { getAgentZoneAnchor, isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
-import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
+import { getMovementReservationKeys, parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 import { getWorkstationLayout } from '@/lib/office/workstations';
 
 export const dynamic = 'force-dynamic';
@@ -106,7 +106,7 @@ async function handleBatchReturn(req: Request) {
       const now = new Date();
       const nowIso = now.toISOString();
       const correlationId = generateId('corr');
-      const planned: Array<{ movement: typeof officeMovementsV2.$inferInsert; event: typeof activityEvents.$inferInsert }> = [];
+      const planned: Array<{ movement: typeof officeMovementsV2.$inferInsert; event: typeof activityEvents.$inferInsert; reservationKeys: string[] }> = [];
 
       for (const agent of movingTeam) {
         const [desk] = await tx.select().from(desks).where(eq(desks.agentId, agent.id)).limit(1);
@@ -142,6 +142,7 @@ async function handleBatchReturn(req: Request) {
         };
         planned.push({
           movement,
+          reservationKeys: getMovementReservationKeys(route.waypoints),
           event: {
             id: generateId('evt'), agentId: agent.id, eventType: 'office_movement_started',
             zone: 'desk', summary: `بدأ ${agent.name} العودة إلى مكتبه المخصص`,
@@ -156,7 +157,19 @@ async function handleBatchReturn(req: Request) {
 
       const created = [];
       for (const item of planned) {
+        if (item.reservationKeys.length === 0) {
+          return { error: 'تعذر إنشاء حجز مكاني آمن لأحد المسارات', status: 409 as const, code: 'BATCH_RESERVATION_EMPTY' };
+        }
         const [row] = await tx.insert(officeMovementsV2).values(item.movement).returning();
+        await tx.insert(officeMovementReservationsV2).values(item.reservationKeys.map((reservationKey) => ({
+          id: generateId('mres'),
+          movementId: item.movement.id!,
+          reservationKey,
+          status: 'active',
+          expiresAt: new Date(Date.parse(item.movement.estimatedArrivalAt!) + 120_000).toISOString(),
+          createdAt: nowIso,
+          releasedAt: null,
+        })));
         await tx.insert(activityEvents).values(item.event);
         created.push(row);
       }
@@ -170,7 +183,7 @@ async function handleBatchReturn(req: Request) {
     });
   } catch (error) {
     const message = String(error);
-    if (/uq_office_movements_active_agent|uq_office_movements_active_destination|uq_office_movements_idempotency|UNIQUE constraint failed/i.test(message)) {
+    if (/uq_office_movements_active_agent|uq_office_movements_active_destination|uq_office_movements_idempotency|uq_office_movement_reservations_active_key|UNIQUE constraint failed/i.test(message)) {
       return NextResponse.json({ error: 'تعارض في حجز أحد المقاعد أو المسارات؛ لم يتم اعتماد التوزيع الجماعي', code: 'BATCH_RESERVATION_CONFLICT' }, { status: 409 });
     }
     console.error('Office batch movement failed:', error);
