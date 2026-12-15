@@ -1,9 +1,9 @@
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '@/db';
-import { activityEvents, agents, desks, officeMovementsV2, tasksV2 } from '@/db/schema';
+import { activityEvents, agents, desks, officeMovementsV2, officeMovementReservationsV2, tasksV2 } from '@/db/schema';
 import { generateId } from '@/lib/utils';
 import { getAgentZoneAnchor, isOfficeZone, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
-import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
+import { getMovementReservationKeys, parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 import { getWorkstationLayout } from '@/lib/office/workstations';
 import {
   isManualMovementOverride,
@@ -147,6 +147,17 @@ export async function reconcileTaskDrivenOfficeMovements(limit = 25): Promise<Ta
           arrivedAt: null,
           cancelledAt: null,
         });
+        const reservationKeys = getMovementReservationKeys(route.waypoints);
+        if (reservationKeys.length === 0) throw new Error('OFFICE_ROUTE_RESERVATION_EMPTY');
+        await tx.insert(officeMovementReservationsV2).values(reservationKeys.map((reservationKey) => ({
+          id: generateId('mres'),
+          movementId,
+          reservationKey,
+          status: 'active',
+          expiresAt: new Date(Date.parse(eta) + 120_000).toISOString(),
+          createdAt: nowIso,
+          releasedAt: null,
+        })));
         await tx.insert(activityEvents).values({
           id: generateId('evt'),
           agentId,
