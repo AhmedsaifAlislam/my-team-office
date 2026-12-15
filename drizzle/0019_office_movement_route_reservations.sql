@@ -1,6 +1,6 @@
 CREATE TABLE IF NOT EXISTS `office_movement_reservations_v2` (
   `id` text PRIMARY KEY NOT NULL,
-  `movement_id` text NOT NULL,
+  `movement_id` text NOT NULL REFERENCES `office_movements_v2`(`id`) ON DELETE CASCADE,
   `reservation_key` text NOT NULL,
   `status` text DEFAULT 'active' NOT NULL,
   `expires_at` text NOT NULL,
