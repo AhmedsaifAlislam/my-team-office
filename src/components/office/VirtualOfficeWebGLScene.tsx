@@ -584,21 +584,25 @@ export default function VirtualOfficeWebGLScene(props: SceneProps) {
       }
     }
     function onPointerUp(event: PointerEvent) {
-      const moved = pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6;
-      if (dragAgentId) {
+      const moved = Boolean(pointerStart && Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 6);
+      const draggedAgentId = dragAgentId;
+      if (draggedAgentId && moved) {
         const rect = canvas.getBoundingClientRect();
         pointer.set(((event.clientX - rect.left) / rect.width) * 2 - 1, -((event.clientY - rect.top) / rect.height) * 2 + 1);
         raycaster.setFromCamera(pointer, camera);
         const hit = new THREE.Vector3();
         if (raycaster.ray.intersectPlane(floorPlane, hit)) {
           const target = officeWorldPointToZone(hit.x, hit.z);
-          if (target && isOfficeZone(target)) Promise.resolve(latestRef.current.onMoveAgent?.(dragAgentId, target)).catch(() => {});
+          if (target && isOfficeZone(target)) {
+            Promise.resolve(latestRef.current.onMoveAgent?.(draggedAgentId, target)).catch(() => {});
+          }
         }
-        dragAgentId = null;
-        controls.enabled = wasControlsEnabled;
       } else if (pointerStart?.id && !moved) {
+        // A click selects the employee; it must never be interpreted as a move command.
         latestRef.current.onSelectAgent?.(pointerStart.id);
       }
+      dragAgentId = null;
+      controls.enabled = wasControlsEnabled;
       pointerStart = null;
       syncFromProps();
     }
