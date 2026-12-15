@@ -2,7 +2,7 @@
 
 **Authority:** This is the only active virtual-office roadmap. All changes stay on `feature/virtual-office-unified-20261212` and PR #54.  
 **Last audited:** 2026-12-15  
-**Code baseline reviewed:** `0de25185ec1e2e774331410b6dbd969167c58571` (documentation-only commits followed this audit).  
+**Latest branch head:** `58fd9211723bcd69a46af63a7f33ef5d3b536ac1`.  
 **PR state:** Draft / open / unmerged.  
 **Protected boundaries:** Do not modify `main`, merge PR #54, run migrations on a user database, or publish a backend deployment without explicit owner approval.
 
@@ -19,7 +19,7 @@ Passing one gate does not imply the next. A CI test is not browser evidence; a b
 
 ## 2. Audited baseline
 
-The current PR head has a successful GitHub Actions run: [CI run #49580525806](https://github.com/AhmedsaifAlislam/my-team-office/actions/runs/49580525806). It passed the workflow, including disposable SQLite migrations, movement/API/integration/visualization/traffic/collision/workstation/scene/task-policy tests, TypeScript validation, and production build.
+The current branch head has a successful GitHub Actions run: [CI run #49638843253](https://github.com/AhmedsaifAlislam/my-team-office/actions/runs/49638843253). It passed disposable SQLite migrations, movement/API/integration/visualization/traffic/collision/workstation/scene/task-policy tests, TypeScript validation, and production build. The run includes the route-snapshot and pointer click/drag fixes recorded below.
 
 | Capability | Source / CI status | Browser status | Owner status |
 |---|---|---|---|
@@ -38,7 +38,8 @@ The current PR head has a successful GitHub Actions run: [CI run #49580525806](h
 **Important limits in the current implementation:**
 - Successful batch movement evidence covers two employees, not a complete 4–8 employee stress scenario or arbitrary multi-select drag to any room.
 - Reservation rows currently reject a conflicting active cell claim; they do not yet implement queued waiting, scheduled retry, yielding, deadlock recovery, or orphan/expired reservation cleanup.
-- A reservation-key overlap test is not proof of database-level contention between concurrent transactions or multiple application instances.
+- Persisted route snapshots with malformed/missing waypoints now fail closed during route planning instead of filtering invalid points and silently connecting the surrounding points. This behavior is covered by the traffic test suite.
+- Reservation keys still represent sampled centerline cells on a 48px grid. They are a coarse cross-transaction conflict guard, not a mathematically complete swept-capsule reservation system; close parallel routes in neighboring cells and multi-instance contention still need dedicated persistence-level tests.
 - Shared desk/chair geometry is a meaningful parity improvement, not proof that every rendered collider (walls, glass, counters, plants, meeting furniture, character body/capsule and animation interpolation) is complete.
 - A persistent workstation slot is not proof that the character visibly sits correctly at that workstation.
 - CI does not create a real GPU/WebGL browser session and does not compare the rendered product to the supplied design references.
