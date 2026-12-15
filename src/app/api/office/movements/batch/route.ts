@@ -43,11 +43,10 @@ async function handleBatchReturn(req: Request) {
     return NextResponse.json({ error: 'صيغة JSON غير صالحة' }, { status: 400 });
   }
 
-  const agentIds = Array.isArray(body.agentIds)
-    ? [...new Set(body.agentIds.filter((id): id is string => typeof id === 'string').map((id) => id.trim()).filter(Boolean))]
-    : [];
+  const rawAgentIds = Array.isArray(body.agentIds) ? body.agentIds : [];
+  const agentIds = [...new Set(rawAgentIds.filter((id): id is string => typeof id === 'string').map((id) => id.trim()).filter(Boolean))];
   const idempotencyKey = typeof body.idempotencyKey === 'string' ? body.idempotencyKey.trim() : '';
-  if (agentIds.length < 1 || agentIds.length > 8 || agentIds.length !== body.agentIds?.length ||
+  if (agentIds.length < 1 || agentIds.length > 8 || agentIds.length !== rawAgentIds.length ||
       agentIds.some((id) => id.length > 128) || idempotencyKey.length < 8 || idempotencyKey.length > 100) {
     return NextResponse.json({
       error: 'يلزم تحديد من موظف واحد إلى 8 موظفين ومفتاح Idempotency صالح',
@@ -97,8 +96,7 @@ async function handleBatchReturn(req: Request) {
       }).from(officeMovementsV2).where(inArray(officeMovementsV2.status, ['queued', 'moving']));
       const reservedRoutes = parseReservedMovementRoutes(activeRoutes);
       const occupiedAgents = [];
-      for (const item of staff.filter((candidate) => !movingTeam.some((moving) => moving.id === candidate.id) &&
-        isOfficeZone(candidate.zone) && candidate.zone !== 'desk')) {
+      for (const item of staff.filter((candidate) => isOfficeZone(candidate.zone) && candidate.zone !== 'desk')) {
         const zoneIndex = staff.filter((candidate) => candidate.zone === item.zone).findIndex((candidate) => candidate.id === item.id);
         const point = getAgentZoneAnchor(item.zone as OfficeZone, Math.max(0, zoneIndex));
         if (!point) return { error: 'تعذر تحديد موضع آمن لأحد الموظفين الموجودين حاليًا', status: 409 as const, code: 'ZONE_OCCUPANCY_UNRESOLVED' };
@@ -152,9 +150,8 @@ async function handleBatchReturn(req: Request) {
             correlationId, createdAt: nowIso,
           },
         });
-        // The next route must avoid both this route and this agent's current position.
+        // The next route must avoid this route; all current agent positions were reserved above.
         reservedRoutes.push(route.waypoints);
-        occupiedAgents.push({ id: agent.id, x: origin.x, y: origin.y, radius: 30 });
       }
 
       const created = [];
