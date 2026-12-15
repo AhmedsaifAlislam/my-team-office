@@ -22,7 +22,7 @@ async function run() {
     import('../src/app/api/office/scene/route'),
     import('../src/lib/office/task-movement-reconciler'),
   ]);
-  const { agents, desks, officeMovementsV2, activityEvents, tasksV2 } = schema;
+  const { agents, desks, officeMovementsV2, officeMovementReservationsV2, activityEvents, tasksV2 } = schema;
   const now = new Date().toISOString();
   const suffix = randomUUID();
   const agentId = `ci-movement-${suffix}`;
@@ -134,6 +134,13 @@ async function run() {
     const batchDestinations = batchBody.movements.map((item: any) => `${item.targetZone}:${item.destinationX}:${item.destinationY}`);
     assert.equal(new Set(batchDestinations).size, 2, 'multi-agent batch must reserve distinct workstation destinations');
     assert.ok(batchBody.movements.every((item: any) => item.targetZone === 'desk' && item.status === 'moving'));
+    for (const movement of batchBody.movements) {
+      const reservations = await db.select().from(officeMovementReservationsV2)
+        .where((await import('drizzle-orm')).eq(officeMovementReservationsV2.movementId, movement.id));
+      assert.ok(reservations.length > 0, 'every active movement must persist corridor reservations');
+      assert.ok(reservations.every((item: any) => item.status === 'active'),
+        'new route reservations must start active');
+    }
     const batchReplay = await postBatch(new Request('http://localhost/api/office/movements/batch', {
       method: 'POST', headers: authHeaders,
       body: JSON.stringify({ agentIds: batchAgentIds, idempotencyKey: batchKey }),
@@ -151,6 +158,11 @@ async function run() {
         { params: Promise.resolve({ id: movement.id }) },
       );
       assert.equal(cancel.status, 200);
+      const releasedReservations = await db.select().from(officeMovementReservationsV2)
+        .where((await import('drizzle-orm')).eq(officeMovementReservationsV2.movementId, movement.id));
+      assert.ok(releasedReservations.length > 0);
+      assert.ok(releasedReservations.every((item: any) => item.status === 'released'),
+        'cancelling a movement must release all its durable route reservations');
     }
 
     // Authentication and request-shape guards.
