@@ -1,12 +1,12 @@
 import { NextResponse } from 'next/server';
 import { and, asc, desc, eq, inArray, ne } from 'drizzle-orm';
 import { db } from '@/db';
-import { agents, activityEvents, desks, officeMovementsV2 } from '@/db/schema';
+import { agents, activityEvents, desks, officeMovementsV2, officeMovementReservationsV2 } from '@/db/schema';
 import { requireFreshPermission, Permission } from '@/lib/auth/permissions';
 import { hasSessionCapability } from '@/lib/governance/capabilities';
 import { generateId } from '@/lib/utils';
 import { getAgentZoneAnchor, isOfficeZone, OfficeRouteUnavailableError, planOfficeMovementWithTraffic, type OfficeZone } from '@/lib/office/movement-planner';
-import { parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
+import { getMovementReservationKeys, parseReservedMovementRoutes } from '@/lib/office/movement-traffic';
 import { getWorkstationLayout } from '@/lib/office/workstations';
 
 export const dynamic = 'force-dynamic';
@@ -168,6 +168,19 @@ async function handleMovementPost(req: Request) {
         cancelledAt: null,
       };
       const [created] = await tx.insert(officeMovementsV2).values(movement).returning();
+      const reservationKeys = getMovementReservationKeys(route.waypoints);
+      if (reservationKeys.length === 0) {
+        throw new Error('OFFICE_ROUTE_RESERVATION_EMPTY');
+      }
+      await tx.insert(officeMovementReservationsV2).values(reservationKeys.map((reservationKey) => ({
+        id: generateId('mres'),
+        movementId,
+        reservationKey,
+        status: 'active',
+        expiresAt: new Date(Date.parse(eta) + 120_000).toISOString(),
+        createdAt: nowIso,
+        releasedAt: null,
+      })));
       await tx.insert(activityEvents).values({
         id: generateId('evt'),
         agentId: agent.id,
@@ -190,14 +203,14 @@ async function handleMovementPost(req: Request) {
     });
   } catch (error) {
     const message = String(error);
-    if (/uq_office_movements_active_agent|uq_office_movements_idempotency|UNIQUE constraint failed/i.test(message)) {
+    if (/uq_office_movements_active_agent|uq_office_movements_idempotency|uq_office_movement_reservations_active_key|UNIQUE constraint failed/i.test(message)) {
       const [existing] = await db.select().from(officeMovementsV2)
         .where(eq(officeMovementsV2.idempotencyKey, idempotencyKey)).limit(1);
       if (existing && existing.agentId === agentId && existing.targetZone === targetZone && existing.actorId === auth.session!.userId) {
         return NextResponse.json({ ok: true, replayed: true, movement: existing }, { status: 200 });
       }
       if (existing) return NextResponse.json({ error: 'مفتاح Idempotency مستخدم مسبقًا لطلب مختلف', code: 'IDEMPOTENCY_KEY_REUSED' }, { status: 409 });
-      return NextResponse.json({ error: 'لدى الموظف أمر حركة متزامن؛ أعد تحميل الحالة قبل المحاولة', code: 'MOVEMENT_CONFLICT' }, { status: 409 });
+      return NextResponse.json({ error: 'تعارض حجز مسار أو حركة متزامنة؛ أعد تحميل الحالة قبل المحاولة', code: 'MOVEMENT_CONFLICT' }, { status: 409 });
     }
     console.error('Office movement command failed:', error);
     return NextResponse.json({ error: 'تعذر إنشاء أمر الحركة' }, { status: 500 });
